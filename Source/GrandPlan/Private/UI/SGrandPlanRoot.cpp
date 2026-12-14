@@ -926,8 +926,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 		[
 			SNew(SBox).WidthOverride(10.f).HeightOverride(10.f)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(GPStyle::TypeColor(T))]
 		];
-		NameRow->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(S(Def.name), 12, true, FLinearColor::White)];
-		NameRow->AddSlot().AutoWidth().VAlign(VAlign_Center)[Pill(FString::Printf(TEXT("Risk %c"), Def.riskTier),
+		NameRow->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(S(Def.name), 11, true, FLinearColor::White)];
+		NameRow->AddSlot().AutoWidth().VAlign(VAlign_Center)[Pill(FString::Printf(TEXT("%c"), Def.riskTier), /* just the letter: "Risk B" clipped long names */
 			Def.riskTier <= 'B' ? GPStyle::Good : (Def.riskTier == 'C' ? GPStyle::Warn : GPStyle::Bad))];
 		Add(Inner, NameRow, 0.f);
 		Add(Inner, TextLabel(FString::Printf(TEXT("Typical sales %s a year"), *MS(gp::toCents(Def.typicalRevenue))), 10, false, GPStyle::Muted), 6.f);
@@ -952,7 +952,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 			]
 		];
 	}
-	Add(Box, Panel(Types, TEXT("1. Industry"), TEXT("risk tier = how banks see it")), 14.f);
+	Add(Box, Panel(Types, TEXT("1. Industry"), TEXT("the letter is the risk tier: how banks see it (A safest)")), 14.f);
 	const gp::BusinessTypeDef& Type = D.types[static_cast<size_t>(PlanType)];
 
 	// 2. District
@@ -2803,7 +2803,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 			const int32 SpotLot = static_cast<int32>(Sp.lot);
 			TSharedRef<SVerticalBox> CardBox = Column();
 			Add(CardBox, Text(S(D.districts[static_cast<size_t>(Sp.district)].name), 12, true, FLinearColor::White), 2.f);
-			Add(CardBox, Text(FString::Printf(TEXT("%s/month, %s sq ft"), *MS(Spot.Rent), *Num(Sp.sqft)), 11, false, ColText), 2.f);
+			// Rent and size on two lines: on one they ran past the 210 px card ("sq fl").
+			Add(CardBox, Text(FString::Printf(TEXT("%s a month"), *MS(Spot.Rent)), 11, false, ColText), 2.f);
+			Add(CardBox, Text(FString::Printf(TEXT("%s sq ft"), *Num(Sp.sqft)), 10, false, ColDim), 2.f);
 			Add(CardBox, Text(Spot.Rivals == 0 ? FString(TEXT("No competitor in the district")) : FString::Printf(TEXT("%d competitor%s in the district"), Spot.Rivals, Spot.Rivals == 1 ? TEXT("") : TEXT("s")),
 				10, false, Spot.Rivals == 0 ? ColGood : (Spot.Rivals >= 3 ? ColBad : ColDim)), 2.f);
 			Add(CardBox, Text(FString::Printf(TEXT("%s residents nearby"), *Num(Spot.Homes)), 10, false, ColDim), 4.f);

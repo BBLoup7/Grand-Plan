@@ -702,6 +702,11 @@ int32 SGrandPlanTypeIcon::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 		Line({P(0.f, 0.85f), P(0.35f, 0.5f), P(0.55f, 0.65f), P(1.f, 0.15f)});
 		Line({P(0.72f, 0.15f), P(1.f, 0.15f), P(1.f, 0.42f)});
 	}
+	else if (T == TEXT("ui_trend_down"))
+	{
+		Line({P(0.f, 0.15f), P(0.35f, 0.5f), P(0.55f, 0.35f), P(1.f, 0.85f)});
+		Line({P(0.72f, 0.85f), P(1.f, 0.85f), P(1.f, 0.58f)});
+	}
 	else if (T == TEXT("ui_megaphone"))
 	{
 		Line({P(0.f, 0.38f), P(0.25f, 0.38f), P(0.85f, 0.05f), P(0.85f, 0.95f), P(0.25f, 0.62f), P(0.f, 0.62f), P(0.f, 0.38f)});

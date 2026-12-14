@@ -59,7 +59,7 @@ namespace GPUI
 		static const FPair Pairs[] = {
 			{TEXT("profit"), TEXT("ui_trend")}, {TEXT("margin"), TEXT("ui_trend")}, {TEXT("sales"), TEXT("ui_chart")}, {TEXT("revenue"), TEXT("ui_chart")},
 			{TEXT("cash"), TEXT("ui_coin")}, {TEXT("money"), TEXT("ui_coin")}, {TEXT("worth"), TEXT("ui_coin")}, {TEXT("price"), TEXT("ui_coin")}, {TEXT("cost"), TEXT("ui_coin")},
-			{TEXT("credit"), TEXT("ui_card")}, {TEXT("loan"), TEXT("ui_bank")}, {TEXT("debt"), TEXT("ui_bank")}, {TEXT("rate"), TEXT("ui_bank")}, {TEXT("line"), TEXT("ui_card")},
+			{TEXT("score"), TEXT("ui_star")}, {TEXT("credit"), TEXT("ui_card")}, {TEXT("loan"), TEXT("ui_bank")}, {TEXT("debt"), TEXT("ui_bank")}, {TEXT("rate"), TEXT("ui_bank")}, {TEXT("line"), TEXT("ui_card")},
 			{TEXT("time"), TEXT("ui_clock")}, {TEXT("hour"), TEXT("ui_clock")}, {TEXT("day"), TEXT("ui_clock")}, {TEXT("break-even"), TEXT("ui_target")},
 			{TEXT("staff"), TEXT("ui_people")}, {TEXT("employ"), TEXT("ui_people")}, {TEXT("customer"), TEXT("ui_people")}, {TEXT("people"), TEXT("ui_people")}, {TEXT("visit"), TEXT("ui_people")},
 			{TEXT("morale"), TEXT("ui_heart")}, {TEXT("loyal"), TEXT("ui_heart")}, {TEXT("rating"), TEXT("ui_star")}, {TEXT("review"), TEXT("ui_star")}, {TEXT("reputation"), TEXT("ui_star")},
@@ -166,10 +166,15 @@ namespace GPUI
 		TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 		TSharedRef<SHorizontalBox> Top = SNew(SHorizontalBox);
 		Top->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Caption(Caption_)];
-		const FString Glyph = IconForCaption(Caption_);
+		FString Glyph = IconForCaption(Caption_);
+		// A falling figure gets a falling arrow (a negative profit showed a rising one).
+		if (Glyph == TEXT("ui_trend") && Value.TrimStart().StartsWith(TEXT("-")))
+		{
+			Glyph = TEXT("ui_trend_down");
+		}
 		if (!Glyph.IsEmpty())
 		{
-			Top->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(8.f, 0.f, 0.f, 0.f))[Icon(Glyph, 24.f, ValueColor == FLinearColor::White ? GPStyle::Accent : ValueColor)];
+			Top->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(8.f, 0.f, 0.f, 0.f))[Icon(Glyph, 28.f, ValueColor == FLinearColor::White ? GPStyle::Accent : ValueColor)];
 		}
 		Box->AddSlot().AutoHeight()[Top];
 		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 6.f, 0.f, 0.f))[TextLabel(Value, 20, true, ValueColor)];
