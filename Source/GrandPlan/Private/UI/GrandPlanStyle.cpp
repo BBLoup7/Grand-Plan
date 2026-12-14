@@ -119,10 +119,16 @@ namespace GPStyle
 			static const FString BoldPath = Dir / TEXT("SpaceGrotesk-Bold.ttf");
 			static const FString RegularPath = Dir / TEXT("Manrope-Regular.ttf");
 			// One composite font per file, built once and kept for the whole session.
-			static const TSharedPtr<const FCompositeFont> BoldFont = FPaths::FileExists(BoldPath)
-				? MakeShared<FStandaloneCompositeFont>(NAME_None, BoldPath, EFontHinting::Default, EFontLoadingPolicy::LazyLoad) : nullptr;
-			static const TSharedPtr<const FCompositeFont> RegularFont = FPaths::FileExists(RegularPath)
-				? MakeShared<FStandaloneCompositeFont>(NAME_None, RegularPath, EFontHinting::Default, EFontLoadingPolicy::LazyLoad) : nullptr;
+			auto Load = [](const FString& Path) -> TSharedPtr<const FCompositeFont>
+			{
+				if (!FPaths::FileExists(Path))
+				{
+					return nullptr;
+				}
+				return MakeShared<FStandaloneCompositeFont>(NAME_None, Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+			};
+			static const TSharedPtr<const FCompositeFont> BoldFont = Load(BoldPath);
+			static const TSharedPtr<const FCompositeFont> RegularFont = Load(RegularPath);
 			if (bBold && BoldFont.IsValid())
 			{
 				return FSlateFontInfo(BoldFont, static_cast<float>(Size));
