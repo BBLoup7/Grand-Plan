@@ -1083,8 +1083,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	if (!B->history.empty())
 	{
 		const gp::DayStats& Last = B->history.back();
-		Add(Box, Panel(Para(FString::Printf(TEXT("Sales %s from %.0f customers. %.0f turned away by queues, %s lost to stockouts. Profit %s."),
-			*M(Last.revenue), Last.served, Last.lostCapacity, *M(Last.lostStockRevenue), *M(Last.profit))), TEXT("Yesterday"), S(gp::formatDay(Last.day))), 8.f);
+		Add(Box, Panel(Para(FString::Printf(TEXT("Sales %s from %.0f customers. %.0f turned away by queues and %.0f found nobody on shift; %s lost to stockouts. Profit %s."),
+			*M(Last.revenue), Last.served, FMath::Max(0.0, Last.lostCapacity - Last.lostUnstaffed), Last.lostUnstaffed, *M(Last.lostStockRevenue), *M(Last.profit))),
+			TEXT("Yesterday"), S(gp::formatDay(Last.day))), 8.f);
 	}
 
 	// When the customers come: the last four weeks by weekday and hour.
@@ -1139,7 +1140,35 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 				Inputs.Remove(CloseKey);
 			}, GPStyle::EButton::Ghost));
 		}
-		Add(LeftCol, Panel(Grid, TEXT("Opening hours"), TimeCost("set_hours") + TEXT(" per change; open = close stays closed")), 0.f);
+		TSharedRef<SVerticalBox> HoursBox = Column();
+		Add(HoursBox, Grid, 0.f);
+		TSharedRef<SHorizontalBox> Presets = HBox();
+		AddRow(Presets, Btn(TEXT("Open 24/7"), [this, Id]()
+		{
+			Run(Sim()->setHours(Id, -1, 0, 24));
+			TArray<FString> Keys;
+			Inputs.GetKeys(Keys);
+			for (const FString& K : Keys)
+			{
+				if (K.StartsWith(TEXT("open_")) || K.StartsWith(TEXT("close_"))) Inputs.Remove(K);
+			}
+		}, GPStyle::EButton::Secondary));
+		AddRow(Presets, TextLabel(TEXT("night hours (22-6) pay staff 15% more"), 10, false, GPStyle::Faint));
+		Add(HoursBox, Presets, 8.f);
+		Add(LeftCol, Panel(HoursBox, TEXT("Opening hours"), TimeCost("set_hours") + TEXT(" per change; open = close stays closed")), 0.f);
+
+		// Open hours with no one scheduled.
+		const std::vector<gp::ShiftGap> Gaps = W->shiftGaps(*B);
+		if (!Gaps.empty() && !D.types[static_cast<size_t>(B->type)].selfServe)
+		{
+			FString GapText;
+			for (const gp::ShiftGap& G : Gaps)
+			{
+				GapText += FString::Printf(TEXT("%s%s %02d:00-%02d:00"), GapText.IsEmpty() ? TEXT("") : TEXT(",  "), *S(gp::weekdayName(G.weekday)), G.from, G.to);
+			}
+			Add(LeftCol, Panel(Para(GapText + TEXT(". Customers who come then find nobody and leave, and some write reviews about it."), GPStyle::Warn, 10),
+				TEXT("Nobody on shift"), TEXT("next 7 days")), 10.f);
+		}
 	}
 
 	// Owner's shift
@@ -1352,7 +1381,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		++Row;
 		const FString WageKey = FString::Printf(TEXT("wage_%d"), Pid);
 		// The name opens their file and contract (terms, benefits, notes).
-		Cell(Team, 0, Row, Button(S(E.name) + (E.specialist ? TEXT(" *") : TEXT("")), [this, Pid]()
+		Cell(Team, 0, Row, Button(S(E.name) + (E.specialist ? TEXT(" *") : TEXT("")) + (E.rank > 0 ? TEXT(" (") + S(gp::rankName(E.rank)) + TEXT(")") : FString()), [this, Pid]()
 		{
 			PersonFile = Pid;
 			bNeedsRebuild = true;

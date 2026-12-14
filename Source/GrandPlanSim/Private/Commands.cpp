@@ -1046,6 +1046,29 @@ void World::applyInboxChoice(InboxItem& item) {
             e->morale = std::max(0.0, e->morale - 0.2);
         }
         e->terms.wage = e->wage;
+    } else if (item.kind == "promotion") {
+        Employee* e = findEmployee(item.refA);
+        if (!e) return;
+        if (choice == 0) {
+            const int rank = static_cast<int>(item.value);
+            bool managerTaken = false;
+            if (rank == 2) {
+                const Business* b = findBusiness(e->employer);
+                if (b) {
+                    for (Id pid : b->staff) managerTaken = managerTaken || (pid != e->id && people[static_cast<size_t>(pid)].rank == 2);
+                }
+            }
+            if (!managerTaken) {
+                e->wage = std::round(e->wage * (rank == 2 ? 1.2 : 1.1) * 4.0) / 4.0;
+                e->expectedWage = std::max(e->expectedWage, e->wage);
+                e->terms.wage = e->wage;
+                e->rank = static_cast<std::int8_t>(rank);
+                e->morale = std::min(1.0, e->morale + 0.18);
+                e->loyalty = std::min(1.0, e->loyalty + 0.08);
+            }
+        } else {
+            e->morale = std::max(0.0, e->morale - 0.1);
+        }
     } else if (item.kind == "benefit") {
         Employee* e = findEmployee(item.refA);
         if (!e) return;

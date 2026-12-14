@@ -155,6 +155,7 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         b.fitoutDays = r.integer("fitout_days");
         b.cyclicality = r.number("cyclicality");
         b.billingDays = std::max(1, r.integer("billing_days"));
+        b.selfServe = r.flag("self_serve");
         b.aiCount = r.integer("ai_count");
         b.visitMinutes = r.number("visit_minutes");
         b.defaultOpen = r.integer("default_open");

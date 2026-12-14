@@ -559,6 +559,38 @@ void testMonthlyBilling() {
     CHECK(checked == 1);
 }
 
+// Open hours with nobody on shift lose customers; gaps are reported; promotions work.
+void testStaffingTruth() {
+    World w = newWorld(8);
+    const int cafe = w.data.typeIndex("cafe");
+    CommandResult r = w.startBusiness(cafe, firstVacant(w, cafe), 2, "Gap Cafe");
+    const Id id = r.createdId;
+    fund(w, id, w.launchCost(cafe, w.businesses[static_cast<size_t>(id)].space, 2).total() + toCents(40000));
+    CHECK(w.launchBusiness(id).ok);
+    for (int i = 0; i < 30 && w.businesses[static_cast<size_t>(id)].state != BizState::Open; ++i) w.runMidnight();
+    w.runMidnight();
+    const Business& b = w.businesses[static_cast<size_t>(id)];
+    CHECK(b.history.back().lostUnstaffed > 0);
+    CHECK(b.history.back().served < 0.01);
+    CHECK(!w.shiftGaps(b).empty());
+    int gapNotes = 0;
+    for (const InboxItem& item : w.inbox) gapNotes += item.title.rfind("Nobody on shift", 0) == 0 ? 1 : 0;
+    CHECK(gapNotes > 0);
+    // Hire and promote.
+    CHECK(w.postJob(id).ok);
+    w.runMidnight();
+    const Id a = w.businesses[static_cast<size_t>(id)].candidates.front();
+    JobTerms o = w.suggestedOffer(w.people[static_cast<size_t>(a)], id);
+    o.wage *= 1.1;
+    CHECK(w.makeOffer(id, a, o).ok);
+    CHECK(w.people[static_cast<size_t>(a)].employer == id);
+    const double before = w.people[static_cast<size_t>(a)].wage;
+    CHECK(w.promote(a, 1).ok);
+    CHECK(w.people[static_cast<size_t>(a)].rank == 1 && w.people[static_cast<size_t>(a)].wage > before);
+    CHECK(w.setHours(id, -1, 0, 24).ok);  // 24/7
+    CHECK(allBooksBalance(w));
+}
+
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"calendar and money", testCalendar},
@@ -577,6 +609,7 @@ int main() {
         {"permit lapse", testPermitLapseClosesBusiness},
         {"hiring and people", testHiringAndPeople},
         {"monthly billing", testMonthlyBilling},
+        {"staffing truth", testStaffingTruth},
         {"one-year stability", testLongRunStability},
     };
     for (const auto& t : tests) {

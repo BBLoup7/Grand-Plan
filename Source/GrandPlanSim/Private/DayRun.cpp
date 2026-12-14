@@ -112,6 +112,7 @@ private:
         const int role = d.roleIndex(t.staffRole);
         double minutes = 0;
         const bool strike = b.strikeUntil >= today;
+        double leadBoost = 0;
         for (Id pid : b.staff) {
             if (strike) break;
             const Employee& e = world.people[static_cast<size_t>(pid)];
@@ -119,7 +120,10 @@ private:
             // Friendly people keep customers moving; morale shows in the pace too.
             const double pace = 0.92 + 0.12 * e.trait[TraitFriendliness] + 0.1 * (e.morale - 0.5);
             minutes += 60.0 * clampValue((0.7 + 0.5 * e.skill - 0.3 * e.fatigue) * pace, 0.3, 1.4);
+            // A shift lead or manager on the floor keeps the whole crew organised.
+            if (e.rank >= 1) leadBoost = std::max(leadBoost, 0.03 + 0.05 * e.skill);
         }
+        minutes *= 1.0 + leadBoost;
         if (b.ownerShiftStart >= 0 && hour >= b.ownerShiftStart && hour < b.ownerShiftEnd) {
             const double share = b.ownerRole == RoleServe ? 1.0 : (b.ownerRole == RoleCoach ? 0.5 : 0.0);
             minutes += 60.0 * (0.7 + 0.5 * world.player.ownerSkill) * share;
@@ -167,7 +171,7 @@ private:
             for (size_t i = 0; i < members.size(); ++i) {
                 const Business& b = world.businesses[static_cast<size_t>(members[i])];
                 if (!b.openToday(weekday, h)) continue;
-                if (staffMinutesAt(b, weekday, h) <= 0) continue; // open but nobody to serve
+                // Open with nobody on shift: customers still come to the door, and leave (unless self-serve).
                 open.push_back(members[i]);
                 openBase.push_back(base[i]);
                 map.push_back(i);
@@ -181,9 +185,11 @@ private:
                 Business& b = world.businesses[static_cast<size_t>(open[j])];
                 DayStats& st = stats[static_cast<size_t>(b.id)];
                 const double demand = visits[j] * bizNoise[i];
-                const double staffCap = staffMinutesAt(b, weekday, h) / mpv[i];
-                const double served = std::min(demand, std::min(staffCap, stationCap[i]));
+                const double staffMin = staffMinutesAt(b, weekday, h);
+                const double staffCap = staffMin / mpv[i];
+                const double served = t.selfServe ? std::min(demand, stationCap[i]) : std::min(demand, std::min(staffCap, stationCap[i]));
                 const double lost = demand - served;
+                if (staffMin <= 0 && !t.selfServe) st.lostUnstaffed += lost;
                 st.demand += demand;
                 st.served += served;
                 st.lostCapacity += lost;
@@ -273,7 +279,10 @@ private:
             int hours = e.shifts[static_cast<size_t>(weekday)].hours();
             if (e.role == assistantRole) hours = weekday < 5 ? 8 : 0;
             if (strike || e.absentDay == today) hours = 0;
-            wages += toCents(hours * e.wage * (1.0 + d.economy.payrollLoad));
+            // Night hours (22:00 to 06:00) pay 15% more.
+            const Shift& sh = e.shifts[static_cast<size_t>(weekday)];
+            const int night = hours > 0 ? std::max(0, std::min<int>(sh.end, 6) - sh.start) + std::max(0, sh.end - std::max<int>(sh.start, 22)) : 0;
+            wages += toCents((hours + 0.15 * night) * e.wage * (1.0 + d.economy.payrollLoad));
             if (!strike) wages += toCents(e.terms.benefitsPerDay(world.weeklyHours(e)));
         }
         b.ledger.post(today, "Wages earned", {{Account::Wages, wages}, {Account::WagesPayable, -wages}});

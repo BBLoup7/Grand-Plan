@@ -328,6 +328,18 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 				Run(Sim()->changeTerms(Pid, ReadTerms(Prefix, Defaults)));
 			}, GPStyle::EButton::Primary), 10.f);
 			Add(Offer, Para(TEXT("Raising pay or adding benefits lifts morale and loyalty; cutting them hurts more than you would think."), GPStyle::Muted, 10), 6.f);
+			// Position: staff, shift lead (organises the crew on their shift), manager (runs the weekly schedule).
+			Add(Offer, Caption(FString::Printf(TEXT("Position: %s"), *S(gp::rankName(E->rank)))), 14.f);
+			TSharedRef<SHorizontalBox> Ranks = HBox();
+			for (int32 Rk = 0; Rk <= 2; ++Rk)
+			{
+				if (Rk == E->rank) continue;
+				AddRow(Ranks, Btn((Rk > E->rank ? TEXT("Promote to ") : TEXT("Move back to ")) + S(gp::rankName(Rk)), [this, Pid, Rk]() { Run(Sim()->promote(Pid, Rk)); },
+					Rk > E->rank ? GPStyle::EButton::Secondary : GPStyle::EButton::Ghost));
+			}
+			Add(Offer, Ranks, 6.f);
+			Add(Offer, Para(TEXT("Shift leads speed up everyone on their shift (+10% pay). A manager rebuilds the schedule every week (+20% pay). Ambitious people want to move up; holding them back costs morale."),
+				GPStyle::Muted, 10), 4.f);
 			AddFill(Cols, Card(Offer, TEXT("Contract"), TEXT("their current terms")), 0.f);
 		}
 	}

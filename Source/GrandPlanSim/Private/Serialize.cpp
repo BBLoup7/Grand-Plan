@@ -110,7 +110,7 @@ public:
     }
     void io(DayStats& s) {
         io(s.day); io(s.revenue); io(s.cogs); io(s.wages); io(s.rent); io(s.otherCosts); io(s.profit); io(s.cashEnd);
-        io(s.demand); io(s.served); io(s.lostCapacity); io(s.lostStockUnits); io(s.lostStockRevenue);
+        io(s.demand); io(s.served); io(s.lostCapacity); io(s.lostUnstaffed); io(s.lostStockUnits); io(s.lostStockRevenue);
         io(s.servedByHour); io(s.lostByHour);
     }
     void io(Review& r) { io(r.day); io(r.stars); io(r.segment); io(r.text); }
@@ -125,7 +125,7 @@ public:
         io(e.candidateFor); io(e.shifts); io(e.hiredDay); io(e.streak); io(e.assistantMinutesUsed); io(e.active);
         io(e.trait); io(e.traitLo); io(e.traitHi); io(e.wants); io(e.wantsKnown); io(e.ambitionKnown); io(e.wageKnown); io(e.asked);
         io(e.notes); io(e.referencesChecked); io(e.backgroundChecked); io(e.backgroundReady); io(e.redFlag); io(e.patience);
-        io(e.lastAnswer); io(e.terms); io(e.lastAsk); io(e.absences); io(e.absentDay);
+        io(e.lastAnswer); io(e.terms); io(e.lastAsk); io(e.absences); io(e.absentDay); io(e.rank);
     }
     void io(Order& o) { io(o.business); io(o.product); io(o.qty); io(o.unitCost); io(o.arrives); }
     void io(Loan& l) {

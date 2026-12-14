@@ -59,6 +59,14 @@ const char* wantName(int want) {
     }
 }
 
+const char* rankName(int rank) {
+    switch (rank) {
+    case 1: return "Shift lead";
+    case 2: return "Manager";
+    default: return "Staff";
+    }
+}
+
 const char* ownerRoleName(int role) {
     switch (role) {
     case RoleServe: return "Serve customers";
@@ -533,6 +541,45 @@ void World::eveningPeople(Day today, Rng& rng) {
 
         if (b.strikeUntil >= today) continue;
 
+        // Open hours tomorrow with nobody scheduled: warn the owner (self-serve places can run unstaffed).
+        if (!t.selfServe) {
+            const int tomorrow = (weekday + 1) % kDaysPerWeek;
+            std::string gaps;
+            for (const ShiftGap& g : shiftGaps(b)) {
+                if (g.weekday != tomorrow) continue;
+                char buf[32];
+                std::snprintf(buf, sizeof(buf), "%s%02d:00-%02d:00", gaps.empty() ? "" : ", ", g.from, g.to);
+                gaps += buf;
+            }
+            if (!gaps.empty()) {
+                addInbox("note", "Nobody on shift tomorrow at " + b.name,
+                         "These open hours have no one scheduled: " + gaps + ". Customers who come then will leave. Schedule someone, work it yourself or close those hours.",
+                         {}, 0, today);
+            }
+        }
+
+        // Managers rebuild the schedule every Sunday night for the week ahead.
+        if (weekday == 6) {
+            for (Id pid : b.staff) {
+                if (people[static_cast<size_t>(pid)].rank >= 2) {
+                    scheduleStaff(b);
+                    break;
+                }
+            }
+        }
+
+        // Ambitious people who have proved themselves ask to move up.
+        for (Id pid : b.staff) {
+            Employee& e = people[static_cast<size_t>(pid)];
+            if (e.rank >= 2 || e.ambition <= e.rank || e.morale < 0.55 || today - e.hiredDay < 60 * (e.rank + 1) || today - e.lastAsk < 45) continue;
+            if (!rng.chance(0.012)) continue;
+            e.lastAsk = today;
+            const int next = e.rank + 1;
+            addInbox("promotion", e.name + " asks for a promotion",
+                     e.name + " would like to become " + std::string(rankName(next)) + ". It comes with a raise; turning them down will sting.",
+                     {"Promote", "Not yet"}, 1, today + 3, e.id, b.id, next);
+        }
+
         // People ask for better terms: a raise, or the benefit they care about most.
         for (Id pid : b.staff) {
             Employee& e = people[static_cast<size_t>(pid)];
@@ -615,6 +662,67 @@ void World::eveningPeople(Day today, Rng& rng) {
         }
         (void)t;
     }
+}
+
+// ---- Promotions and shift gaps -----------------------------------------------------------
+
+CommandResult World::promote(Id employee, int rank) {
+    Employee* e = findEmployee(employee);
+    if (!e) return CommandResult::fail("Unknown person.");
+    Business* b = findBusiness(e->employer);
+    if (!b || !b->playerOwned) return CommandResult::fail("That person does not work for you.");
+    if (rank < 0 || rank > 2) return CommandResult::fail("Unknown rank.");
+    if (rank == e->rank) return CommandResult::fail(e->name + " already holds that position.");
+    if (rank == 2) {
+        for (Id pid : b->staff) {
+            if (pid != employee && people[static_cast<size_t>(pid)].rank == 2) return CommandResult::fail(b->name + " already has a manager.");
+        }
+    }
+    CommandResult r;
+    if (!spendTime("set_wage", false, r)) return r;
+    const bool up = rank > e->rank;
+    if (up) {
+        const double raise = rank == 2 ? 1.2 : 1.1;
+        e->wage = std::round(e->wage * raise * 4.0) / 4.0;
+        e->expectedWage = std::max(e->expectedWage, e->wage);
+        e->morale = std::min(1.0, e->morale + (e->ambition >= rank ? 0.18 : 0.06));
+        e->loyalty = std::min(1.0, e->loyalty + 0.08);
+    } else {
+        e->morale = std::max(0.0, e->morale - 0.25);
+    }
+    e->terms.wage = e->wage;
+    e->rank = static_cast<std::int8_t>(rank);
+    e->lastAsk = day;
+    r.message = e->name + (up ? " is now " : " is moved back to ") + rankName(rank) + (up ? " at " + dollarsPerHour(e->wage) + "." : ".");
+    return r;
+}
+
+std::vector<ShiftGap> World::shiftGaps(const Business& b) const {
+    std::vector<ShiftGap> gaps;
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    const int role = data.roleIndex(t.staffRole);
+    for (int wd = 0; wd < kDaysPerWeek; ++wd) {
+        int runStart = -1;
+        for (int h = 0; h <= kHoursPerDay; ++h) {
+            bool gap = false;
+            if (h < kHoursPerDay && b.openToday(wd, h)) {
+                gap = true;
+                for (Id pid : b.staff) {
+                    const Employee& e = people[static_cast<size_t>(pid)];
+                    if (e.role == role && e.shifts[static_cast<size_t>(wd)].covers(h)) {
+                        gap = false;
+                        break;
+                    }
+                }
+            }
+            if (gap && runStart < 0) runStart = h;
+            if (!gap && runStart >= 0) {
+                gaps.push_back(ShiftGap{wd, runStart, h});
+                runStart = -1;
+            }
+        }
+    }
+    return gaps;
 }
 
 } // namespace gp

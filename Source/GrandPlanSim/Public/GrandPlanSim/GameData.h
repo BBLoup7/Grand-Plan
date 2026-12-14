@@ -66,6 +66,7 @@ struct BusinessTypeDef {
     std::vector<ProductDef> products;
     std::vector<KitTierDef> kits;
     double cyclicality = 1.0;    // how strongly sales follow the economic cycle
+    bool selfServe = false;      // customers can use it with nobody on shift (gym floor)
     int billingDays = 1;         // 1 = paid at the till; 7 = weekly invoices; 30 = monthly dues on the 1st
 };
 

@@ -64,6 +64,7 @@ struct DayStats {
     double demand = 0;       // visits that chose this business
     double served = 0;
     double lostCapacity = 0; // visits turned away by queues (staff or stations)
+    double lostUnstaffed = 0; // visits that found nobody on shift (part of lostCapacity)
     double lostStockUnits = 0;
     Money lostStockRevenue = 0;
     std::array<float, kHoursPerDay> servedByHour{};
@@ -157,6 +158,16 @@ struct Employee {
     Day lastAsk = -100;                           // last time they asked for better terms
     int absences = 0;                             // no-shows while employed
     Day absentDay = -1;                           // day they did not show up
+    std::int8_t rank = 0;                         // 0 staff, 1 shift lead, 2 manager
+};
+
+GP_API const char* rankName(int rank);
+
+// A stretch of open hours on one weekday with nobody on shift.
+struct ShiftGap {
+    int weekday = 0;
+    int from = 0;
+    int to = 0;
 };
 
 struct Order {
@@ -488,6 +499,7 @@ public:
     CommandResult makeOffer(Id business, Id candidate, const JobTerms& offer);
     CommandResult changeTerms(Id employee, const JobTerms& terms);
     CommandResult workShiftAs(Id business, int startHour, int endHour, int role);
+    CommandResult promote(Id employee, int rank);
 
     // ---- Queries -----------------------------------------------------------------------
     Business* findBusiness(Id id);
@@ -524,6 +536,7 @@ public:
     JobTerms minimumTerms(Id business) const;                        // union floor or legal minimum
     double weeklyHours(const Employee& e) const;
     ShiftPreview previewShift(Id business, int startHour, int endHour, int role) const;
+    std::vector<ShiftGap> shiftGaps(const Business& b) const;            // open hours next week with no one scheduled
 
 
     // ---- Save and load -----------------------------------------------------------------
