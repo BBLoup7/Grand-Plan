@@ -216,19 +216,44 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 		}
 	});
 
-	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
-	HeaderRow(Grid, {TEXT("Business"), TEXT("District"), TEXT("Age"), TEXT("Staff"), TEXT("Prices"), TEXT("Rating"), TEXT("Sales, 30 days (est.)"), TEXT("Status"), TEXT("")});
-	// Fixed widths for every column but the name, so opening a scout report never shifts the table.
+	// Rows are independent boxes with fixed column widths (the name fills the rest),
+	// so a scout report opening under a row can never move the columns.
 	static const float ColW[9] = {0.f, 120.f, 70.f, 50.f, 80.f, 110.f, 150.f, 160.f, 140.f};
-	auto DCell = [&Grid](int32 Col, int32 Row, const TSharedRef<SWidget>& Widget)
+	TSharedRef<SVerticalBox> Grid = Column();
+	TSharedPtr<SHorizontalBox> Cur;
+	auto DCell = [&Cur](int32 Col, int32, const TSharedRef<SWidget>& Widget)
 	{
+		const FMargin Pad(10.f, 6.f);
 		if (Col == 0)
 		{
-			Cell(Grid, Col, Row, Widget);
+			Cur->AddSlot().FillWidth(1.f).VAlign(VAlign_Center).Padding(Pad)[Widget];
 			return;
 		}
-		Cell(Grid, Col, Row, SNew(SBox).WidthOverride(ColW[Col])[Widget]);
+		Cur->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(Pad)[SNew(SBox).WidthOverride(ColW[Col])[Widget]];
 	};
+	auto FinishRow = [&Cur, &Grid](int32 Row, bool bHeader)
+	{
+		const bool bStripe = !bHeader && Row % 2 == 0;
+		Grid->AddSlot().AutoHeight()
+		[
+			SNew(SBorder)
+			.BorderImage(GPStyle::Brush(bHeader ? GPStyle::EBrush::White : (bStripe ? GPStyle::EBrush::RowOdd : GPStyle::EBrush::White)))
+			.BorderBackgroundColor(bHeader ? GPStyle::Surface2 : (bStripe ? FLinearColor::White : FLinearColor(0.f, 0.f, 0.f, 0.f)))
+			.Padding(0.f)
+			[
+				Cur.ToSharedRef()
+			]
+		];
+	};
+	{
+		const TCHAR* Heads[9] = {TEXT("Business"), TEXT("District"), TEXT("Age"), TEXT("Staff"), TEXT("Prices"), TEXT("Rating"), TEXT("Sales, 30 days (est.)"), TEXT("Status"), TEXT("")};
+		Cur = HBox();
+		for (int32 C = 0; C < 9; ++C)
+		{
+			DCell(C, 0, Caption(Heads[C]));
+		}
+		FinishRow(0, true);
+	}
 	int32 RowIndex = 0;
 	const int32 Limit = 80;
 	for (const FEntry& E : Entries)
@@ -238,6 +263,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 			break;
 		}
 		++RowIndex;
+		Cur = HBox();
 		const gp::Business& B = *E.B;
 		const gp::Id Bid = B.id;
 		TSharedRef<SVerticalBox> NameCell = Column();
@@ -277,15 +303,15 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 				}
 				bNeedsRebuild = true;
 			}, Report ? GPStyle::EButton::Ghost : GPStyle::EButton::Secondary));
+		FinishRow(RowIndex, false);
 		if (bOpenRow && Report)
 		{
-			++RowIndex;
-			Grid->AddSlot(0, RowIndex).ColumnSpan(9).Padding(FMargin(10.f, 4.f, 10.f, 10.f))[SNew(SBox).MaxDesiredWidth(760.f)[BuildScoutReport(B, *Report)]];
+			Grid->AddSlot().AutoHeight().Padding(FMargin(10.f, 4.f, 10.f, 10.f))[BuildScoutReport(B, *Report)];
 		}
 	}
 	if (Entries.empty())
 	{
-		Cell(Grid, 0, 1, TextLabel(TEXT("No business matches these filters."), 11, false, GPStyle::Muted));
+		Grid->AddSlot().AutoHeight().Padding(FMargin(10.f, 8.f))[TextLabel(TEXT("No business matches these filters."), 11, false, GPStyle::Muted)];
 	}
 	const FString Hint = Entries.size() > static_cast<size_t>(Limit) ? FString::Printf(TEXT("showing %d of %d"), Limit, static_cast<int32>(Entries.size()))
 																		: FString::Printf(TEXT("%d businesses"), static_cast<int32>(Entries.size()));
