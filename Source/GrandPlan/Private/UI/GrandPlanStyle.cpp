@@ -4,6 +4,7 @@
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
 #include "Misc/Paths.h"
+#include "Fonts/CompositeFont.h"
 
 namespace GPStyle
 {
@@ -117,15 +118,18 @@ namespace GPStyle
 			static const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Fonts"));
 			static const FString BoldPath = Dir / TEXT("SpaceGrotesk-Bold.ttf");
 			static const FString RegularPath = Dir / TEXT("Manrope-Regular.ttf");
-			static const bool bHaveBold = FPaths::FileExists(BoldPath);
-			static const bool bHaveRegular = FPaths::FileExists(RegularPath);
-			if (bBold && bHaveBold)
+			// One composite font per file, built once and kept for the whole session.
+			static const TSharedPtr<const FCompositeFont> BoldFont = FPaths::FileExists(BoldPath)
+				? MakeShared<FStandaloneCompositeFont>(NAME_None, BoldPath, EFontHinting::Default, EFontLoadingPolicy::LazyLoad) : nullptr;
+			static const TSharedPtr<const FCompositeFont> RegularFont = FPaths::FileExists(RegularPath)
+				? MakeShared<FStandaloneCompositeFont>(NAME_None, RegularPath, EFontHinting::Default, EFontLoadingPolicy::LazyLoad) : nullptr;
+			if (bBold && BoldFont.IsValid())
 			{
-				return FSlateFontInfo(BoldPath, static_cast<float>(Size));
+				return FSlateFontInfo(BoldFont, static_cast<float>(Size));
 			}
-			if (!bBold && bHaveRegular)
+			if (!bBold && RegularFont.IsValid())
 			{
-				return FSlateFontInfo(RegularPath, static_cast<float>(Size));
+				return FSlateFontInfo(RegularFont, static_cast<float>(Size));
 			}
 			return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
 		}
