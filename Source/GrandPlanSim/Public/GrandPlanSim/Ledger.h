@@ -44,8 +44,8 @@ enum class Account : int {
 };
 
 constexpr int kAccountCount = static_cast<int>(Account::Count);
-const char* accountName(Account account);
-bool isIncomeStatementAccount(Account account);
+GP_API const char* accountName(Account account);
+GP_API bool isIncomeStatementAccount(Account account);
 
 struct JournalLine {
     Account account = Account::Cash;
@@ -60,7 +60,7 @@ struct JournalEntry {
 
 // One entity's books. Balances are stored debit-positive; use the helpers to read them
 // with their natural sign (liabilities, equity and revenue come back positive).
-class Ledger {
+class GP_API Ledger {
 public:
     Ledger();
 
@@ -89,7 +89,7 @@ private:
 };
 
 // Snapshot of income-statement balances, used to compute the P&L between two days.
-struct IncomeSnapshot {
+struct GP_API IncomeSnapshot {
     std::vector<Money> values;
     static IncomeSnapshot take(const Ledger& ledger);
     Money delta(const IncomeSnapshot& earlier, Account account) const; // natural sign

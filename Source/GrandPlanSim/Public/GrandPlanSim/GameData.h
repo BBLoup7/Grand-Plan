@@ -161,7 +161,7 @@ struct Economy {
     double dailyNoise = 0.10;
 };
 
-class GameData {
+class GP_API GameData {
 public:
     // Loads every table from a directory (Content/Data). Returns false and fills error on failure.
     bool loadFromDirectory(const std::string& directory, std::string& error);
@@ -200,7 +200,7 @@ public:
 
 // Minimal CSV reader: comma separated, first non-comment line is the header,
 // lines starting with '#' are comments. Fields may not contain commas.
-struct CsvTable {
+struct GP_API CsvTable {
     std::vector<std::string> header;
     std::vector<std::vector<std::string>> rows;
 

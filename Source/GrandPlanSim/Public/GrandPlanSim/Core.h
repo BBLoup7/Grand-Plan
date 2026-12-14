@@ -9,6 +9,14 @@
 #include <string>
 #include <vector>
 
+// Exports the sim from the GrandPlanSim DLL in Unreal's modular builds; empty in the CMake build.
+#if defined(GRANDPLANSIM_API)
+#include "HAL/Platform.h" // defines DLLEXPORT / DLLIMPORT used by GRANDPLANSIM_API
+#define GP_API GRANDPLANSIM_API
+#else
+#define GP_API
+#endif
+
 namespace gp {
 
 // Money is stored as whole cents so that ledgers balance exactly.
@@ -16,8 +24,8 @@ using Money = std::int64_t;
 
 inline Money toCents(double dollarsValue) { return static_cast<Money>(std::llround(dollarsValue * 100.0)); }
 inline double toDollars(Money cents) { return static_cast<double>(cents) / 100.0; }
-std::string formatMoney(Money cents);            // "$1,234.56" or "-$12.00"
-std::string formatMoneyShort(Money cents);       // "$1,235" (no cents)
+GP_API std::string formatMoney(Money cents);            // "$1,234.56" or "-$12.00"
+GP_API std::string formatMoneyShort(Money cents);       // "$1,235" (no cents)
 
 using Id = std::int32_t;
 constexpr Id kNoId = -1;
@@ -31,18 +39,18 @@ constexpr int kMaxSegments = 8;
 // ---------------------------------------------------------------------------
 using Day = std::int32_t;
 
-Day makeDay(int year, int month, int dayOfMonth);
-void splitDay(Day day, int& year, int& month, int& dayOfMonth);
-int weekdayOf(Day day);              // 0 = Monday ... 6 = Sunday
-int monthOf(Day day);                // 1..12
-int dayOfMonthOf(Day day);           // 1..31
-int daysInMonth(int year, int month);
-bool isLastDayOfMonth(Day day);
-bool isQuarterEnd(Day day);          // last day of Mar, Jun, Sep, Dec
-std::string formatDay(Day day);      // "Mon 14 Dec 2026"
-std::string isoDay(Day day);         // "2026-12-14"
-bool parseIsoDay(const std::string& text, Day& out);
-const char* weekdayName(int weekday); // "Mon"
+GP_API Day makeDay(int year, int month, int dayOfMonth);
+GP_API void splitDay(Day day, int& year, int& month, int& dayOfMonth);
+GP_API int weekdayOf(Day day);              // 0 = Monday ... 6 = Sunday
+GP_API int monthOf(Day day);                // 1..12
+GP_API int dayOfMonthOf(Day day);           // 1..31
+GP_API int daysInMonth(int year, int month);
+GP_API bool isLastDayOfMonth(Day day);
+GP_API bool isQuarterEnd(Day day);          // last day of Mar, Jun, Sep, Dec
+GP_API std::string formatDay(Day day);      // "Mon 14 Dec 2026"
+GP_API std::string isoDay(Day day);         // "2026-12-14"
+GP_API bool parseIsoDay(const std::string& text, Day& out);
+GP_API const char* weekdayName(int weekday); // "Mon"
 
 // ---------------------------------------------------------------------------
 // Deterministic random numbers (PCG32). The standard library distributions are
@@ -96,7 +104,7 @@ private:
 };
 
 // Mixes several numbers into one seed, so each (world seed, day, purpose) gets its own stream.
-std::uint64_t mixSeed(std::uint64_t a, std::uint64_t b, std::uint64_t c = 0);
+GP_API std::uint64_t mixSeed(std::uint64_t a, std::uint64_t b, std::uint64_t c = 0);
 
 template <typename T>
 inline T clampValue(T value, T lo, T hi) { return value < lo ? lo : (value > hi ? hi : value); }

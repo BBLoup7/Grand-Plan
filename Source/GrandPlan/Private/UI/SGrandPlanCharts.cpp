@@ -6,7 +6,8 @@
 
 namespace
 {
-	FPaintGeometry Rect(const FGeometry& Geometry, float X, float Y, float W, float H)
+	// Named ChartRect: a global "Rect" type elsewhere in the build makes a plain "Rect" ambiguous.
+	FPaintGeometry ChartRect(const FGeometry& Geometry, float X, float Y, float W, float H)
 	{
 		return Geometry.ToPaintGeometry(FVector2f(FMath::Max(W, 1.f), FMath::Max(H, 1.f)), FSlateLayoutTransform(FVector2f(X, Y)));
 	}
@@ -34,9 +35,9 @@ int32 SGrandPlanBarChart::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 	const float Bottom = 16.f;
 	const float PlotH = FMath::Max(Size.Y - Top - Bottom, 10.f);
 
-	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, Rect(AllottedGeometry, 0.f, 0.f, Size.X, Size.Y), &Brush,
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, 0.f, Size.X, Size.Y), &Brush,
 		ESlateDrawEffect::None, FLinearColor(0.10f, 0.11f, 0.14f));
-	FSlateDrawElement::MakeText(OutDrawElements, LayerId + 1, Rect(AllottedGeometry, 6.f, 2.f, Size.X, 14.f), Title, Font,
+	FSlateDrawElement::MakeText(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, 6.f, 2.f, Size.X, 14.f), Title, Font,
 		ESlateDrawEffect::None, FLinearColor(0.75f, 0.78f, 0.85f));
 
 	if (Values.Num() == 0)
@@ -60,14 +61,14 @@ int32 SGrandPlanBarChart::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 		const float X = Index * Slot + Slot * 0.15f;
 		const float Y = V >= 0.f ? ZeroY - BarH : ZeroY;
 		const FLinearColor Color = V >= 0.f ? FLinearColor(0.25f, 0.62f, 0.95f) : FLinearColor(0.92f, 0.36f, 0.32f);
-		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, Rect(AllottedGeometry, X, Y, Slot * 0.7f, BarH), &Brush, ESlateDrawEffect::None, Color);
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, X, Y, Slot * 0.7f, BarH), &Brush, ESlateDrawEffect::None, Color);
 		if (Labels.IsValidIndex(Index) && (Values.Num() <= 10 || Index % 5 == 0))
 		{
-			FSlateDrawElement::MakeText(OutDrawElements, LayerId + 2, Rect(AllottedGeometry, X, Size.Y - Bottom + 2.f, 40.f, 12.f), Labels[Index],
+			FSlateDrawElement::MakeText(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, X, Size.Y - Bottom + 2.f, 40.f, 12.f), Labels[Index],
 				Font, ESlateDrawEffect::None, FLinearColor(0.55f, 0.58f, 0.64f));
 		}
 	}
-	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, Rect(AllottedGeometry, 0.f, ZeroY, Size.X, 1.f), &Brush, ESlateDrawEffect::None,
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, 0.f, ZeroY, Size.X, 1.f), &Brush, ESlateDrawEffect::None,
 		FLinearColor(0.5f, 0.5f, 0.55f));
 	return LayerId + 2;
 }
@@ -101,11 +102,11 @@ int32 SGrandPlanCityMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	{
 		const float Shade = 0.12f + 0.22f * D.Density;
 		const FLinearColor Tile(Shade * 0.8f, Shade * 0.9f, Shade * 1.1f);
-		FSlateDrawElement::MakeBox(OutDrawElements, LayerId, Rect(AllottedGeometry, D.X * CellW + 3.f, D.Y * CellH + 3.f, CellW - 6.f, CellH - 6.f),
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, D.X * CellW + 3.f, D.Y * CellH + 3.f, CellW - 6.f, CellH - 6.f),
 			&Brush, ESlateDrawEffect::None, Tile);
-		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 1, Rect(AllottedGeometry, D.X * CellW + 10.f, D.Y * CellH + 8.f, CellW, 16.f), D.Name,
+		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, D.X * CellW + 10.f, D.Y * CellH + 8.f, CellW, 16.f), D.Name,
 			Font, ESlateDrawEffect::None, FLinearColor(0.9f, 0.92f, 0.96f));
-		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 1, Rect(AllottedGeometry, D.X * CellW + 10.f, D.Y * CellH + 24.f, CellW, 14.f),
+		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, D.X * CellW + 10.f, D.Y * CellH + 24.f, CellW, 14.f),
 			FString::Printf(TEXT("rent x%.1f"), D.Rent), Small, ESlateDrawEffect::None, FLinearColor(0.6f, 0.63f, 0.7f));
 	}
 	for (const FGrandPlanMapMarker& M : Markers)
@@ -115,10 +116,10 @@ int32 SGrandPlanCityMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 		const float CY = M.Y * CellH + CellH * 0.5f;
 		if (M.bHighlight)
 		{
-			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, Rect(AllottedGeometry, CX - R * 0.5f - 2.f, CY - R * 0.5f - 2.f, R + 4.f, R + 4.f),
+			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, CX - R * 0.5f - 2.f, CY - R * 0.5f - 2.f, R + 4.f, R + 4.f),
 				&Brush, ESlateDrawEffect::None, FLinearColor::White);
 		}
-		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 3, Rect(AllottedGeometry, CX - R * 0.5f, CY - R * 0.5f, R, R), &Brush,
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 3, ChartRect(AllottedGeometry, CX - R * 0.5f, CY - R * 0.5f, R, R), &Brush,
 			ESlateDrawEffect::None, M.Color);
 	}
 	return LayerId + 3;

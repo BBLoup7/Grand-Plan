@@ -22,10 +22,10 @@
 namespace gp {
 
 enum class BizState : std::int8_t { Planning = 0, Setup = 1, Open = 2, Closed = 3, Bankrupt = 4 };
-const char* bizStateName(BizState state);
+GP_API const char* bizStateName(BizState state);
 
 enum class AiStyle : std::int8_t { Cautious = 0, Aggressive = 1, QualityFocused = 2, CostCutter = 3 };
-const char* aiStyleName(AiStyle style);
+GP_API const char* aiStyleName(AiStyle style);
 
 struct Shift {
     std::int8_t start = 0; // hour, inclusive
@@ -41,7 +41,7 @@ struct StockLot {
     double unitCost = 0;
 };
 
-struct ProductState {
+struct GP_API ProductState {
     double price = 0;
     double reorderPoint = 0; // reorder when stock + on order falls to this
     double orderUpTo = 0;    // ...up to this level
@@ -288,7 +288,7 @@ struct LoanQuote {
     Money monthlyPayment = 0;
 };
 
-class World {
+class GP_API World {
 public:
     // ---- Setup -------------------------------------------------------------------------
     // Builds a new city from the data tables. startDay is the player's first day.
