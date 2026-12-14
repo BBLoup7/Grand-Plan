@@ -90,6 +90,17 @@ private:
 	FLinearColor Color;
 };
 
+/** One district on the city map and the city plan (declared first: both widgets take a list of them). */
+struct FGrandPlanMapDistrict
+{
+	float X = 0.f;
+	float Y = 0.f;
+	FString Name;
+	FString Note;
+	float Density = 0.f; // 0..1, residents and jobs
+	float Rent = 1.f;
+};
+
 /** One lot on the city plan. */
 struct FGrandPlanLot
 {
@@ -146,16 +157,6 @@ struct FGrandPlanMapMarker
 	float Y = 0.f;
 	FLinearColor Color = FLinearColor::White;
 	bool bHighlight = false;
-};
-
-struct FGrandPlanMapDistrict
-{
-	float X = 0.f;
-	float Y = 0.f;
-	FString Name;
-	FString Note;
-	float Density = 0.f; // 0..1, residents and jobs
-	float Rent = 1.f;
 };
 
 /** The flat planning map: districts as tiles shaded by density, businesses as dots. */
