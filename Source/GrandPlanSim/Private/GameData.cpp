@@ -343,6 +343,35 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         fixtures.push_back(f);
     }
 
+    if (!loadTable(directory, "events.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        EventDef e;
+        e.id = r.text("id");
+        e.name = r.text("name");
+        e.scope = r.text("scope");
+        const std::string months = r.text("months");
+        if (months == "all") {
+            for (int m = 1; m <= 12; ++m) e.months[static_cast<size_t>(m)] = true;
+        } else {
+            for (const std::string& m : splitText(months, ';')) {
+                const int mi = std::atoi(m.c_str());
+                if (mi >= 1 && mi <= 12) e.months[static_cast<size_t>(mi)] = true;
+            }
+        }
+        e.weight = r.number("weight");
+        e.leadDays = r.integer("lead_days");
+        e.days = std::max(1, r.integer("days"));
+        e.onBusinesses = r.text("on") == "businesses";
+        const std::string typeList = r.text("types");
+        if (typeList != "all") e.types = splitText(typeList, ';');
+        e.mult = r.number("mult");
+        e.othersMult = r.number("others_mult");
+        e.headline = r.text("headline");
+        e.reaction = r.text("reaction");
+        events.push_back(e);
+    }
+
     if (!loadTable(directory, "actions.csv", t, error)) return false;
     for (const auto& row : t.rows) {
         RowView r{t, row};

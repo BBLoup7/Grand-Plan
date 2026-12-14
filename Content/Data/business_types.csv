@@ -16,3 +16,12 @@ liquor,Liquor store,Retail and commerce,B,Q4,FOOD,LIQUOR,1400000,250000,400,3000
 petstore,Pet supply store,Retail and commerce,B,FLAT,RETAIL,PETS,700000,180000,120,2500,retail,clerk,business_licence,4.0,250,14,8,2,9,20,1,0.6,1,0,C;M
 hardware,Hardware store,Retail and commerce,B,HARDWARE,RETAIL,HARDWARE,1800000,400000,250,8000,retail,clerk,business_licence,3.5,450,21,6,3,7,20,2,1.1,1,0,C;I
 moving,Moving company,Transportation and logistics,B,SUM,RETAIL,MOVING,950000,160000,60,4000,industrial,mover,business_licence;moving_operator,2.5,900,14,6,1.0,7,19,2,0.9,1,0,I
+autorepair,Auto repair shop,Automotive,B,FLAT,AUTO,AUTO,800000,220000,380,4500,industrial,mechanic,business_licence;auto_repair,3.0,650,21,10,10,8,18,1,0.6,1,0,C;I
+laundromat,Laundromat,Personal and consumer services,B,FLAT,RETAIL,LAUNDRY,260000,300000,40,2200,retail,attendant,business_licence,12.0,250,21,10,0.5,6,22,1,0.2,1,1,C;M
+carwash,Car wash,Automotive,B,SPR,RETAIL,CARWASH,850000,450000,45,3000,industrial,attendant,business_licence;water_discharge,6.0,500,28,6,0.5,7,20,1,0.8,1,1,C;I
+tattoo,Tattoo studio,Personal and consumer services,C,SUM,SALON,TATTOO,280000,60000,25,1000,retail,tattooist,business_licence;body_art,3.0,250,10,8,10,12,21,1,1.3,1,0,C;M
+bookstore,Bookstore,Retail and commerce,B,Q4,RETAIL,BOOKS,600000,200000,45,2500,retail,clerk,business_licence,3.5,220,14,6,2,9,21,1,0.9,1,0,C;M
+cleaning,Cleaning service,Personal and consumer services,A,SPR,TRADES,MOVING,400000,25000,70,700,retail,cleaner,business_licence,2.0,300,5,12,10,8,18,1,0.9,1,0,C;M;I
+landscaping,Landscaping company,Construction and trades,B,LAWN,TRADES,MOVING,600000,90000,90,3000,industrial,landscaper,business_licence;pesticide_applicator,2.0,500,7,10,10,7,18,2,1.0,1,0,I
+catering,Catering company,Food and hospitality,C,SUM,FOOD,PIZZA,700000,150000,70,1800,restaurant,cook,business_licence;food_service,5.5,400,21,8,15,9,19,2,1.4,1,0,C;M;I
+printshop,Print and copy shop,Business services,B,FLAT,OFFICE,PRINT,450000,150000,35,1600,retail,print_tech,business_licence,4.0,250,10,8,5,8,19,1,1.2,1,0,C;M;I

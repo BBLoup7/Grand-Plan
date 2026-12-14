@@ -763,6 +763,78 @@ int32 SGrandPlanTypeIcon::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 		Line({P(0.1f, 0.1f), P(0.7f, 0.1f), P(0.7f, 0.3f), P(0.1f, 0.3f), P(0.1f, 0.1f)});
 		Line({P(0.4f, 0.3f), P(0.4f, 1.f), P(0.55f, 1.f), P(0.55f, 0.3f)});
 	}
+	else if (T == TEXT("autorepair"))
+	{
+		// Wrench.
+		Circle(0.22f, 0.22f, 0.18f);
+		Line({P(0.35f, 0.35f), P(0.95f, 0.95f)});
+		Line({P(0.3f, 0.42f), P(0.88f, 1.f)});
+	}
+	else if (T == TEXT("laundromat"))
+	{
+		// Washing machine.
+		Line({P(0.1f, 0.f), P(0.9f, 0.f), P(0.9f, 1.f), P(0.1f, 1.f), P(0.1f, 0.f)});
+		Line({P(0.1f, 0.22f), P(0.9f, 0.22f)});
+		Circle(0.5f, 0.6f, 0.24f);
+	}
+	else if (T == TEXT("carwash"))
+	{
+		// Car under water drops.
+		Line({P(0.f, 0.85f), P(0.f, 0.65f), P(0.2f, 0.45f), P(0.8f, 0.45f), P(1.f, 0.65f), P(1.f, 0.85f), P(0.f, 0.85f)});
+		Circle(0.22f, 0.92f, 0.08f);
+		Circle(0.78f, 0.92f, 0.08f);
+		Line({P(0.3f, 0.05f), P(0.3f, 0.22f)});
+		Line({P(0.5f, 0.f), P(0.5f, 0.18f)});
+		Line({P(0.7f, 0.05f), P(0.7f, 0.22f)});
+	}
+	else if (T == TEXT("tattoo"))
+	{
+		// Tattoo machine needle and a drop of ink.
+		Line({P(0.15f, 0.15f), P(0.55f, 0.15f), P(0.55f, 0.45f), P(0.15f, 0.45f), P(0.15f, 0.15f)});
+		Line({P(0.35f, 0.45f), P(0.35f, 0.75f), P(0.35f, 1.f)});
+		Circle(0.78f, 0.75f, 0.12f);
+		Line({P(0.78f, 0.45f), P(0.68f, 0.68f)});
+		Line({P(0.78f, 0.45f), P(0.88f, 0.68f)});
+	}
+	else if (T == TEXT("bookstore"))
+	{
+		// Open book.
+		Line({P(0.5f, 0.2f), P(0.5f, 0.95f)});
+		Line({P(0.5f, 0.2f), P(0.f, 0.1f), P(0.f, 0.85f), P(0.5f, 0.95f)});
+		Line({P(0.5f, 0.2f), P(1.f, 0.1f), P(1.f, 0.85f), P(0.5f, 0.95f)});
+	}
+	else if (T == TEXT("cleaning"))
+	{
+		// Spray bottle.
+		Line({P(0.3f, 0.4f), P(0.75f, 0.4f), P(0.8f, 1.f), P(0.25f, 1.f), P(0.3f, 0.4f)});
+		Line({P(0.4f, 0.4f), P(0.4f, 0.15f), P(0.7f, 0.15f), P(0.7f, 0.4f)});
+		Line({P(0.4f, 0.15f), P(0.1f, 0.15f)});
+		Line({P(0.05f, 0.05f), P(0.f, 0.f)});
+		Line({P(0.05f, 0.25f), P(0.f, 0.3f)});
+	}
+	else if (T == TEXT("landscaping"))
+	{
+		// Tree.
+		Circle(0.5f, 0.35f, 0.32f);
+		Line({P(0.5f, 0.67f), P(0.5f, 1.f)});
+		Line({P(0.2f, 1.f), P(0.8f, 1.f)});
+	}
+	else if (T == TEXT("catering"))
+	{
+		// Cloche on a tray.
+		Circle(0.5f, 0.75f, 0.42f, 0.5f, 1.f);
+		Line({P(0.f, 0.78f), P(1.f, 0.78f)});
+		Circle(0.5f, 0.25f, 0.06f);
+		Line({P(0.1f, 0.92f), P(0.9f, 0.92f)});
+	}
+	else if (T == TEXT("printshop"))
+	{
+		// Printer with a sheet.
+		Line({P(0.25f, 0.f), P(0.75f, 0.f), P(0.75f, 0.3f)});
+		Line({P(0.25f, 0.f), P(0.25f, 0.3f)});
+		Line({P(0.f, 0.3f), P(1.f, 0.3f), P(1.f, 0.72f), P(0.f, 0.72f), P(0.f, 0.3f)});
+		Line({P(0.25f, 0.6f), P(0.25f, 1.f), P(0.75f, 1.f), P(0.75f, 0.6f)});
+	}
 	else
 	{
 		// Storefront.

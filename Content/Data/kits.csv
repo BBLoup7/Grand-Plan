@@ -48,3 +48,30 @@ hardware,3,Premium,220000,0.85,5
 moving,1,Used trucks,90000,0.35,2
 moving,2,Newer fleet,160000,0.60,3
 moving,3,New fleet and storage,260000,0.85,4
+autorepair,1,Two used lifts,70000,0.35,3
+autorepair,2,Three lifts and scan tools,130000,0.60,4
+autorepair,3,Full shop with alignment rack,210000,0.85,6
+laundromat,1,Used machines,120000,0.35,3
+laundromat,2,New standard machines,220000,0.60,4
+laundromat,3,High-efficiency machines and card system,340000,0.85,6
+carwash,1,Self-serve bays,180000,0.35,2
+carwash,2,In-bay automatic,320000,0.60,3
+carwash,3,Express tunnel,500000,0.85,4
+tattoo,1,Basic,12000,0.35,2
+tattoo,2,Standard,25000,0.60,3
+tattoo,3,Premium,45000,0.85,4
+bookstore,1,Basic shelving,40000,0.35,2
+bookstore,2,Standard with reading corner,80000,0.60,3
+bookstore,3,Premium with cafe nook,130000,0.85,4
+cleaning,1,One van and basics,8000,0.35,3
+cleaning,2,Two vans and pro equipment,16000,0.60,4
+cleaning,3,Fleet and commercial machines,30000,0.85,6
+landscaping,1,Used truck and mowers,35000,0.35,3
+landscaping,2,Two trucks and commercial mowers,70000,0.60,4
+landscaping,3,Fleet with skid steer,120000,0.85,6
+catering,1,Shared kitchen kit,50000,0.35,2
+catering,2,Own kitchen and van,95000,0.60,3
+catering,3,Full commissary and two vans,160000,0.85,4
+printshop,1,Used copiers,45000,0.35,2
+printshop,2,Production printer and cutter,90000,0.60,3
+printshop,3,Wide-format and finishing line,150000,0.85,4

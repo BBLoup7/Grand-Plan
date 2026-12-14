@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 
 namespace gp {
 
@@ -128,6 +129,120 @@ void World::addNews(const std::string& category, const std::string& text) {
         addPost(category, std::string(reaction(category, rng)) + " (re: " + n.headline + ")", buzz);
     }
     if (news.size() > 600) news.erase(news.begin(), news.begin() + 150);
+}
+
+namespace {
+bool eventHits(const EventDef& def, const std::string& typeId, double& mult) {
+    if (def.types.empty()) {
+        mult = def.mult;
+        return true;
+    }
+    for (const std::string& t : def.types) {
+        if (t == typeId) {
+            mult = def.mult;
+            return true;
+        }
+    }
+    mult = def.othersMult;
+    return false;
+}
+
+std::string replaceAll(std::string text, const std::string& key, const std::string& value) {
+    for (size_t at = text.find(key); at != std::string::npos; at = text.find(key, at + value.size())) text.replace(at, key.size(), value);
+    return text;
+}
+} // namespace
+
+double World::eventCustomerMult(int district, int type, Day when) const {
+    double m = 1.0;
+    for (const CityEvent& e : events) {
+        if (when < e.start || when > e.end) continue;
+        const EventDef& def = data.events[static_cast<size_t>(e.def)];
+        if (def.onBusinesses || (e.district >= 0 && e.district != district)) continue;
+        double em = 1.0;
+        eventHits(def, data.types[static_cast<size_t>(type)].id, em);
+        m *= em;
+    }
+    return m;
+}
+
+double World::eventBusinessMult(int district, int type, Day when) const {
+    double m = 1.0;
+    for (const CityEvent& e : events) {
+        if (when < e.start || when > e.end) continue;
+        const EventDef& def = data.events[static_cast<size_t>(e.def)];
+        if (!def.onBusinesses || (e.district >= 0 && e.district != district)) continue;
+        double em = 1.0;
+        eventHits(def, data.types[static_cast<size_t>(type)].id, em);
+        m *= em;
+    }
+    return m;
+}
+
+std::string World::eventDistrictName(const CityEvent& e) const {
+    return e.district >= 0 ? data.districts[static_cast<size_t>(e.district)].name : std::string("Calder");
+}
+
+void World::stepEvents(Day today, Rng& rng) {
+    // Forget events that ended more than two weeks ago.
+    events.erase(std::remove_if(events.begin(), events.end(), [today](const CityEvent& e) { return e.end < today - 14; }), events.end());
+    if (data.events.empty() || !rng.chance(0.16)) return;
+    const int month = monthOf(today);
+    std::vector<double> weights(data.events.size(), 0.0);
+    double total = 0;
+    for (size_t i = 0; i < data.events.size(); ++i) {
+        const EventDef& def = data.events[i];
+        if (!def.months[static_cast<size_t>(month)]) continue;
+        bool busy = false;
+        for (const CityEvent& e : events) busy = busy || (static_cast<size_t>(e.def) == i && e.end >= today);
+        if (busy) continue;
+        weights[i] = def.weight;
+        total += def.weight;
+    }
+    if (total <= 0) return;
+    double pick = rng.range(0.0, total);
+    size_t chosen = 0;
+    for (size_t i = 0; i < weights.size(); ++i) {
+        if (weights[i] <= 0) continue;
+        chosen = i;
+        if (pick < weights[i]) break;
+        pick -= weights[i];
+    }
+    const EventDef& def = data.events[chosen];
+    CityEvent e;
+    e.def = static_cast<int>(chosen);
+    e.announced = today;
+    e.start = today + def.leadDays;
+    e.end = e.start + def.days - 1;
+    if (def.scope == "district") {
+        e.district = rng.rangeInt(0, static_cast<int>(data.districts.size()) - 1);
+    } else if (def.scope == "downtown") {
+        std::vector<int> core;
+        for (size_t dd = 0; dd < data.districts.size(); ++dd) {
+            if (data.districts[dd].id == "downtown" || data.districts[dd].id == "harbour") core.push_back(static_cast<int>(dd));
+        }
+        e.district = core.empty() ? 0 : core[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(core.size()) - 1))];
+    }
+    events.push_back(e);
+    std::string text = replaceAll(def.headline, "{district}", eventDistrictName(e));
+    text = replaceAll(text, "{start}", e.start == today ? std::string("today") : formatDay(e.start));
+    text = replaceAll(text, "{days}", std::to_string(def.days));
+    addNews("City", text);
+    if (!def.reaction.empty() && rng.chance(0.7)) addPost("City", def.reaction, 2);
+    // A heads-up for the owner when it touches one of their businesses.
+    for (const Business& b : businesses) {
+        if (!b.playerOwned || (b.state != BizState::Open && b.state != BizState::Setup)) continue;
+        double m = 1.0;
+        const bool listed = eventHits(def, data.types[static_cast<size_t>(b.type)].id, m);
+        const bool here = e.district < 0 || (def.onBusinesses ? b.district == e.district : true);
+        if (!here || std::abs(m - 1.0) < 0.1 || (!listed && !def.types.empty() && def.onBusinesses)) continue;
+        char pct[32];
+        std::snprintf(pct, sizeof pct, "%+.0f%%", (m - 1.0) * 100.0);
+        addInbox("note", b.name + ": " + def.name + (e.district >= 0 ? " in " + eventDistrictName(e) : std::string()),
+                 text + " Expect about " + pct + " " + (def.onBusinesses ? "visits" : "spending from people there") + " for " + data.types[static_cast<size_t>(b.type)].name +
+                     " businesses while it lasts. " + (m > 1.0 ? "Stock and staff up." : "You may want lighter shifts and smaller orders."),
+                 {}, 0, today);
+    }
 }
 
 } // namespace gp

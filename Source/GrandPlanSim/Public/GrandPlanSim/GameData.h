@@ -183,6 +183,23 @@ struct FixtureDef {
     std::string note;
 };
 
+// Something that happens in the city for a few days and moves demand: festivals, storms, road works.
+struct EventDef {
+    std::string id;
+    std::string name;
+    std::string scope;          // district, downtown, city
+    std::array<bool, 13> months{}; // index 1..12
+    double weight = 1;
+    int leadDays = 0;           // announced this many days ahead
+    int days = 1;
+    bool onBusinesses = false;  // false: people in the district spend differently; true: businesses there get fewer or more visits
+    std::vector<std::string> types; // empty = all types
+    double mult = 1;
+    double othersMult = 1;
+    std::string headline;       // {district}, {start}, {days}
+    std::string reaction;
+};
+
 struct ActionDef {
     std::string id;
     std::string name;
@@ -247,6 +264,7 @@ public:
     std::vector<AdChannelDef> adChannels;
     std::vector<FixtureDef> fixtures;
     std::vector<ActionDef> actions;
+    std::vector<EventDef> events;
     std::vector<std::string> firstNames;
     std::vector<std::string> lastNames;
     std::map<std::string, std::vector<std::string>> businessNameSuffixes; // per type id

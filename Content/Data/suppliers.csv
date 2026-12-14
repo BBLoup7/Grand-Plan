@@ -46,3 +46,13 @@ proline,ProLine Tools,hardware,1.10,0.85,2,0.98,0.05,20,500,1000,0.02,3000,0.05
 buildbulk,BuildBulk Direct,hardware,0.90,0.45,5,0.90,0.10,60,2500,2500,0.04,8000,0.09
 uboxsupply,Calder Box and Packaging,moving,1.00,0.55,2,0.97,0.07,20,400,500,0.03,1500,0.06
 fleetparts,Fleet Parts and Fuel,moving,1.08,0.80,1,0.98,0.05,15,300,800,0.02,2500,0.05
+calderparts,Calder Auto Parts,autorepair,1.00,0.55,1,0.97,0.06,0,0,800,0.03,2500,0.06
+premiertire,Premier Tire and Parts,autorepair,1.08,0.80,2,0.98,0.05,20,500,1000,0.03,3000,0.06
+washsupply,Spin Cycle Supply,laundromat,1.00,0.55,3,0.96,0.07,25,400,500,0.03,1500,0.06
+shinesupply,Shine Car Care Supply,carwash,1.00,0.60,3,0.96,0.07,25,400,500,0.03,1500,0.06
+inkwell,InkWell Studio Supply,tattoo,1.00,0.65,3,0.97,0.06,15,250,400,0.03,1200,0.06
+prairiebooks,Prairie Book Distributors,bookstore,1.00,0.65,4,0.96,0.05,30,800,1500,0.03,5000,0.06
+secondshelf,Second Shelf Wholesale,bookstore,0.85,0.45,6,0.90,0.10,40,1000,800,0.04,2500,0.08
+greenacres,Green Acres Nursery Supply,landscaping,1.00,0.60,2,0.96,0.06,45,600,800,0.03,2500,0.06
+chefsupply,Chef's Depot,catering,1.00,0.55,2,0.97,0.06,20,300,500,0.03,1500,0.06
+midwestpaper,Midwest Paper and Toner,printshop,1.00,0.60,2,0.97,0.06,20,300,600,0.03,2000,0.06

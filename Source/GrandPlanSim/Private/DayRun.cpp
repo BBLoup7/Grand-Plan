@@ -13,6 +13,7 @@ public:
 
     void run() {
         world.stepEconomy(today, rng);
+        world.stepEvents(today, rng);
         resolveInboxDeadlines();
         receiveDeliveries();
         openReadyBusinesses();

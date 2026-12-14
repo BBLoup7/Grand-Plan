@@ -80,7 +80,7 @@ void World::generateSpaces(Rng& rng) {
         }
         std::sort(order.begin(), order.end());
         // Busy, cheap districts have more industry; pricey ones almost none.
-        const double indShare = dd.rentMult <= 0.8 ? 0.20 : (dd.rentMult <= 1.0 ? 0.10 : 0.04);
+        const double indShare = dd.rentMult <= 0.8 ? 0.28 : (dd.rentMult <= 1.0 ? 0.16 : 0.06);
         const int units = dd.spaces;
         const int indUnits = std::max(1, static_cast<int>(std::lround(units * indShare)));
         const int mixUnits = static_cast<int>(std::lround(units * 0.3));

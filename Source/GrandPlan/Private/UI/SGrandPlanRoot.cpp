@@ -3045,7 +3045,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildNews()
 	Add(Box, Heading(TEXT("Calder today"), TEXT("What the local press is reporting, and what people are saying about it.")), 4.f);
 	const FString Topic = Inputs.Contains(TEXT("news_topic")) ? Inputs.FindRef(TEXT("news_topic")) : FString();
 	TSharedRef<SWrapBox> Topics = SNew(SWrapBox).UseAllottedSize(true);
-	const TCHAR* TopicList[] = {TEXT(""), TEXT("Your business"), TEXT("Openings"), TEXT("Closures"), TEXT("Rivals"), TEXT("Deals"), TEXT("Economy"), TEXT("Market"), TEXT("People"), TEXT("Reviews")};
+	const TCHAR* TopicList[] = {TEXT(""), TEXT("Your business"), TEXT("Openings"), TEXT("Closures"), TEXT("Rivals"), TEXT("Deals"), TEXT("Economy"), TEXT("Market"), TEXT("People"), TEXT("City"), TEXT("Reviews")};
 	for (const TCHAR* Tp : TopicList)
 	{
 		const FString TpS = Tp;
@@ -3053,6 +3053,43 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildNews()
 			[this, TpS]() { Inputs.Add(TEXT("news_topic"), TpS); bNeedsRebuild = true; }, Topic == TpS ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost)];
 	}
 	Add(Box, Topics, 8.f);
+
+	// City calendar: what is coming up and what is on now.
+	{
+		const gp::Day Today = W->today();
+		TSharedRef<SWrapBox> Cal = SNew(SWrapBox).UseAllottedSize(true);
+		int32 Shown = 0;
+		for (const gp::CityEvent& Ev : W->events)
+		{
+			if (Ev.end < Today)
+			{
+				continue;
+			}
+			const gp::EventDef& Def = W->data.events[static_cast<size_t>(Ev.def)];
+			const bool bNow = Ev.start <= Today;
+			const FLinearColor Tone = Def.mult >= 1.0 && Def.othersMult >= 0.95 ? GPStyle::Good : (Def.mult < 1.0 ? GPStyle::Bad : GPStyle::Warn);
+			TSharedRef<SVerticalBox> EvBox = Column();
+			Add(EvBox, Pill(bNow ? FString(TEXT("On now")) : FString::Printf(TEXT("In %d day%s"), Ev.start - Today, Ev.start - Today == 1 ? TEXT("") : TEXT("s")), bNow ? GPStyle::Accent : GPStyle::Muted), 4.f);
+			Add(EvBox, Text(S(Def.name), 12, true, FLinearColor::White), 2.f);
+			Add(EvBox, Text(S(W->eventDistrictName(Ev)) + TEXT(", ") + S(gp::isoDay(Ev.start)) + (Ev.end > Ev.start ? TEXT(" to ") + S(gp::isoDay(Ev.end)) : FString()), 10, false, ColDim), 2.f);
+			FString Who;
+			for (const std::string& Tid : Def.types)
+			{
+				const int32 Ti = W->data.typeIndex(Tid);
+				if (Ti >= 0)
+				{
+					Who += (Who.IsEmpty() ? TEXT("") : TEXT(", ")) + S(W->data.types[static_cast<size_t>(Ti)].name);
+				}
+			}
+			Add(EvBox, Text(FString::Printf(TEXT("%+.0f%% for %s"), (Def.mult - 1.0) * 100.0, Who.IsEmpty() ? TEXT("every business there") : *Who), 10, false, Tone), 0.f);
+			Cal->AddSlot().Padding(FMargin(0.f, 0.f, 8.f, 8.f))[SNew(SBox).WidthOverride(260.f)[Panel(EvBox)]];
+			++Shown;
+		}
+		if (Shown > 0)
+		{
+			Add(Box, Panel(Cal, TEXT("City calendar"), TEXT("festivals, storms and road works move customers; plan stock and shifts")), 8.f);
+		}
+	}
 
 	TSharedRef<SVerticalBox> Press = Column();
 	TSharedRef<SVerticalBox> Social = Column();

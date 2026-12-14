@@ -104,13 +104,20 @@ void allocateHour(const World& world, int type, int dayKind, int hour, double mu
     std::vector<double> attract(openIdx.size(), 0.0);
     // Signs, displays and accessibility bring in people who would otherwise pass by.
     std::vector<double> boost(openIdx.size(), 1.0);
-    for (size_t i = 0; i < openIdx.size(); ++i) boost[i] = 1.0 + world.fixtureDemandBoost(world.businesses[static_cast<size_t>(openIdx[i])]);
+    const Day when = world.today();
+    for (size_t i = 0; i < openIdx.size(); ++i) {
+        const Business& ob = world.businesses[static_cast<size_t>(openIdx[i])];
+        boost[i] = (1.0 + world.fixtureDemandBoost(ob)) * world.eventBusinessMult(ob.district, type, when);
+    }
+    // City events: festivals, storms and the like change how much people in a district spend.
+    std::vector<double> eventMult(districtCount, 1.0);
+    for (size_t dist = 0; dist < districtCount; ++dist) eventMult[dist] = world.eventCustomerMult(static_cast<int>(dist), type, when);
     for (size_t s = 0; s < segCount; ++s) {
         const SegmentDef& seg = d.segments[s];
         const double rate = segmentRate(world, static_cast<int>(s), type) * hourShare * mult * scale;
         if (rate <= 0) continue;
         for (size_t dist = 0; dist < districtCount; ++dist) {
-            const double cell = present[dist * segCount + s] * rate;
+            const double cell = present[dist * segCount + s] * rate * eventMult[dist];
             if (cell <= 0) continue;
             double sum = outside;
             for (size_t i = 0; i < openIdx.size(); ++i) {

@@ -436,6 +436,15 @@ struct MacroState {
     Day lastRateDecision = 0;
 };
 
+// A city event under way or announced (see events.csv).
+struct CityEvent {
+    int def = 0;
+    int district = -1;   // -1 = the whole city
+    Day announced = 0;
+    Day start = 0;
+    Day end = 0;         // last day it runs
+};
+
 struct MacroPoint {
     Day day = 0;
     double confidence = 100;
@@ -741,6 +750,12 @@ public:
     bool budgetBlocks(const Business& b, int category, Money amount) const;
     void noteBudgetSpend(Business& b, int category, Money amount);
     void rollBudgetMonth(Business& b);
+    // City events: demand multipliers for people in a district, and for businesses located in one.
+    double eventCustomerMult(int district, int type, Day when) const;
+    double eventBusinessMult(int district, int type, Day when) const;
+    std::string eventDistrictName(const CityEvent& e) const;
+    void stepEvents(Day today, Rng& rng);
+
     CommandResult openBooks(Id business);                       // prepares this week's worksheet
     CommandResult sortBookItem(Id business, int item, int category);
     CommandResult fileBooks(Id business, Money salesTax, Money cashEnd);
@@ -818,6 +833,7 @@ public:
     std::vector<BankCooldown> bankCooldowns;
     std::vector<JobPosting> postings;
     std::vector<NewsItem> news;
+    std::vector<CityEvent> events;    // announced, running and recently ended
     std::vector<InboxItem> inbox;
     std::vector<Achievement> achievements;
     std::vector<std::string> briefing;     // the morning briefing from last night's run

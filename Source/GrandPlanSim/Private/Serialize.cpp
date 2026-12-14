@@ -117,6 +117,7 @@ public:
     void io(Review& r) { io(r.day); io(r.stars); io(r.segment); io(r.text); }
     void io(PermitState& p) { io(p.permit); io(p.expires); io(p.readyDay); io(p.pending); io(p.remindedOn); }
     void io(AdCampaign& a) { io(a.channel); io(a.perDay); io(a.endDay); io(a.segMask); io(a.ageMask); io(a.genderMask); }
+    void io(CityEvent& e) { io(e.def); io(e.district); io(e.announced); io(e.start); io(e.end); }
     void io(FixtureState& f) { io(f.fixture); io(f.condition); io(f.built); }
     void io(JournalLine& l) { io(l.account); io(l.amount); }
     void io(JournalEntry& e) { io(e.day); io(e.memo); io(e.lines); }
@@ -197,7 +198,7 @@ public:
             return;
         }
         io(w.seed); io(w.day); io(w.startDay); io(w.player); io(w.businesses); io(w.people); io(w.spaces); io(w.lots);
-        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.bankCooldowns); io(w.postings); io(w.news);
+        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.bankCooldowns); io(w.postings); io(w.news); io(w.events);
         io(w.inbox); io(w.achievements); io(w.briefing); io(w.demandScale); io(w.macro); io(w.macroHistory); io(w.scouts); io(w.nextId);
         if (loading && ok) ok = pos_ == size_;
     }

@@ -462,6 +462,26 @@ void testBudgets() {
     CHECK(allBooksBalance(w));
 }
 
+void testCityEvents() {
+    World w = newWorld(33);
+    for (int i = 0; i < 40; ++i) w.runMidnight();
+    // Warm-up plus 40 days: some events have been announced in the news.
+    int cityNews = 0;
+    for (const NewsItem& n : w.news) cityNews += (n.category == "City" && !n.social) ? 1 : 0;
+    CHECK(cityNews >= 1);
+    CHECK(!w.data.events.empty());
+    // A snowstorm in progress: hardware sells more, cafes less, everywhere.
+    int storm = -1;
+    for (size_t e = 0; e < w.data.events.size(); ++e) if (w.data.events[e].id == "snowstorm") storm = static_cast<int>(e);
+    CHECK(storm >= 0);
+    w.events.clear();
+    w.events.push_back(CityEvent{storm, -1, w.today(), w.today(), w.today() + 1});
+    CHECK(w.eventCustomerMult(0, w.data.typeIndex("hardware"), w.today()) > 1.2);
+    CHECK(w.eventCustomerMult(3, w.data.typeIndex("cafe"), w.today()) < 0.7);
+    CHECK(w.eventCustomerMult(3, w.data.typeIndex("cafe"), w.today() + 5) == 1.0);
+    CHECK(w.eventBusinessMult(3, w.data.typeIndex("cafe"), w.today()) == 1.0);
+}
+
 void testCityPlan() {
     World w = newWorld(27);
     CHECK(w.lots.size() == w.data.districts.size() * static_cast<size_t>(kLotsPerSide * kLotsPerSide));
@@ -892,6 +912,7 @@ int main() {
         {"books by hand", testBooksByHand},
         {"marketing and wear", testMarketingAndWear},
         {"budgets", testBudgets},
+        {"city events", testCityEvents},
         {"city plan", testCityPlan},
         {"media feed", testMediaFeed},
         {"finance views", testFinanceViews},

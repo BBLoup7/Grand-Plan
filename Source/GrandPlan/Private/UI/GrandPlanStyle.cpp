@@ -122,7 +122,9 @@ namespace GPStyle
 		static const FColor Colors[] = {
 			FColor(240, 120, 170), FColor(214, 160, 92), FColor(110, 200, 160), FColor(120, 150, 240), FColor(230, 110, 220),
 			FColor(245, 200, 90), FColor(240, 110, 80), FColor(170, 120, 240), FColor(90, 200, 230), FColor(150, 210, 90),
-			FColor(250, 150, 110), FColor(200, 200, 210), FColor(120, 170, 220), FColor(176, 60, 90), FColor(230, 170, 120), FColor(160, 160, 120)};
+			FColor(250, 150, 110), FColor(200, 200, 210), FColor(120, 170, 220), FColor(176, 60, 90), FColor(230, 170, 120), FColor(160, 160, 120),
+			FColor(200, 110, 60), FColor(100, 190, 255), FColor(70, 160, 200), FColor(150, 90, 160), FColor(190, 140, 90), FColor(130, 220, 200), FColor(90, 170, 70),
+			FColor(240, 180, 150), FColor(150, 150, 230)};
 		const int32 Count = static_cast<int32>(UE_ARRAY_COUNT(Colors));
 		return FLinearColor::FromSRGBColor(Colors[((Type % Count) + Count) % Count]);
 	}
