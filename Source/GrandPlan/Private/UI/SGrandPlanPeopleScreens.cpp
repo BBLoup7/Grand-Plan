@@ -142,6 +142,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 	const gp::GameData& D = W->data;
 	const gp::Id Pid = E->id;
 	const bool bCandidate = E->employer == gp::kNoId;
+	const bool bAvailable = !bCandidate || E->candidateFor != gp::kNoId;
 	const gp::Id BizId = bCandidate ? E->candidateFor : E->employer;
 	const gp::Business* B = W->findBusiness(BizId);
 	TSharedRef<SVerticalBox> Box = Column();
@@ -154,7 +155,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 		Title->AddSlot().AutoHeight().Padding(FMargin(0.f, 2.f, 0.f, 0.f))
 		[
 			TextLabel(S(D.roles[static_cast<size_t>(E->role)].name) + (E->specialist ? TEXT(", specialist") : TEXT("")) +
-				(bCandidate ? FString(TEXT(" - candidate for ")) : FString(TEXT(" - works at "))) + (B ? S(B->name) : FString()), 11, false, GPStyle::Muted)
+				(!bAvailable ? FString(TEXT(" - no longer available: took another job"))
+					: (bCandidate ? FString(TEXT(" - candidate for ")) : FString(TEXT(" - works at "))) + (B ? S(B->name) : FString())), 11, false, GPStyle::Muted)
 		];
 		Head->AddSlot().FillWidth(1.f)[Title];
 		if (!bCandidate)
@@ -282,6 +284,15 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 			}
 			Add(Offer, Para(FString::Printf(TEXT("Patience: %d more round%s before they walk away."), E->patience, E->patience == 1 ? TEXT("") : TEXT("s")),
 				GPStyle::Muted, 10), 4.f);
+			// A read of their face as you lay out the terms: coarse, never the exact number.
+			if (bAvailable)
+			{
+				const double Score = W->offerScore(*E, ReadTerms(Prefix, Defaults));
+				const FString Read = Score >= 0.05 ? TEXT("They look pleased: likely a yes.")
+					: (Score >= -0.02 ? TEXT("They are thinking it over: close.")
+						: (Score >= -0.35 ? TEXT("They frown slightly: not there yet.") : TEXT("They look disappointed: far apart.")));
+				Add(Offer, Para(Read + TEXT(" (click Preview after editing)"), Score >= -0.02 ? GPStyle::Good : GPStyle::Warn, 10), 4.f);
+			}
 			TSharedRef<SHorizontalBox> Buttons = HBox();
 			AddRow(Buttons, Btn(TEXT("Make the offer ") + TimeCost("negotiate"), [this, BizId, Pid, Prefix, Defaults]()
 			{
@@ -292,7 +303,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 				{
 					PersonFile = gp::kNoId; // hired: close the file
 				}
-			}, GPStyle::EButton::Primary));
+			}, GPStyle::EButton::Primary, bAvailable));
+			AddRow(Buttons, Btn(TEXT("Preview"), [this]() { bNeedsRebuild = true; }, GPStyle::EButton::Ghost));
 			AddRow(Buttons, Btn(TEXT("Reset"), [this, Prefix]()
 			{
 				TArray<FString> Keys;

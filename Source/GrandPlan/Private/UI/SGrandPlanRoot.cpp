@@ -222,13 +222,17 @@ void SGrandPlanRoot::Rebuild()
 	}
 	if (ContentArea.IsValid())
 	{
+		// Keep the scroll position when the same screen rebuilds after a click.
+		const float Offset = (MainScroll.IsValid() && Screen == ScrolledScreen) ? MainScroll->GetScrollOffset() : 0.f;
+		ScrolledScreen = Screen;
 		ContentArea->SetContent(
-			SNew(SScrollBox)
+			SAssignNew(MainScroll, SScrollBox)
 			.ScrollBarAlwaysVisible(true)
 			+ SScrollBox::Slot().Padding(FMargin(0.f, 0.f, 8.f, 24.f))
 			[
 				BuildScreen()
 			]);
+		MainScroll->SetScrollOffset(Offset);
 	}
 	if (SideArea.IsValid())
 	{
@@ -246,11 +250,11 @@ void SGrandPlanRoot::Rebuild()
 				.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
 				.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.62f))
 				.HAlign(HAlign_Center)
-				.VAlign(VAlign_Center)
+				.VAlign(VAlign_Fill)
+				.Padding(FMargin(40.f, 36.f))
 				[
 					SNew(SBox)
 					.MaxDesiredWidth(1280.f)
-					.MaxDesiredHeight(860.f)
 					[
 						SNew(SBorder)
 						.BorderImage(GPStyle::Brush(GPStyle::EBrush::Raised))
@@ -768,7 +772,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBriefing()
 	}
 	TArray<TSharedRef<SWidget>> Tiles;
 	Tiles.Add(Tile(TEXT("Yesterday's sales"), M(Sales), FString::Printf(TEXT("%.0f customers"), Customers)));
-	Tiles.Add(Tile(TEXT("Yesterday's profit"), M(Profit), Profit >= 0 ? FString(TEXT("in the black")) : FString(TEXT("a loss")), Profit >= 0 ? GPStyle::Good : GPStyle::Bad));
+	Tiles.Add(Tile(TEXT("Yesterday's profit"), M(Profit), Profit > 0 ? FString(TEXT("in the black")) : (Profit < 0 ? FString(TEXT("a loss")) : FString(TEXT("no trading yet"))),
+		Profit > 0 ? GPStyle::Good : (Profit < 0 ? GPStyle::Bad : GPStyle::Muted)));
 	Tiles.Add(Tile(TEXT("Business cash"), M(Cash), FString::Printf(TEXT("%d open of %d"), Open, static_cast<int32>(W->playerBusinesses().size()))));
 	Tiles.Add(Tile(TEXT("Economy"), FString::Printf(TEXT("%.1f"), W->macro.confidence), TEXT("consumer confidence"), GPStyle::Muted,
 		W->macro.confidence >= 100.0 ? GPStyle::Good : GPStyle::Warn));

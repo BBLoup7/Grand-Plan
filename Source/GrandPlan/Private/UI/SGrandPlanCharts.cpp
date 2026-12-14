@@ -110,7 +110,10 @@ int32 SGrandPlanBarChart::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 			FLinearColor(1.f, 1.f, 1.f, 0.05f));
 	}
 	const FString MaxText = ShortValue(MaxV, ValuePrefix);
-	ChartText(OutDrawElements, LayerId + 2, AllottedGeometry, Size.X - Right - 60.f, 12.f, TEXT("max ") + MaxText, Small, GPStyle::Faint);
+	if (MaxV > 0.f)
+	{
+		ChartText(OutDrawElements, LayerId + 2, AllottedGeometry, Size.X - Right - 60.f, 12.f, TEXT("max ") + MaxText, Small, GPStyle::Faint);
+	}
 
 	const float Slot = PlotW / Values.Num();
 	const float BarW = FMath::Max(Slot * 0.68f, 1.f);

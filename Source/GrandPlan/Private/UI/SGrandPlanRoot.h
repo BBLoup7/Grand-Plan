@@ -97,6 +97,8 @@ private:
 	TSharedPtr<SBox> SideArea;
 	TSharedPtr<SBox> MenuArea;
 	TSharedPtr<SBox> PopupArea;
+	TSharedPtr<class SScrollBox> MainScroll;
+	EGrandPlanScreen ScrolledScreen = EGrandPlanScreen::Briefing;
 	gp::Id PersonFile = gp::kNoId;  // the person whose file is open in the popup
 	int32 OwnerRolePick = 0;        // role chosen for the owner's next shift
 	EGrandPlanScreen Screen = EGrandPlanScreen::Briefing;

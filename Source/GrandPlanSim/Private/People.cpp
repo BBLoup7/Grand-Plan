@@ -363,7 +363,8 @@ CommandResult World::makeOffer(Id id, Id candidate, const JobTerms& offerIn) {
             ask = std::string("would sign if you add ") + wantName(best) + ".";
         }
     } else {
-        ask = "is far apart: the offer is well below what they need.";
+        const double needed = std::ceil((o.wage - e->expectedWage * score / 4.0) * 4.0) / 4.0;
+        ask = "is far apart: they would need around " + dollarsPerHour(needed) + " on these terms.";
     }
     e->lastAnswer = "Counter: " + ask;
     r.message = e->name + " " + ask + " (" + std::to_string(e->patience) + (e->patience == 1 ? " round" : " rounds") + " of patience left)";

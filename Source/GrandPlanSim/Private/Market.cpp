@@ -330,7 +330,7 @@ EmpireSummary World::empireSummary() const {
     e.netWorth = bookAssets(player.ledger, false) - bookLiabilities(player.ledger);
     e.dailyProfit.assign(30, 0);
     for (const Business& b : businesses) {
-        if (!b.playerOwned || b.state == BizState::Bankrupt || b.state == BizState::Planning) continue;
+        if (!b.playerOwned || b.state == BizState::Bankrupt) continue;
         ++e.businesses;
         e.employees += static_cast<int>(b.staff.size());
         e.businessCash += b.ledger.cash();
