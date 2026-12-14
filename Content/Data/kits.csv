@@ -36,3 +36,12 @@ gym,3,Premium,180000,0.85,6
 realestate,1,Basic,15000,0.35,2
 realestate,2,Standard,32000,0.60,3
 realestate,3,Premium,60000,0.85,4
+liquor,1,Basic,50000,0.35,2
+liquor,2,Standard,80000,0.60,3
+liquor,3,Premium,130000,0.85,4
+petstore,1,Basic,30000,0.35,2
+petstore,2,Standard,55000,0.60,3
+petstore,3,Premium,90000,0.85,4
+hardware,1,Basic,80000,0.35,3
+hardware,2,Standard,140000,0.60,4
+hardware,3,Premium,220000,0.85,5

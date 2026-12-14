@@ -119,6 +119,18 @@ struct SupplierDef {
     int leadDays = 2;
     double reliability = 0.95;     // chance a delivery arrives on time
     double exclusiveDiscount = 0.08;
+    double deliveryFee = 25;       // charged per delivery unless the delivery is worth free_over or more
+    double freeOver = 750;
+    double bulk1Over = 750;        // order value (one supplier, one day) that earns bulk1Disc
+    double bulk1Disc = 0.03;
+    double bulk2Over = 2000;
+    double bulk2Disc = 0.06;
+    // Volume discount for an order of this value (list prices, one supplier, one day).
+    double bulkDiscount(double orderValue) const {
+        if (orderValue >= bulk2Over && bulk2Over > 0) return bulk2Disc;
+        if (orderValue >= bulk1Over && bulk1Over > 0) return bulk1Disc;
+        return 0.0;
+    }
 };
 
 struct BankDef {

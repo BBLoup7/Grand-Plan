@@ -33,6 +33,14 @@ double ProductState::stock() const {
     return total;
 }
 
+double ProductState::expiringWithin(Day today, int days) const {
+    double total = 0;
+    for (const StockLot& lot : lots) {
+        if (lot.expires <= today + days) total += lot.qty;
+    }
+    return total;
+}
+
 namespace {
 
 int pickWeighted(Rng& rng, const std::vector<double>& weights) {

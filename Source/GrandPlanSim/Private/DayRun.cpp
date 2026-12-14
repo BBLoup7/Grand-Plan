@@ -64,6 +64,10 @@ private:
     }
 
     void receiveDeliveries() {
+        // A delivery is every line ordered from one supplier on one day; it pays one delivery
+        // fee unless its value reaches the supplier's free-delivery amount.
+        struct Drop { Id business; int supplier; Day placed; double value; };
+        std::vector<Drop> drops;
         std::vector<Order> remaining;
         for (const Order& o : world.orders) {
             if (o.arrives > today) {
@@ -82,8 +86,22 @@ private:
             ps.lots.push_back(lot);
             const Money cost = toCents(o.qty * o.unitCost);
             world.payFromBusiness(*b, cost, Account::Inventory, "Delivery: " + def.name);
+            bool found = false;
+            for (Drop& dr : drops) {
+                if (dr.business == o.business && dr.supplier == o.supplier && dr.placed == o.placed) {
+                    dr.value += o.qty * o.listCost;
+                    found = true;
+                }
+            }
+            if (!found) drops.push_back(Drop{o.business, o.supplier, o.placed, o.qty * o.listCost});
         }
         world.orders = remaining;
+        for (const Drop& dr : drops) {
+            const SupplierDef& sup = d.suppliers[static_cast<size_t>(dr.supplier)];
+            if (dr.value >= sup.freeOver || sup.deliveryFee <= 0) continue;
+            Business* b = world.findBusiness(dr.business);
+            if (b) world.payFromBusiness(*b, toCents(sup.deliveryFee), Account::Fees, "Delivery fee: " + sup.name);
+        }
     }
 
     void openReadyBusinesses() {
@@ -224,8 +242,7 @@ private:
                         st.lostStockUnits += missing;
                         st.lostStockRevenue += toCents(missing * ps.price);
                     } else {
-                        const SupplierDef& sup = d.suppliers[static_cast<size_t>(b.supplier)];
-                        serviceCogs[i] += sold * def.unitCost * sup.priceMult * (b.exclusive ? 1.0 - sup.exclusiveDiscount : 1.0);
+                        serviceCogs[i] += sold * world.supplierUnitCost(b, static_cast<int>(p), world.supplierFor(b, static_cast<int>(p)));
                     }
                     ps.soldToday += sold;
                     if (def.billing == 1) {
@@ -376,17 +393,32 @@ private:
             ProductState& ps = b.products[p];
             if (!def.stocked) continue;
             double spoiled = 0;
+            double spoiledUnits = 0;
             for (StockLot& lot : ps.lots) {
                 if (lot.expires <= today + 1) {
                     spoiled += lot.qty * lot.unitCost;
+                    spoiledUnits += lot.qty;
                     lot.qty = 0;
                 }
+            }
+            ps.spoiledToday = spoiledUnits;
+            if (b.state == BizState::Open) {
+                const double wanted = ps.soldToday + ps.lostToday;
+                ps.avgDaily = ps.avgDaily <= 0 ? wanted : 0.85 * ps.avgDaily + 0.15 * wanted;
             }
             ps.lots.erase(std::remove_if(ps.lots.begin(), ps.lots.end(), [](const StockLot& l) { return l.qty <= 1e-9; }), ps.lots.end());
             const Money waste = toCents(spoiled);
             b.ledger.post(today, "Spoilage: " + def.name, {{Account::Spoilage, waste}, {Account::Inventory, -waste}});
-            if (ps.stock() + ps.onOrder <= ps.reorderPoint && ps.orderUpTo > 0) {
-                world.placeOrder(b, static_cast<int>(p), ps.orderUpTo - ps.stock() - ps.onOrder);
+            if (ps.ruleMode == 1) {
+                if (ps.stock() + ps.onOrder <= ps.reorderPoint && ps.orderUpTo > 0) {
+                    world.placeOrder(b, static_cast<int>(p), ps.orderUpTo - ps.stock() - ps.onOrder);
+                }
+            } else if (ps.ruleMode == 2 && today - ps.lastOrder >= ps.everyDays) {
+                // Enough to last until the delivery after next, with a 15% cushion.
+                const int lead = std::max(1, d.suppliers[static_cast<size_t>(world.supplierFor(b, static_cast<int>(p)))].leadDays);
+                const double need = ps.avgDaily * (ps.everyDays + lead) * 1.15 - ps.stock() - ps.onOrder;
+                if (need >= 1.0) world.placeOrder(b, static_cast<int>(p), need);
+                else ps.lastOrder = today;
             }
         }
 

@@ -12,3 +12,6 @@ drycleaner,Dry cleaner,Personal and consumer services,B,FLAT,RETAIL,DRYCLEAN,300
 florist,Florist,Retail and commerce,B,FLOWER,RETAIL,FLORIST,350000,90000,30,1200,retail,florist,business_licence,3.5,200,10,10,2,9,18,1,1.2,1,0
 gym,Fitness studio,Personal and consumer services,B,FIT,FITNESS,GYM,420000,200000,110,2400,retail,trainer,business_licence,7.0,600,21,12,1,6,21,1,1.0,1,1
 realestate,Real estate agency,Real estate,B,HOMES,OFFICE,OFFICE,650000,70000,260,1100,retail,agent,business_licence;realestate_licence,2.5,350,7,8,30,9,18,1,1.6,1,0
+liquor,Liquor store,Retail and commerce,B,Q4,FOOD,LIQUOR,1400000,250000,400,3000,retail,clerk,business_licence;liquor_retail,4.0,400,14,10,1.0,10,22,2,0.3,1,0
+petstore,Pet supply store,Retail and commerce,B,FLAT,RETAIL,PETS,700000,180000,120,2500,retail,clerk,business_licence,4.0,250,14,8,2,9,20,1,0.6,1,0
+hardware,Hardware store,Retail and commerce,B,HARDWARE,RETAIL,HARDWARE,1800000,400000,250,8000,retail,clerk,business_licence,3.5,450,21,6,3,7,20,2,1.1,1,0

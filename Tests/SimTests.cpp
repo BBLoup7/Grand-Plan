@@ -309,6 +309,52 @@ void testStockoutsAreTracked() {
     CHECK(st.lostStockRevenue > 0);
 }
 
+void testOrdering() {
+    World w = newWorld(21);
+    const int store = w.data.typeIndex("store");
+    const Id id = w.startBusiness(store, firstVacant(w, store), 2, "Order Store").createdId;
+    Business& b = w.businesses[static_cast<size_t>(id)];
+    const int snacks = 0;
+    // Bulk: a bigger order earns a better unit price; a small one pays the delivery fee.
+    const OrderQuote small = w.quoteOrder(id, snacks, 10);
+    const OrderQuote big = w.quoteOrder(id, snacks, 3000);
+    CHECK(small.deliveryFee > 0);
+    CHECK(big.deliveryFee == 0);
+    CHECK(big.unitCost < small.unitCost);
+    // Another supplier for one product.
+    int other = -1;
+    for (size_t s = 0; s < w.data.suppliers.size(); ++s) {
+        if (w.data.suppliers[s].typeId == "store" && static_cast<int>(s) != b.supplier) other = static_cast<int>(s);
+    }
+    CHECK(other >= 0);
+    CHECK(w.setProductSupplier(id, snacks, other).ok);
+    CHECK(w.supplierFor(b, snacks) == other);
+    // Lines ordered the same day from one supplier share the tier.
+    const size_t before = w.orders.size();
+    CHECK(w.orderStock(id, snacks, 200).ok);
+    CHECK(w.orderStock(id, snacks, 800).ok);
+    CHECK(w.orders.size() == before + 2);
+    CHECK(std::abs(w.orders[before].unitCost - w.orders[before + 1].unitCost) < 1e-9);
+    // Schedule rule: orders go out every N days.
+    CHECK(w.setOrderRule(id, 1, 2, 4).ok);
+    CHECK(!w.setOrderRule(id, 1, 2, 0).ok);
+    // Food expires: a lot past its date is thrown out at midnight (an open store).
+    const int dairy = 2;
+    Id open = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (ob.type == store && ob.state == BizState::Open && !ob.playerOwned) open = ob.id;
+    }
+    Business& ob = w.businesses[static_cast<size_t>(open)];
+    StockLot lot;
+    lot.qty = 50;
+    lot.expires = w.today() + 1;
+    lot.unitCost = 2.9;
+    ob.products[static_cast<size_t>(dairy)].lots.push_back(lot);
+    CHECK(ob.products[static_cast<size_t>(dairy)].expiringWithin(w.today(), 1) >= 50);
+    w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(open)].products[static_cast<size_t>(dairy)].spoiledToday > 0);
+}
+
 void testLoansAndCatchUp() {
     World w = newWorld(12);
     const int salon = w.data.typeIndex("salon");
@@ -627,6 +673,7 @@ int main() {
         {"launch, staff and trade", testLaunchStaffAndTrade},
         {"price elasticity", testPriceElasticity},
         {"stockouts", testStockoutsAreTracked},
+        {"ordering", testOrdering},
         {"loans and catch-up", testLoansAndCatchUp},
         {"fast start", testFastStart},
         {"market and economy", testMarketAndEconomy},

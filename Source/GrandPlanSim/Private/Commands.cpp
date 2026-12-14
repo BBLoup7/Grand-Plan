@@ -288,19 +288,84 @@ int World::shiftsNeeded(const Business& b) const {
     return total;
 }
 
-void World::placeOrder(Business& b, int product, double qty) {
-    if (qty <= 0) return;
+int World::supplierFor(const Business& b, int product) const {
+    if (product >= 0 && product < static_cast<int>(b.products.size())) {
+        const int s = b.products[static_cast<size_t>(product)].supplier;
+        if (s >= 0 && s < static_cast<int>(data.suppliers.size())) return s;
+    }
+    return b.supplier;
+}
+
+double World::supplierUnitCost(const Business& b, int product, int supplier) const {
     const ProductDef& def = data.types[static_cast<size_t>(b.type)].products[static_cast<size_t>(product)];
-    const SupplierDef& s = data.suppliers[static_cast<size_t>(b.supplier)];
-    Rng rng(mixSeed(seed, static_cast<std::uint64_t>(day) * 131u + static_cast<std::uint64_t>(product), static_cast<std::uint64_t>(b.id) + 977u + orders.size()));
+    const SupplierDef& s = data.suppliers[static_cast<size_t>(supplier)];
+    // The exclusive deal only discounts the main supplier.
+    const bool excl = b.exclusive && supplier == b.supplier;
+    return def.unitCost * s.priceMult * (excl ? 1.0 - s.exclusiveDiscount : 1.0);
+}
+
+OrderQuote World::quoteOrder(Id id, int product, double qty, int supplier) const {
+    OrderQuote q;
+    const Business* b = findBusiness(id);
+    if (!b || product < 0 || product >= static_cast<int>(b->products.size())) return q;
+    const int sup = supplier >= 0 ? supplier : supplierFor(*b, product);
+    const SupplierDef& s = data.suppliers[static_cast<size_t>(sup)];
+    const ProductDef& def = data.types[static_cast<size_t>(b->type)].products[static_cast<size_t>(product)];
+    q.supplier = sup;
+    q.qty = std::ceil(std::max(0.0, qty));
+    q.listCost = supplierUnitCost(*b, product, sup);
+    // Everything already ordered from this supplier today counts toward the bulk tier and the free delivery.
+    double already = 0;
+    bool feeAlreadyDue = false;
+    for (const Order& o : orders) {
+        if (o.business == id && o.supplier == sup && o.placed == day) {
+            already += o.qty * o.listCost;
+            feeAlreadyDue = true;
+        }
+    }
+    q.orderValue = already + q.qty * q.listCost;
+    q.discount = s.bulkDiscount(q.orderValue);
+    q.unitCost = q.listCost * (1.0 - q.discount);
+    q.deliveryFee = (q.orderValue >= s.freeOver || feeAlreadyDue) ? 0.0 : s.deliveryFee;
+    q.total = q.qty * q.unitCost + q.deliveryFee;
+    q.arrives = day + std::max(1, s.leadDays);
+    if (q.orderValue < s.bulk1Over) {
+        q.nextTierAt = s.bulk1Over;
+        q.nextTierDisc = s.bulk1Disc;
+    } else if (q.orderValue < s.bulk2Over) {
+        q.nextTierAt = s.bulk2Over;
+        q.nextTierDisc = s.bulk2Disc;
+    }
+    q.shelfLifeDays = def.shelfLifeDays;
+    return q;
+}
+
+void World::placeOrder(Business& b, int product, double qty, int supplier) {
+    if (qty <= 0) return;
+    const int sup = supplier >= 0 ? supplier : supplierFor(b, product);
+    const SupplierDef& s = data.suppliers[static_cast<size_t>(sup)];
+    // One truck per supplier per day: every line ordered today is late or on time together.
+    Rng rng(mixSeed(seed, static_cast<std::uint64_t>(day) * 131u + static_cast<std::uint64_t>(sup), static_cast<std::uint64_t>(b.id) + 977u));
     Order o;
     o.business = b.id;
     o.product = product;
     o.qty = std::ceil(qty);
-    o.unitCost = def.unitCost * s.priceMult * (b.exclusive ? 1.0 - s.exclusiveDiscount : 1.0);
+    o.supplier = sup;
+    o.placed = day;
+    o.listCost = supplierUnitCost(b, product, sup);
     o.arrives = day + std::max(1, s.leadDays) + (rng.chance(s.reliability) ? 0 : 1);
     b.products[static_cast<size_t>(product)].onOrder += o.qty;
+    b.products[static_cast<size_t>(product)].lastOrder = day;
     orders.push_back(o);
+    // Reprice today's lines with this supplier: the bulk tier is set by the day's total.
+    double value = 0;
+    for (const Order& x : orders) {
+        if (x.business == b.id && x.supplier == sup && x.placed == day) value += x.qty * x.listCost;
+    }
+    const double disc = s.bulkDiscount(value);
+    for (Order& x : orders) {
+        if (x.business == b.id && x.supplier == sup && x.placed == day) x.unitCost = x.listCost * (1.0 - disc);
+    }
 }
 
 void World::drawCredit(Business& b, Money needed) {
@@ -844,16 +909,60 @@ CommandResult World::setReorderRule(Id id, int product, double reorderPoint, dou
     return r;
 }
 
-CommandResult World::orderStock(Id id, int product, double qty, bool viaAssistant) {
+CommandResult World::orderStock(Id id, int product, double qty, bool viaAssistant, int supplier) {
     Business* b = findBusiness(id);
     if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
     if (product < 0 || product >= static_cast<int>(b->products.size())) return CommandResult::fail("Unknown product.");
     if (!data.types[static_cast<size_t>(b->type)].products[static_cast<size_t>(product)].stocked) return CommandResult::fail("Services have no stock.");
     if (qty <= 0) return CommandResult::fail("Enter a quantity.");
     CommandResult r;
+    if (supplier >= 0 && (supplier >= static_cast<int>(data.suppliers.size()) ||
+                          data.suppliers[static_cast<size_t>(supplier)].typeId != data.types[static_cast<size_t>(b->type)].id)) {
+        return CommandResult::fail("That supplier does not carry this.");
+    }
     if (!spendTime("order_stock", viaAssistant, r)) return r;
-    placeOrder(*b, product, qty);
-    r.message = "Order placed. It is paid on delivery.";
+    const OrderQuote q = quoteOrder(id, product, qty, supplier);
+    placeOrder(*b, product, qty, supplier);
+    char buf[256];
+    std::snprintf(buf, sizeof buf, "Ordered %.0f from %s at $%.2f each%s. Arrives %s, paid on delivery%s.", q.qty,
+                  data.suppliers[static_cast<size_t>(q.supplier)].name.c_str(), q.unitCost,
+                  q.discount > 0 ? (" (" + std::to_string(static_cast<int>(std::lround(q.discount * 100))) + "% bulk discount)").c_str() : "",
+                  formatDay(q.arrives).c_str(), q.deliveryFee > 0 ? (" plus a $" + std::to_string(static_cast<int>(q.deliveryFee)) + " delivery fee").c_str() : "");
+    r.message = buf;
+    return r;
+}
+
+CommandResult World::setOrderRule(Id id, int product, int mode, int everyDays) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (product < 0 || product >= static_cast<int>(b->products.size())) return CommandResult::fail("Unknown product.");
+    if (!data.types[static_cast<size_t>(b->type)].products[static_cast<size_t>(product)].stocked) return CommandResult::fail("Services have no stock.");
+    if (mode < 0 || mode > 2) return CommandResult::fail("Unknown rule.");
+    if (mode == 2 && (everyDays < 1 || everyDays > 60)) return CommandResult::fail("Order every 1 to 60 days.");
+    CommandResult r;
+    if (!spendTime("set_reorder", false, r)) return r;
+    ProductState& ps = b->products[static_cast<size_t>(product)];
+    ps.ruleMode = mode;
+    if (mode == 2) ps.everyDays = everyDays;
+    r.message = mode == 0 ? "Manual only: nothing is ordered unless you order it."
+              : (mode == 1 ? "Reorders go out at midnight when stock runs low."
+                           : "Orders go out every " + std::to_string(everyDays) + " days, sized to last until the next delivery.");
+    return r;
+}
+
+CommandResult World::setProductSupplier(Id id, int product, int supplier) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (product < 0 || product >= static_cast<int>(b->products.size())) return CommandResult::fail("Unknown product.");
+    if (supplier >= static_cast<int>(data.suppliers.size()) ||
+        (supplier >= 0 && data.suppliers[static_cast<size_t>(supplier)].typeId != data.types[static_cast<size_t>(b->type)].id)) {
+        return CommandResult::fail("That supplier does not carry this.");
+    }
+    CommandResult r;
+    if (!spendTime("set_reorder", false, r)) return r;
+    b->products[static_cast<size_t>(product)].supplier = supplier == b->supplier ? -1 : supplier;
+    r.message = "Now buying " + data.types[static_cast<size_t>(b->type)].products[static_cast<size_t>(product)].name + " from " +
+                data.suppliers[static_cast<size_t>(supplierFor(*b, product))].name + ".";
     return r;
 }
 

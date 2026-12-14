@@ -1300,64 +1300,233 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 	{
 		return BuildNoBusiness();
 	}
-	const gp::BusinessTypeDef& Type = W->data.types[static_cast<size_t>(B->type)];
-	const gp::SupplierDef& Sup = W->data.suppliers[static_cast<size_t>(B->supplier)];
+	const gp::GameData& D = W->data;
+	const gp::BusinessTypeDef& Type = D.types[static_cast<size_t>(B->type)];
 	const gp::Id Id = B->id;
 	TSharedRef<SVerticalBox> Box = Column();
 	Add(Box, BuildBusinessPicker());
-	Add(Box, Heading(TEXT("Products and stock"), S(B->name)), 4.f);
-	Add(Box, Para(FString::Printf(TEXT("Price changes cost %s each and apply from today. Stock reorders run automatically at midnight when stock plus orders falls to the reorder point. Deliveries from %s take %d days."),
-		*TimeCost("set_price"), *S(Sup.name), Sup.leadDays), ColDim, 10));
+	Add(Box, Heading(TEXT("Products, stock and ordering"), S(B->name)), 4.f);
+	Add(Box, Para(FString::Printf(TEXT("Price changes cost %s each and apply from today. Stock rules run at midnight. Orders to one supplier on one day travel together: "
+		"they share the bulk discount and one delivery fee."), *TimeCost("set_price")), ColDim, 10));
 
-	TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
-	const TCHAR* Headers[] = {TEXT("Product"), TEXT("Cost"), TEXT("Price"), TEXT(""), TEXT("Market avg"), TEXT("Margin"), TEXT("Stock"), TEXT("On order"),
-		TEXT("Reorder at"), TEXT("Order up to"), TEXT(""), TEXT("Order now"), TEXT("")};
-	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
+	// Prices
 	{
-		HeaderCell(Grid, C, Headers[C]);
+		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Product"), TEXT("Cost"), TEXT("Price"), TEXT(""), TEXT("Market avg"), TEXT("Margin"), TEXT("Sells a day")});
+		for (int32 P = 0; P < static_cast<int32>(Type.products.size()); ++P)
+		{
+			const gp::ProductDef& Def = Type.products[static_cast<size_t>(P)];
+			const gp::ProductState& State = B->products[static_cast<size_t>(P)];
+			const double Cost = W->supplierUnitCost(*B, P, W->supplierFor(*B, P));
+			const double Margin = State.price > 0 ? 1.0 - Cost / State.price : 0.0;
+			const int32 R = P + 1;
+			const FString PriceKey = FString::Printf(TEXT("price_%d_%d"), Id, P);
+			Cell(Grid, 0, R, Text(S(Def.name) + (Def.billing == 1 ? TEXT("  (per month, billed on the 1st)") : (Def.billing == 2 ? TEXT("  (paid at closing, if it closes)") : TEXT("")))));
+			Cell(Grid, 1, R, Text(TEXT("$") + Dollars(Cost), 11, false, ColDim));
+			Cell(Grid, 2, R, Input(PriceKey, Dollars(State.price), 70.f));
+			Cell(Grid, 3, R, Button(TEXT("Set"), [this, Id, P, PriceKey]() { Run(Sim()->setPrice(Id, P, InputNumber(PriceKey))); Inputs.Remove(PriceKey); }));
+			Cell(Grid, 4, R, Text(TEXT("$") + Dollars(W->marketPrice(B->type, P)), 11, false, ColDim));
+			Cell(Grid, 5, R, Text(Pct(Margin), 11, false, Margin < 0.2 ? ColBad : ColText));
+			Cell(Grid, 6, R, Text(Def.stocked ? Num(State.avgDaily) : FString(TEXT("service")), 10, false, ColDim));
+		}
+		Add(Box, Panel(Grid, TEXT("Prices")), 10.f);
 	}
+
+	// Stock and rules
+	std::vector<int32> Stocked;
 	for (int32 P = 0; P < static_cast<int32>(Type.products.size()); ++P)
 	{
-		const gp::ProductDef& Def = Type.products[static_cast<size_t>(P)];
-		const gp::ProductState& State = B->products[static_cast<size_t>(P)];
-		const double Cost = Def.unitCost * Sup.priceMult * (B->exclusive ? 1.0 - Sup.exclusiveDiscount : 1.0);
-		const double Margin = State.price > 0 ? 1.0 - Cost / State.price : 0.0;
-		const int32 R = P + 1;
-		const FString PriceKey = FString::Printf(TEXT("price_%d_%d"), Id, P);
-		Cell(Grid, 0, R, Text(S(Def.name) + (Def.billing == 1 ? TEXT("  (per month, billed on the 1st)") : (Def.billing == 2 ? TEXT("  (paid at closing, if it closes)") : TEXT("")))));
-		Cell(Grid, 1, R, Text(TEXT("$") + Dollars(Cost), 11, false, ColDim));
-		Cell(Grid, 2, R, Input(PriceKey, Dollars(State.price), 70.f));
-		Cell(Grid, 3, R, Button(TEXT("Set"), [this, Id, P, PriceKey]() { Run(Sim()->setPrice(Id, P, InputNumber(PriceKey))); Inputs.Remove(PriceKey); }));
-		Cell(Grid, 4, R, Text(TEXT("$") + Dollars(W->marketPrice(B->type, P)), 11, false, ColDim));
-		Cell(Grid, 5, R, Text(Pct(Margin), 11, false, Margin < 0.2 ? ColBad : ColText));
-		if (Def.stocked)
+		if (Type.products[static_cast<size_t>(P)].stocked)
 		{
-			const FString PointKey = FString::Printf(TEXT("rp_%d_%d"), Id, P);
-			const FString UpKey = FString::Printf(TEXT("up_%d_%d"), Id, P);
+			Stocked.push_back(P);
+		}
+	}
+	if (Stocked.empty())
+	{
+		Add(Box, Panel(Para(TEXT("Everything here is a service: nothing to stock or order."), ColDim, 10), TEXT("Stock")), 10.f);
+		return Box;
+	}
+	std::vector<int32> TypeSuppliers;
+	for (int32 Si = 0; Si < static_cast<int32>(D.suppliers.size()); ++Si)
+	{
+		if (D.suppliers[static_cast<size_t>(Si)].typeId == Type.id)
+		{
+			TypeSuppliers.push_back(Si);
+		}
+	}
+	{
+		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Product"), TEXT("In stock"), TEXT("Expires in 2 days"), TEXT("Thrown out"), TEXT("Days left"), TEXT("Shelf life"), TEXT("Buy from"), TEXT("Rule"), TEXT(""), TEXT(""), TEXT("")});
+		int32 R = 0;
+		for (const int32 P : Stocked)
+		{
+			++R;
+			const gp::ProductDef& Def = Type.products[static_cast<size_t>(P)];
+			const gp::ProductState& State = B->products[static_cast<size_t>(P)];
+			const double Expiring = State.expiringWithin(W->today(), 2);
+			const double DaysLeft = State.avgDaily > 0.01 ? State.stock() / State.avgDaily : 99.0;
+			const int32 Sup = W->supplierFor(*B, P);
+			Cell(Grid, 0, R, Text(S(Def.name)));
+			Cell(Grid, 1, R, Text(Num(State.stock()) + (State.onOrder > 0 ? FString::Printf(TEXT("  +%s coming"), *Num(State.onOrder)) : FString())));
+			Cell(Grid, 2, R, Text(Expiring > 0 ? Num(Expiring) : FString(TEXT("-")), 10, false, Expiring > State.avgDaily * 2.0 && Expiring > 0 ? ColBad : ColDim));
+			Cell(Grid, 3, R, Text(State.spoiledToday > 0 ? Num(State.spoiledToday) + TEXT(" last night") : FString(TEXT("-")), 10, false, State.spoiledToday > 0 ? ColBad : ColDim));
+			Cell(Grid, 4, R, Text(DaysLeft >= 99.0 ? FString(TEXT("-")) : FString::Printf(TEXT("%.1f"), DaysLeft), 10, false, DaysLeft < 1.5 ? ColBad : ColText));
+			Cell(Grid, 5, R, Text(Def.shelfLifeDays >= 365 ? FString(TEXT("long")) : FString::Printf(TEXT("%d days"), Def.shelfLifeDays), 10, false, Def.shelfLifeDays <= 7 ? GPStyle::Warn : ColDim));
+			// Supplier: click to move this product to the next supplier.
+			int32 NextSup = Sup;
+			for (size_t K = 0; K < TypeSuppliers.size(); ++K)
+			{
+				if (TypeSuppliers[K] == Sup)
+				{
+					NextSup = TypeSuppliers[(K + 1) % TypeSuppliers.size()];
+				}
+			}
+			Cell(Grid, 6, R, Btn(S(D.suppliers[static_cast<size_t>(Sup)].name) + (Sup == B->supplier ? FString(TEXT("")) : FString(TEXT(" *"))),
+				[this, Id, P, NextSup]() { Run(Sim()->setProductSupplier(Id, P, NextSup)); }, GPStyle::EButton::Ghost, TypeSuppliers.size() > 1));
+			const int32 NextMode = (State.ruleMode + 1) % 3;
+			const TCHAR* ModeNames[] = {TEXT("Manual only"), TEXT("When low"), TEXT("Every N days")};
+			Cell(Grid, 7, R, Btn(ModeNames[FMath::Clamp(State.ruleMode, 0, 2)], [this, Id, P, NextMode, Every = State.everyDays]() { Run(Sim()->setOrderRule(Id, P, NextMode, Every)); },
+				GPStyle::EButton::Secondary));
+			if (State.ruleMode == 1)
+			{
+				const FString PointKey = FString::Printf(TEXT("rp_%d_%d"), Id, P);
+				const FString UpKey = FString::Printf(TEXT("up_%d_%d"), Id, P);
+				TSharedRef<SHorizontalBox> RuleRow = HBox();
+				AddRow(RuleRow, Text(TEXT("at"), 10, false, ColDim), 4.f);
+				AddRow(RuleRow, Input(PointKey, Num(State.reorderPoint), 52.f), 4.f);
+				AddRow(RuleRow, Text(TEXT("up to"), 10, false, ColDim), 4.f);
+				AddRow(RuleRow, Input(UpKey, Num(State.orderUpTo), 52.f), 0.f);
+				Cell(Grid, 8, R, RuleRow);
+				Cell(Grid, 9, R, Button(TEXT("Save"), [this, Id, P, PointKey, UpKey]()
+				{
+					Run(Sim()->setReorderRule(Id, P, InputNumber(PointKey), InputNumber(UpKey)));
+					Inputs.Remove(PointKey);
+					Inputs.Remove(UpKey);
+				}));
+			}
+			else if (State.ruleMode == 2)
+			{
+				const FString EveryKey = FString::Printf(TEXT("ev_%d_%d"), Id, P);
+				TSharedRef<SHorizontalBox> RuleRow = HBox();
+				AddRow(RuleRow, Text(TEXT("every"), 10, false, ColDim), 4.f);
+				AddRow(RuleRow, Input(EveryKey, FString::FromInt(State.everyDays), 40.f), 4.f);
+				AddRow(RuleRow, Text(TEXT("days"), 10, false, ColDim), 0.f);
+				Cell(Grid, 8, R, RuleRow);
+				Cell(Grid, 9, R, Button(TEXT("Save"), [this, Id, P, EveryKey]()
+				{
+					Run(Sim()->setOrderRule(Id, P, 2, static_cast<int>(InputNumber(EveryKey))));
+					Inputs.Remove(EveryKey);
+				}));
+			}
+			else
+			{
+				Cell(Grid, 8, R, Text(TEXT("you order by hand"), 10, false, ColDim));
+			}
+		}
+		Add(Box, Panel(Grid, TEXT("Stock and standing rules"), TEXT("click the supplier to switch, the rule to change it")), 10.f);
+		Add(Box, Para(TEXT("When low: order up to a level once stock plus orders falls to a point. Every N days: order enough to last until the next delivery, from recent sales. "
+			"Big orders earn bulk prices but fresh food expires and is thrown out at cost; small frequent orders waste less but pay more and pay delivery."), ColDim, 10), 6.f);
+	}
+
+	// Order desk: quote before you buy.
+	{
+		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Product"), TEXT("Quantity"), TEXT("From"), TEXT("Unit price"), TEXT("Bulk"), TEXT("Delivery"), TEXT("Total"), TEXT("Arrives"), TEXT("")});
+		int32 R = 0;
+		for (const int32 P : Stocked)
+		{
+			++R;
+			const gp::ProductDef& Def = Type.products[static_cast<size_t>(P)];
 			const FString OrderKey = FString::Printf(TEXT("ord_%d_%d"), Id, P);
-			Cell(Grid, 6, R, Text(Num(State.stock())));
-			Cell(Grid, 7, R, Text(Num(State.onOrder), 11, false, ColDim));
-			Cell(Grid, 8, R, Input(PointKey, Num(State.reorderPoint), 60.f));
-			Cell(Grid, 9, R, Input(UpKey, Num(State.orderUpTo), 60.f));
-			Cell(Grid, 10, R, Button(TEXT("Save rule"), [this, Id, P, PointKey, UpKey]()
+			const FString FromKey = FString::Printf(TEXT("from_%d_%d"), Id, P);
+			int32 From = Inputs.Contains(FromKey) ? FCString::Atoi(*Inputs.FindRef(FromKey)) : W->supplierFor(*B, P);
+			if (From < 0 || From >= static_cast<int32>(D.suppliers.size()) || D.suppliers[static_cast<size_t>(From)].typeId != Type.id)
 			{
-				Run(Sim()->setReorderRule(Id, P, InputNumber(PointKey), InputNumber(UpKey)));
-				Inputs.Remove(PointKey);
-				Inputs.Remove(UpKey);
+				From = W->supplierFor(*B, P);
+			}
+			int32 NextFrom = From;
+			for (size_t K = 0; K < TypeSuppliers.size(); ++K)
+			{
+				if (TypeSuppliers[K] == From)
+				{
+					NextFrom = TypeSuppliers[(K + 1) % TypeSuppliers.size()];
+				}
+			}
+			Cell(Grid, 0, R, Text(S(Def.name)));
+			Cell(Grid, 1, R, Input(OrderKey, TEXT("0"), 60.f));
+			Cell(Grid, 2, R, Btn(S(D.suppliers[static_cast<size_t>(From)].name), [this, FromKey, NextFrom]() { Inputs.Add(FromKey, FString::FromInt(NextFrom)); bNeedsRebuild = true; },
+				GPStyle::EButton::Ghost, TypeSuppliers.size() > 1));
+			// The quote follows the quantity as it is typed.
+			auto Quote = [this, Id, P, OrderKey, From]() { return Sim()->quoteOrder(Id, P, InputNumber(OrderKey), From); };
+			auto Live = [](TFunction<FString()> Make) -> TSharedRef<SWidget>
+			{
+				return SNew(STextBlock).Font(GPStyle::Font(10)).ColorAndOpacity(GPStyle::Text).Text_Lambda([Make]() { return FText::FromString(Make()); });
+			};
+			Cell(Grid, 3, R, Live([Quote]() { return TEXT("$") + Dollars(Quote().unitCost); }));
+			Cell(Grid, 4, R, Live([Quote]()
+			{
+				const gp::OrderQuote Q = Quote();
+				return Q.discount > 0 ? FString::Printf(TEXT("-%.0f%%"), Q.discount * 100.0)
+					: (Q.nextTierAt > 0 ? FString::Printf(TEXT("-%.0f%% at %s"), Q.nextTierDisc * 100.0, *MS(gp::toCents(Q.nextTierAt))) : FString(TEXT("-")));
 			}));
-			Cell(Grid, 11, R, Input(OrderKey, TEXT("0"), 60.f));
-			Cell(Grid, 12, R, Button(TEXT("Order ") + TimeCost("order_stock", bUseAssistant), [this, Id, P, OrderKey]()
+			Cell(Grid, 5, R, Live([Quote]() { const gp::OrderQuote Q = Quote(); return Q.deliveryFee > 0 ? TEXT("$") + Dollars(Q.deliveryFee) : FString(TEXT("free")); }));
+			Cell(Grid, 6, R, Live([Quote]() { const gp::OrderQuote Q = Quote(); return Q.qty > 0 ? M(gp::toCents(Q.total)) : FString(TEXT("-")); }));
+			Cell(Grid, 7, R, Live([Quote]() { return S(gp::isoDay(Quote().arrives)); }));
+			Cell(Grid, 8, R, Button(TEXT("Order ") + TimeCost("order_stock", bUseAssistant), [this, Id, P, OrderKey, From]()
 			{
-				Run(Sim()->orderStock(Id, P, InputNumber(OrderKey), bUseAssistant));
+				Run(Sim()->orderStock(Id, P, InputNumber(OrderKey), bUseAssistant, From));
 				Inputs.Remove(OrderKey);
 			}));
 		}
-		else
-		{
-			Cell(Grid, 6, R, Text(TEXT("service"), 10, false, ColDim));
-		}
+		Add(Box, Panel(Grid, TEXT("Order desk"), TEXT("type a quantity to see the price; click the supplier to compare")), 10.f);
 	}
-	Add(Box, Panel(Grid, TEXT("Prices and stock rules")), 10.f);
+
+	// Supplier price sheets
+	{
+		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Supplier"), TEXT("Prices"), TEXT("Quality"), TEXT("Lead time"), TEXT("On time"), TEXT("Delivery fee"), TEXT("Bulk tier 1"), TEXT("Bulk tier 2")});
+		int32 R = 0;
+		for (const int32 Si : TypeSuppliers)
+		{
+			++R;
+			const gp::SupplierDef& Def = D.suppliers[static_cast<size_t>(Si)];
+			Cell(Grid, 0, R, Text(S(Def.name), 11, Si == B->supplier));
+			Cell(Grid, 1, R, Text(FString::Printf(TEXT("x%.2f"), Def.priceMult)));
+			Cell(Grid, 2, R, Text(FString::Printf(TEXT("%.0f"), Def.quality * 100.0)));
+			Cell(Grid, 3, R, Text(FString::Printf(TEXT("%d days"), Def.leadDays)));
+			Cell(Grid, 4, R, Text(Pct(Def.reliability)));
+			Cell(Grid, 5, R, Text(Def.deliveryFee <= 0 ? FString(TEXT("none")) : FString::Printf(TEXT("$%.0f, free over %s"), Def.deliveryFee, *MS(gp::toCents(Def.freeOver))), 10, false, ColDim));
+			Cell(Grid, 6, R, Text(FString::Printf(TEXT("-%.0f%% over %s"), Def.bulk1Disc * 100.0, *MS(gp::toCents(Def.bulk1Over))), 10, false, ColDim));
+			Cell(Grid, 7, R, Text(FString::Printf(TEXT("-%.0f%% over %s"), Def.bulk2Disc * 100.0, *MS(gp::toCents(Def.bulk2Over))), 10, false, ColDim));
+		}
+		Add(Box, Panel(Grid, TEXT("Supplier price sheets")), 10.f);
+	}
+
+	// Incoming deliveries
+	{
+		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Arrives"), TEXT("Supplier"), TEXT("Product"), TEXT("Quantity"), TEXT("Unit price"), TEXT("Value")});
+		int32 R = 0;
+		for (const gp::Order& O : W->orders)
+		{
+			if (O.business != Id)
+			{
+				continue;
+			}
+			++R;
+			Cell(Grid, 0, R, Text(S(gp::isoDay(O.arrives)), 10, false, ColDim));
+			Cell(Grid, 1, R, Text(S(D.suppliers[static_cast<size_t>(O.supplier)].name), 10));
+			Cell(Grid, 2, R, Text(S(Type.products[static_cast<size_t>(O.product)].name), 10));
+			Cell(Grid, 3, R, Text(Num(O.qty)));
+			Cell(Grid, 4, R, Text(TEXT("$") + Dollars(O.unitCost), 10, false, O.unitCost < O.listCost ? GPStyle::Good : ColText));
+			Cell(Grid, 5, R, Text(M(gp::toCents(O.qty * O.unitCost))));
+		}
+		if (R == 0)
+		{
+			Cell(Grid, 0, 1, Text(TEXT("Nothing on the way."), 10, false, ColDim));
+		}
+		Add(Box, Panel(Grid, TEXT("On the way"), TEXT("paid on delivery")), 10.f);
+	}
 	return Box;
 }
 

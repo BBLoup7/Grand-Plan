@@ -12,7 +12,7 @@ namespace gp {
 
 namespace {
 constexpr std::uint32_t kMagic = 0x47504C4Eu; // "GPLN"
-constexpr std::uint32_t kVersion = 3;
+constexpr std::uint32_t kVersion = 4;
 } // namespace
 
 class Archive {
@@ -107,6 +107,7 @@ public:
     void io(StockLot& l) { io(l.qty); io(l.expires); io(l.unitCost); }
     void io(ProductState& p) {
         io(p.price); io(p.reorderPoint); io(p.orderUpTo); io(p.onOrder); io(p.lots); io(p.soldToday); io(p.lostToday);
+        io(p.supplier); io(p.ruleMode); io(p.everyDays); io(p.lastOrder); io(p.avgDaily); io(p.spoiledToday);
     }
     void io(DayStats& s) {
         io(s.day); io(s.revenue); io(s.cogs); io(s.wages); io(s.rent); io(s.otherCosts); io(s.profit); io(s.cashEnd);
@@ -127,7 +128,7 @@ public:
         io(e.notes); io(e.referencesChecked); io(e.backgroundChecked); io(e.backgroundReady); io(e.redFlag); io(e.patience);
         io(e.lastAnswer); io(e.terms); io(e.lastAsk); io(e.absences); io(e.absentDay); io(e.rank);
     }
-    void io(Order& o) { io(o.business); io(o.product); io(o.qty); io(o.unitCost); io(o.arrives); }
+    void io(Order& o) { io(o.business); io(o.product); io(o.qty); io(o.unitCost); io(o.arrives); io(o.supplier); io(o.listCost); io(o.placed); }
     void io(Loan& l) {
         io(l.id); io(l.bank); io(l.borrowerBusiness); io(l.guaranteed); io(l.creditLine); io(l.limit); io(l.balance);
         io(l.original); io(l.rate); io(l.termMonths); io(l.payment); io(l.nextDue); io(l.missed); io(l.closed); io(l.purpose); io(l.card); io(l.frozen); io(l.minimumDue); io(l.dueDay); io(l.notices);

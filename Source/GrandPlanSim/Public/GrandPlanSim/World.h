@@ -49,7 +49,15 @@ struct GP_API ProductState {
     std::vector<StockLot> lots;
     double soldToday = 0;
     double lostToday = 0;    // units customers wanted but could not get (stockouts)
+    // Ordering
+    int supplier = -1;       // index into GameData::suppliers; -1 = the business's main supplier
+    int ruleMode = 1;        // 0 manual only, 1 reorder when low, 2 order every N days
+    int everyDays = 3;       // mode 2: order this often, enough to cover until the next delivery
+    Day lastOrder = -1000;
+    double avgDaily = 0;     // smoothed units sold per open day
+    double spoiledToday = 0; // units thrown out last night
     double stock() const;
+    double expiringWithin(Day today, int days) const; // units whose shelf life ends within `days`
 };
 
 struct DayStats {
@@ -174,8 +182,27 @@ struct Order {
     Id business = kNoId;
     int product = 0;
     double qty = 0;
-    double unitCost = 0;
+    double unitCost = 0;     // after the bulk discount
     Day arrives = 0;
+    int supplier = 0;
+    double listCost = 0;     // supplier's unit price before the bulk discount
+    Day placed = 0;
+};
+
+// What an order would cost, before it is placed.
+struct OrderQuote {
+    int supplier = 0;
+    double qty = 0;
+    double listCost = 0;      // per unit, before the bulk discount
+    double unitCost = 0;      // per unit, after it
+    double discount = 0;      // bulk discount for everything ordered from this supplier today
+    double orderValue = 0;    // today's total with this supplier, list prices
+    double deliveryFee = 0;
+    double total = 0;         // this line plus the delivery fee
+    Day arrives = 0;
+    double nextTierAt = 0;    // order value that earns the next discount (0 = top tier)
+    double nextTierDisc = 0;
+    double shelfLifeDays = 0;
 };
 
 struct Loan {
@@ -504,7 +531,14 @@ public:
     CommandResult setPrice(Id business, int product, double price);
     CommandResult setHours(Id business, int weekday, int openHour, int closeHour);
     CommandResult setReorderRule(Id business, int product, double reorderPoint, double orderUpTo);
-    CommandResult orderStock(Id business, int product, double qty, bool viaAssistant = false);
+    CommandResult orderStock(Id business, int product, double qty, bool viaAssistant = false, int supplier = -1);
+    // Ordering rule for one product: 0 manual, 1 reorder when low, 2 every N days.
+    CommandResult setOrderRule(Id business, int product, int mode, int everyDays);
+    // Buy one product from another supplier than the business's main one (-1 = back to the main one).
+    CommandResult setProductSupplier(Id business, int product, int supplier);
+    OrderQuote quoteOrder(Id business, int product, double qty, int supplier = -1) const;
+    int supplierFor(const Business& b, int product) const;
+    double supplierUnitCost(const Business& b, int product, int supplier) const; // list price, exclusive deal included
     CommandResult chooseSupplier(Id business, int supplier, bool exclusive, bool viaAssistant = false);
     CommandResult postJob(Id business, int role = -1, bool viaAssistant = false);
     CommandResult interview(Id candidate, bool viaAssistant = false);
@@ -621,7 +655,7 @@ private:
     void defaultHours(Business& b) const;
     void scheduleStaff(Business& b);
     int staffForBlock(const Business& b, int from, int to, double dayMult, double mpv) const;
-    void placeOrder(Business& b, int product, double qty);
+    void placeOrder(Business& b, int product, double qty, int supplier = -1);
     Money payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo);
     void addNews(const std::string& category, const std::string& text);
     Id addInbox(const std::string& kind, const std::string& title, const std::string& body,

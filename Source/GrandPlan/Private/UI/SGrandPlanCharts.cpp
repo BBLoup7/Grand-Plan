@@ -566,6 +566,27 @@ int32 SGrandPlanTypeIcon::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 		Line({P(0.12f, 0.35f), P(0.12f, 1.f), P(0.88f, 1.f), P(0.88f, 0.35f)});
 		Line({P(0.4f, 1.f), P(0.4f, 0.65f), P(0.6f, 0.65f), P(0.6f, 1.f)});
 	}
+	else if (T == TEXT("liquor"))
+	{
+		// Wine bottle.
+		Line({P(0.42f, 0.f), P(0.58f, 0.f), P(0.58f, 0.3f), P(0.72f, 0.45f), P(0.72f, 1.f), P(0.28f, 1.f), P(0.28f, 0.45f), P(0.42f, 0.3f), P(0.42f, 0.f)});
+		Line({P(0.28f, 0.6f), P(0.72f, 0.6f)});
+	}
+	else if (T == TEXT("petstore"))
+	{
+		// Paw print.
+		Circle(0.5f, 0.7f, 0.22f);
+		Circle(0.2f, 0.35f, 0.09f);
+		Circle(0.4f, 0.15f, 0.09f);
+		Circle(0.6f, 0.15f, 0.09f);
+		Circle(0.8f, 0.35f, 0.09f);
+	}
+	else if (T == TEXT("hardware"))
+	{
+		// Hammer.
+		Line({P(0.1f, 0.1f), P(0.7f, 0.1f), P(0.7f, 0.3f), P(0.1f, 0.3f), P(0.1f, 0.1f)});
+		Line({P(0.4f, 0.3f), P(0.4f, 1.f), P(0.55f, 1.f), P(0.55f, 0.3f)});
+	}
 	else
 	{
 		// Storefront.

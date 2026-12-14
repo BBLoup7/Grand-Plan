@@ -1,28 +1,46 @@
-id,name,type,price_mult,quality,lead_days,reliability,exclusive_discount
-beautypro,Beauty Pro Supply,salon,1.00,0.60,2,0.97,0.08
-salondirect,Salon Direct,salon,0.92,0.45,3,0.90,0.12
-luxehair,Luxe Hair Co,salon,1.15,0.85,2,0.98,0.05
-valleyfoods,Valley Foods,cafe,1.00,0.55,1,0.97,0.07
-beancrumb,Bean and Crumb Wholesale,cafe,0.93,0.45,1,0.92,0.10
-artisankitchen,Artisan Kitchen Supply,cafe,1.18,0.85,1,0.98,0.05
-metrowholesale,Metro Wholesale,store,1.00,0.50,2,0.97,0.06
-discountdist,Discount Distributors,store,0.90,0.40,3,0.90,0.10
-primeretail,Prime Retail Supply,store,1.10,0.70,1,0.99,0.04
-barberdepot,Barber Depot,barber,1.00,0.55,2,0.97,0.08
-sharpedge,Sharp Edge Supply,barber,1.12,0.80,2,0.98,0.05
-nailpro,Nail Pro Wholesale,nails,1.00,0.55,2,0.96,0.08
-polishco,Polish and Co,nails,0.90,0.40,3,0.90,0.12
-calderflour,Calder Flour Mill,bakery,1.00,0.60,1,0.98,0.07
-goldengrain,Golden Grain Supply,bakery,0.92,0.45,2,0.92,0.10
-northside,Northside Restaurant Supply,pizzeria,1.00,0.55,1,0.97,0.07
-pronto,Pronto Italian Imports,pizzeria,1.15,0.85,2,0.97,0.05
-lakebev,Lakeshore Beverage,pub,1.00,0.60,2,0.98,0.06
-harbourbrew,Harbour Brewing Wholesale,pub,1.08,0.80,1,0.97,0.05
-cleanchem,CleanChem Supply,drycleaner,1.00,0.55,3,0.96,0.08
-pressperfect,Press Perfect,drycleaner,0.93,0.45,3,0.92,0.10
-flowermarket,Calder Flower Market,florist,1.00,0.60,1,0.95,0.07
-bloomdirect,Bloom Direct,florist,0.90,0.45,2,0.90,0.12
-fitsource,FitSource,gym,1.00,0.60,3,0.97,0.06
-ironoak,Iron and Oak,gym,1.15,0.85,4,0.98,0.05
-caldermls,Calder Listing Services,realestate,1.00,0.60,1,0.98,0.08
-homeshowcase,Home Showcase Staging,realestate,1.15,0.80,2,0.95,0.10
+id,name,type,price_mult,quality,lead_days,reliability,exclusive_discount,delivery_fee,free_over,bulk1_over,bulk1_disc,bulk2_over,bulk2_disc
+beautypro,Beauty Pro Supply,salon,1.00,0.60,2,0.97,0.08,25,750,750,0.03,2000,0.06
+salondirect,Salon Direct,salon,0.92,0.45,3,0.90,0.12,45,1500,1000,0.04,3000,0.08
+luxehair,Luxe Hair Co,salon,1.15,0.85,2,0.98,0.05,15,300,500,0.02,1500,0.04
+valleyfoods,Valley Foods,cafe,1.00,0.55,1,0.97,0.07,25,750,750,0.03,2000,0.06
+beancrumb,Bean and Crumb Wholesale,cafe,0.93,0.45,1,0.92,0.10,45,1500,1000,0.04,3000,0.08
+artisankitchen,Artisan Kitchen Supply,cafe,1.18,0.85,1,0.98,0.05,15,300,500,0.02,1500,0.04
+metrowholesale,Metro Wholesale,store,1.00,0.50,2,0.97,0.06,25,750,750,0.03,2000,0.06
+discountdist,Discount Distributors,store,0.90,0.40,3,0.90,0.10,45,1500,1000,0.04,3000,0.08
+primeretail,Prime Retail Supply,store,1.10,0.70,1,0.99,0.04,15,300,500,0.02,1500,0.04
+barberdepot,Barber Depot,barber,1.00,0.55,2,0.97,0.08,25,750,750,0.03,2000,0.06
+sharpedge,Sharp Edge Supply,barber,1.12,0.80,2,0.98,0.05,15,300,500,0.02,1500,0.04
+nailpro,Nail Pro Wholesale,nails,1.00,0.55,2,0.96,0.08,25,750,750,0.03,2000,0.06
+polishco,Polish and Co,nails,0.90,0.40,3,0.90,0.12,45,1500,1000,0.04,3000,0.08
+calderflour,Calder Flour Mill,bakery,1.00,0.60,1,0.98,0.07,25,750,750,0.03,2000,0.06
+goldengrain,Golden Grain Supply,bakery,0.92,0.45,2,0.92,0.10,45,1500,1000,0.04,3000,0.08
+northside,Northside Restaurant Supply,pizzeria,1.00,0.55,1,0.97,0.07,25,750,750,0.03,2000,0.06
+pronto,Pronto Italian Imports,pizzeria,1.15,0.85,2,0.97,0.05,15,300,500,0.02,1500,0.04
+lakebev,Lakeshore Beverage,pub,1.00,0.60,2,0.98,0.06,25,750,750,0.03,2000,0.06
+harbourbrew,Harbour Brewing Wholesale,pub,1.08,0.80,1,0.97,0.05,15,300,500,0.02,1500,0.04
+cleanchem,CleanChem Supply,drycleaner,1.00,0.55,3,0.96,0.08,25,750,750,0.03,2000,0.06
+pressperfect,Press Perfect,drycleaner,0.93,0.45,3,0.92,0.10,45,1500,1000,0.04,3000,0.08
+flowermarket,Calder Flower Market,florist,1.00,0.60,1,0.95,0.07,25,750,750,0.03,2000,0.06
+bloomdirect,Bloom Direct,florist,0.90,0.45,2,0.90,0.12,45,1500,1000,0.04,3000,0.08
+fitsource,FitSource,gym,1.00,0.60,3,0.97,0.06,25,750,750,0.03,2000,0.06
+ironoak,Iron and Oak,gym,1.15,0.85,4,0.98,0.05,15,300,500,0.02,1500,0.04
+caldermls,Calder Listing Services,realestate,1.00,0.60,1,0.98,0.08,25,750,750,0.03,2000,0.06
+homeshowcase,Home Showcase Staging,realestate,1.15,0.80,2,0.95,0.10,15,300,500,0.02,1500,0.04
+cashcarry,Calder Cash and Carry,store,0.95,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05
+freshlink,FreshLink Dairy,store,1.05,0.75,1,0.98,0.06,10,150,300,0.02,800,0.04
+cashcarrycafe,Calder Cash and Carry,cafe,0.97,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05
+dawnbakery,Dawn Bake Wholesale,cafe,1.05,0.70,1,0.97,0.06,12,200,300,0.02,900,0.04
+cashcarrypizza,Calder Cash and Carry,pizzeria,0.96,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05
+sysco,Great Lakes Foodservice,pizzeria,0.94,0.55,2,0.95,0.09,35,1200,1500,0.04,4000,0.08
+cashcarrypub,Calder Cash and Carry,pub,0.97,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05
+millbakers,Mill Street Bakers Supply,bakery,1.10,0.85,1,0.98,0.05,15,300,500,0.02,1500,0.04
+gymwholesale,Muscle Wholesale,gym,0.90,0.45,5,0.92,0.10,40,1000,800,0.04,2500,0.08
+provincialliquor,Provincial Liquor Distributors,liquor,1.00,0.60,2,0.98,0.05,30,1000,1500,0.03,5000,0.06
+craftcellars,Craft Cellars Import,liquor,1.12,0.85,3,0.96,0.06,20,400,800,0.02,2500,0.05
+bargainbev,Bargain Beverage,liquor,0.93,0.45,3,0.90,0.10,50,2000,2000,0.04,6000,0.09
+petpartners,Pet Partners Distribution,petstore,1.00,0.60,2,0.97,0.07,25,750,750,0.03,2000,0.06
+naturalpaws,Natural Paws Wholesale,petstore,1.12,0.85,3,0.97,0.05,15,400,600,0.02,1500,0.04
+valuepet,Value Pet Supply,petstore,0.91,0.40,4,0.90,0.11,45,1500,1200,0.04,3500,0.08
+orgill,Great Plains Hardware Supply,hardware,1.00,0.60,3,0.97,0.06,35,1000,1500,0.03,5000,0.06
+proline,ProLine Tools,hardware,1.10,0.85,2,0.98,0.05,20,500,1000,0.02,3000,0.05
+buildbulk,BuildBulk Direct,hardware,0.90,0.45,5,0.90,0.10,60,2500,2500,0.04,8000,0.09

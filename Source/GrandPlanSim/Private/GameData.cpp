@@ -273,6 +273,12 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         s.leadDays = r.integer("lead_days");
         s.reliability = r.number("reliability");
         s.exclusiveDiscount = r.number("exclusive_discount");
+        s.deliveryFee = r.number("delivery_fee");
+        s.freeOver = r.number("free_over");
+        s.bulk1Over = r.number("bulk1_over");
+        s.bulk1Disc = r.number("bulk1_disc");
+        s.bulk2Over = r.number("bulk2_over");
+        s.bulk2Disc = r.number("bulk2_disc");
         suppliers.push_back(s);
     }
 
