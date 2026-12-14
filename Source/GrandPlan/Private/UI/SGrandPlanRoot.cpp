@@ -215,7 +215,7 @@ void SGrandPlanRoot::Rebuild()
 	{
 		ContentArea->SetContent(
 			SNew(SScrollBox)
-			.AlwaysShowScrollbar(true)
+			.ScrollBarAlwaysVisible(true)
 			+ SScrollBox::Slot().Padding(FMargin(0.f, 0.f, 8.f, 24.f))
 			[
 				BuildScreen()
