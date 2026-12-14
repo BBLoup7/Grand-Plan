@@ -331,6 +331,27 @@ struct Space {
     Day readyDay = 0;            // still under construction before this day
 };
 
+// A profit and loss statement for a span of days, with the usual subtotals.
+struct Statement {
+    Day from = 0, to = 0;
+    Money revenue = 0, cogs = 0, gross = 0;
+    Money wages = 0, rent = 0, utilities = 0, marketing = 0, insurance = 0, feesPermits = 0, spoilage = 0, other = 0, opex = 0;
+    Money ebitda = 0, depreciation = 0, operating = 0, interest = 0, pretax = 0, tax = 0, net = 0;
+};
+
+// Where cash is heading: sales follow the season and the week, costs follow recent habits,
+// and rent, insurance and loan payments land on their dates.
+struct CashForecast {
+    std::vector<Money> cash;      // projected cash at the end of each future day
+    std::vector<Money> revenue;   // projected sales each day
+    Money revenue30 = 0;
+    Money profit30 = 0;
+    Money low = 0;
+    Day lowDay = 0;
+    int runwayDays = -1;          // days until cash runs out; -1 = not within the forecast
+    Money breakEvenDaily = 0;     // daily sales that cover every cost
+};
+
 // A moving company's offer to move a business and its equipment.
 struct MoveQuote {
     Id mover = kNoId;            // kNoId: move it yourself with a rented truck
@@ -658,6 +679,9 @@ public:
     CommandResult buildOnLot(Id lot, int units, const std::string& kind);
     Money constructionCost(const std::string& kind, double sqft) const;
     std::vector<MoveQuote> quoteMoves(Id business, Id space) const;
+    // Finance views (Finance.cpp)
+    Statement statement(const Business& b, Day from, Day to) const;
+    CashForecast forecast(const Business& b, int days) const;
     CommandResult relocate(Id business, Id space, int quote);
     int mapWidth() const;   // lots
     int mapHeight() const;

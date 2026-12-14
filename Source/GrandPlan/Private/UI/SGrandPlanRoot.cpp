@@ -1769,6 +1769,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 
 TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 {
+	gp::World* W = Sim();
 	gp::Business* B = Selected();
 	if (!B)
 	{
@@ -1776,95 +1777,232 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 	}
 	TSharedRef<SVerticalBox> Box = Column();
 	Add(Box, BuildBusinessPicker());
-	Add(Box, Heading(TEXT("Finance"), S(B->name)), 4.f);
+	Add(Box, Heading(TEXT("Finance"), S(B->name) + TEXT(": the numbers as your banker would see them")), 4.f);
 
-	auto Sum = [B](int32 Days, gp::Money gp::DayStats::*Field)
+	const gp::Day Today = W->today();
+	const gp::Statement Now = W->statement(*B, Today - 29, Today);
+	const gp::Statement Prev = W->statement(*B, Today - 59, Today - 30);
+	const gp::CashForecast Fc = W->forecast(*B, 60);
+	auto ShareOf = [](gp::Money Part, gp::Money Whole) { return Whole != 0 ? static_cast<double>(Part) / static_cast<double>(Whole) : 0.0; };
+	auto Change = [](gp::Money Cur, gp::Money Old) -> FString
 	{
-		gp::Money Total = 0;
-		const int32 N = static_cast<int32>(B->history.size());
-		for (int32 I = FMath::Max(0, N - Days); I < N; ++I)
+		if (Old == 0)
 		{
-			Total += B->history[static_cast<size_t>(I)].*Field;
+			return FString(TEXT("-"));
 		}
-		return Total;
+		const double C = (static_cast<double>(Cur) - static_cast<double>(Old)) / FMath::Abs(static_cast<double>(Old));
+		return FString::Printf(TEXT("%s %.0f%%"), C >= 0 ? TEXT("+") : TEXT("-"), FMath::Abs(C) * 100.0);
 	};
-	TSharedRef<SGridPanel> Pl = SNew(SGridPanel);
-	const TCHAR* Cols[] = {TEXT(""), TEXT("Yesterday"), TEXT("Last 7 days"), TEXT("Last 30 days")};
-	for (int32 C = 0; C < 4; ++C)
+
+	// Panels the player can reorder.
+	const FString DefaultOrder = TEXT("kpi,pnl,forecast,balance,charts,ledger");
+	if (!Inputs.Contains(TEXT("fin_order")))
 	{
-		HeaderCell(Pl, C, Cols[C]);
+		Inputs.Add(TEXT("fin_order"), DefaultOrder);
 	}
-	struct FLine { const TCHAR* Name; gp::Money gp::DayStats::*Field; };
-	const FLine Lines[] = {{TEXT("Sales"), &gp::DayStats::revenue}, {TEXT("Cost of goods"), &gp::DayStats::cogs}, {TEXT("Wages"), &gp::DayStats::wages},
-		{TEXT("Rent"), &gp::DayStats::rent}, {TEXT("Other costs"), &gp::DayStats::otherCosts}, {TEXT("Profit"), &gp::DayStats::profit}};
-	int32 Row = 0;
-	for (const FLine& L : Lines)
+	TArray<FString> Order;
+	Inputs.FindRef(TEXT("fin_order")).ParseIntoArray(Order, TEXT(","));
+	auto Mover = [this, Order](int32 Index, int32 Dir)
 	{
-		++Row;
-		Cell(Pl, 0, Row, Text(L.Name, 11, Row == 6));
-		const int32 Spans[] = {1, 7, 30};
-		for (int32 C = 0; C < 3; ++C)
+		TArray<FString> NewOrder = Order;
+		const int32 Target = Index + Dir;
+		if (Target >= 0 && Target < NewOrder.Num())
 		{
-			const gp::Money V = Sum(Spans[C], L.Field);
-			Cell(Pl, C + 1, Row, Text(M(V), 11, Row == 6, Row == 6 ? (V >= 0 ? ColGood : ColBad) : ColText));
+			NewOrder.Swap(Index, Target);
+			Inputs.Add(TEXT("fin_order"), FString::Join(NewOrder, TEXT(",")));
+			bNeedsRebuild = true;
 		}
-	}
-	Add(Box, Panel(Pl, TEXT("Profit and loss")), 10.f);
+	};
 
-	const gp::Ledger& Lg = B->ledger;
-	TSharedRef<SGridPanel> Bs = SNew(SGridPanel);
-	struct FItem { const TCHAR* Name; gp::Money Value; };
-	const FItem Items[] = {
-		{TEXT("Cash"), Lg.balance(gp::Account::Cash)},
-		{TEXT("Inventory"), Lg.balance(gp::Account::Inventory)},
-		{TEXT("Equipment, net"), Lg.balance(gp::Account::Equipment) - Lg.balance(gp::Account::AccumulatedDepreciation)},
-		{TEXT("Dues to collect"), Lg.balance(gp::Account::Receivables)},
-		{TEXT("Deposits"), Lg.balance(gp::Account::Deposits)},
-		{TEXT("Loans"), Lg.balance(gp::Account::LoansPayable)},
-		{TEXT("Wages owed"), Lg.balance(gp::Account::WagesPayable)},
-		{TEXT("Sales tax owed"), Lg.balance(gp::Account::SalesTaxPayable)},
-		{TEXT("Owner equity paid in"), Lg.balance(gp::Account::OwnerEquity)},
-		{TEXT("Profit since opening"), Lg.lifetimeProfit()}};
-	Row = 0;
-	for (const FItem& Item : Items)
+	for (int32 Pi = 0; Pi < Order.Num(); ++Pi)
 	{
-		Cell(Bs, 0, Row, Text(Item.Name));
-		Cell(Bs, 1, Row, Text(M(Item.Value)));
-		++Row;
-	}
-	Add(Box, Panel(Bs, TEXT("Balance sheet"), TEXT("today")), 10.f);
-
-	TArray<float> Revenue;
-	TArray<float> Profit;
-	TArray<FString> Labels;
-	const int32 N = static_cast<int32>(B->history.size());
-	for (int32 I = FMath::Max(0, N - 30); I < N; ++I)
-	{
-		const gp::DayStats& St = B->history[static_cast<size_t>(I)];
-		Revenue.Add(static_cast<float>(gp::toDollars(St.revenue)));
-		Profit.Add(static_cast<float>(gp::toDollars(St.profit)));
-		Labels.Add(FString::FromInt(gp::dayOfMonthOf(St.day)));
-	}
-	TSharedRef<SHorizontalBox> Charts = HBox();
-	AddFill(Charts, SNew(SGrandPlanBarChart).Values(Revenue).Labels(Labels).Title(TEXT("Daily sales, last 30 days")).ValuePrefix(TEXT("$")).Height(170.f));
-	AddFill(Charts, SNew(SGrandPlanBarChart).Values(Profit).Labels(Labels).Title(TEXT("Daily profit")).ValuePrefix(TEXT("$")).Height(170.f).Color(GPStyle::Good), 0.f);
-	Add(Box, Charts, 10.f);
-
-	TSharedRef<SVerticalBox> Journal = Column();
-	int32 Shown = 0;
-	for (auto It = Lg.journal().rbegin(); It != Lg.journal().rend() && Shown < 30; ++It, ++Shown)
-	{
-		gp::Money CashMove = 0;
-		for (const gp::JournalLine& Line : It->lines)
+		const FString& Id = Order[Pi];
+		TSharedRef<SVerticalBox> Content = Column();
+		FString Title;
+		FString Hint;
+		if (Id == TEXT("kpi"))
 		{
-			if (Line.account == gp::Account::Cash)
+			Title = TEXT("Key figures, last 30 days");
+			TArray<TSharedRef<SWidget>> Tiles;
+			const double Gm = ShareOf(Now.gross, Now.revenue);
+			const double Om = ShareOf(Now.operating, Now.revenue);
+			Tiles.Add(Tile(TEXT("Sales"), MS(Now.revenue), Change(Now.revenue, Prev.revenue) + TEXT(" vs the 30 days before"), Now.revenue >= Prev.revenue ? GPStyle::Good : GPStyle::Bad));
+			Tiles.Add(Tile(TEXT("Gross margin"), FString::Printf(TEXT("%.1f%%"), Gm * 100.0), TEXT("after cost of goods"), GPStyle::Muted, Gm >= 0.5 ? GPStyle::Good : (Gm >= 0.25 ? GPStyle::Text : GPStyle::Warn)));
+			Tiles.Add(Tile(TEXT("Operating margin"), FString::Printf(TEXT("%.1f%%"), Om * 100.0), TEXT("after every running cost"), GPStyle::Muted, Om >= 0.08 ? GPStyle::Good : (Om >= 0 ? GPStyle::Warn : GPStyle::Bad)));
+			Tiles.Add(Tile(TEXT("Net profit"), MS(Now.net), Change(Now.net, Prev.net), GPStyle::Muted, Now.net >= 0 ? GPStyle::Good : GPStyle::Bad));
+			Tiles.Add(Tile(TEXT("Cash"), MS(B->ledger.cash()), Fc.runwayDays > 0 ? FString::Printf(TEXT("runs out in about %d days"), Fc.runwayDays) : FString(TEXT("no shortfall in 60 days")),
+				Fc.runwayDays > 0 ? GPStyle::Bad : GPStyle::Good));
+			Tiles.Add(Tile(TEXT("Break-even sales"), MS(Fc.breakEvenDaily) + TEXT("/day"), TEXT("covers every cost")));
+			Add(Content, TileRow(Tiles), 0.f);
+		}
+		else if (Id == TEXT("pnl"))
+		{
+			Title = TEXT("Income statement");
+			Hint = TEXT("last 30 days against the 30 before");
+			TSharedRef<SGridPanel> G = SNew(SGridPanel).FillColumn(0, 1.f);
+			HeaderRow(G, {TEXT(""), TEXT("Last 30 days"), TEXT("% of sales"), TEXT("Previous 30"), TEXT("Change")});
+			struct FPl { const TCHAR* Name; gp::Money Cur; gp::Money Old; int32 Style; }; // 0 line, 1 subtotal, 2 total, 3 indented cost
+			const FPl Rows[] = {
+				{TEXT("Sales"), Now.revenue, Prev.revenue, 1},
+				{TEXT("Cost of goods"), -Now.cogs, -Prev.cogs, 3},
+				{TEXT("Gross profit"), Now.gross, Prev.gross, 1},
+				{TEXT("Wages and payroll"), -Now.wages, -Prev.wages, 3},
+				{TEXT("Rent"), -Now.rent, -Prev.rent, 3},
+				{TEXT("Utilities"), -Now.utilities, -Prev.utilities, 3},
+				{TEXT("Marketing"), -Now.marketing, -Prev.marketing, 3},
+				{TEXT("Insurance"), -Now.insurance, -Prev.insurance, 3},
+				{TEXT("Fees and permits"), -Now.feesPermits, -Prev.feesPermits, 3},
+				{TEXT("Spoilage"), -Now.spoilage, -Prev.spoilage, 3},
+				{TEXT("Other"), -Now.other, -Prev.other, 3},
+				{TEXT("Operating expenses"), -Now.opex, -Prev.opex, 1},
+				{TEXT("EBITDA"), Now.ebitda, Prev.ebitda, 1},
+				{TEXT("Depreciation"), -Now.depreciation, -Prev.depreciation, 3},
+				{TEXT("Operating income"), Now.operating, Prev.operating, 1},
+				{TEXT("Interest"), -Now.interest, -Prev.interest, 3},
+				{TEXT("Income tax"), -Now.tax, -Prev.tax, 3},
+				{TEXT("Net income"), Now.net, Prev.net, 2}};
+			int32 R = 0;
+			for (const FPl& L : Rows)
 			{
-				CashMove += Line.amount;
+				++R;
+				const bool bBold = L.Style == 1 || L.Style == 2;
+				const FLinearColor Val = L.Style == 3 ? ColText : (L.Cur >= 0 ? (L.Style == 2 ? ColGood : FLinearColor::White) : ColBad);
+				Cell(G, 0, R, Text((L.Style == 3 ? TEXT("    ") : TEXT("")) + FString(L.Name), L.Style == 2 ? 12 : 11, bBold, L.Style == 3 ? ColDim : FLinearColor::White));
+				Cell(G, 1, R, Text(M(L.Cur), L.Style == 2 ? 12 : 11, bBold, Val));
+				Cell(G, 2, R, Text(Now.revenue != 0 ? FString::Printf(TEXT("%.1f%%"), ShareOf(L.Cur, Now.revenue) * 100.0) : FString(TEXT("-")), 10, false, ColDim));
+				Cell(G, 3, R, Text(M(L.Old), 10, false, ColDim));
+				const bool bBetter = L.Cur >= L.Old;
+				Cell(G, 4, R, Text(Change(L.Cur, L.Old), 10, false, L.Old == 0 ? ColDim : (bBetter ? ColGood : ColBad)));
+			}
+			Add(Content, G, 0.f);
+		}
+		else if (Id == TEXT("forecast"))
+		{
+			Title = TEXT("Forecast");
+			Hint = TEXT("next 60 days: season, weekdays, rent, insurance and loan payments");
+			TArray<TSharedRef<SWidget>> Tiles;
+			Tiles.Add(Tile(TEXT("Sales, next 30 days"), MS(Fc.revenue30), Change(Fc.revenue30, Now.revenue) + TEXT(" vs last 30")));
+			Tiles.Add(Tile(TEXT("Cash flow, next 30 days"), MS(Fc.profit30), TEXT("before buying equipment"), GPStyle::Muted, Fc.profit30 >= 0 ? GPStyle::Good : GPStyle::Bad));
+			Tiles.Add(Tile(TEXT("Lowest cash"), MS(Fc.low), S(gp::isoDay(Fc.lowDay)), GPStyle::Muted, Fc.low >= 0 ? GPStyle::Text : GPStyle::Bad));
+			Add(Content, TileRow(Tiles), 8.f);
+			TArray<float> Cash;
+			TArray<FString> Labels;
+			for (int32 K = 0; K < static_cast<int32>(Fc.cash.size()); ++K)
+			{
+				Cash.Add(static_cast<float>(gp::toDollars(Fc.cash[static_cast<size_t>(K)])));
+				Labels.Add(FString::FromInt(gp::dayOfMonthOf(Today + K + 1)));
+			}
+			Add(Content, SNew(SGrandPlanBarChart).Values(Cash).Labels(Labels).Title(TEXT("Projected cash, day by day")).ValuePrefix(TEXT("$")).Height(170.f)
+				.Color(Fc.low >= 0 ? GPStyle::Accent : GPStyle::Bad), 0.f);
+		}
+		else if (Id == TEXT("balance"))
+		{
+			Title = TEXT("Balance sheet");
+			Hint = TEXT("today");
+			const gp::Ledger& Lg = B->ledger;
+			const gp::Money CashV = Lg.balance(gp::Account::Cash);
+			const gp::Money Inv = Lg.balance(gp::Account::Inventory);
+			const gp::Money Rec = Lg.balance(gp::Account::Receivables);
+			const gp::Money Equip = Lg.balance(gp::Account::Equipment) - Lg.balance(gp::Account::AccumulatedDepreciation);
+			const gp::Money Dep = Lg.balance(gp::Account::Deposits);
+			const gp::Money Current = CashV + Inv + Rec;
+			const gp::Money Assets = Current + Equip + Dep;
+			const gp::Money WagesOwed = Lg.balance(gp::Account::WagesPayable);
+			const gp::Money TaxOwed = Lg.balance(gp::Account::SalesTaxPayable) + Lg.balance(gp::Account::IncomeTaxPayable);
+			const gp::Money Loans = Lg.balance(gp::Account::LoansPayable);
+			const gp::Money CurLiab = WagesOwed + TaxOwed;
+			const gp::Money Liab = CurLiab + Loans;
+			const gp::Money PaidIn = Lg.balance(gp::Account::OwnerEquity);
+			const gp::Money Retained = Lg.lifetimeProfit();
+			TSharedRef<SGridPanel> G = SNew(SGridPanel).FillColumn(0, 1.f).FillColumn(3, 1.f);
+			struct FBs { const TCHAR* Name; gp::Money V; int32 Style; };
+			const FBs Left[] = {{TEXT("Cash"), CashV, 0}, {TEXT("Inventory"), Inv, 0}, {TEXT("Dues to collect"), Rec, 0}, {TEXT("Current assets"), Current, 1},
+				{TEXT("Equipment, net"), Equip, 0}, {TEXT("Deposits"), Dep, 0}, {TEXT("Total assets"), Assets, 2}};
+			const FBs Right[] = {{TEXT("Wages owed"), WagesOwed, 0}, {TEXT("Taxes owed"), TaxOwed, 0}, {TEXT("Current liabilities"), CurLiab, 1},
+				{TEXT("Loans"), Loans, 0}, {TEXT("Total liabilities"), Liab, 1}, {TEXT("Owner money paid in"), PaidIn, 0}, {TEXT("Profit kept"), Retained, 0},
+				{TEXT("Equity"), PaidIn + Retained, 2}};
+			HeaderRow(G, {TEXT("Assets"), TEXT(""), TEXT("    "), TEXT("Liabilities and equity"), TEXT("")});
+			for (int32 I = 0; I < 8; ++I)
+			{
+				if (I < 7)
+				{
+					Cell(G, 0, I + 1, Text(Left[I].Name, 11, Left[I].Style > 0, Left[I].Style > 0 ? FLinearColor::White : ColText));
+					Cell(G, 1, I + 1, Text(M(Left[I].V), 11, Left[I].Style > 0));
+				}
+				Cell(G, 3, I + 1, Text(Right[I].Name, 11, Right[I].Style > 0, Right[I].Style > 0 ? FLinearColor::White : ColText));
+				Cell(G, 4, I + 1, Text(M(Right[I].V), 11, Right[I].Style > 0, Right[I].V < 0 ? ColBad : ColText));
+			}
+			Add(Content, G, 8.f);
+			TArray<TSharedRef<SWidget>> Ratios;
+			Ratios.Add(Tile(TEXT("Current ratio"), CurLiab > 0 ? FString::Printf(TEXT("%.2f"), static_cast<double>(Current) / static_cast<double>(CurLiab)) : FString(TEXT("n/a")),
+				TEXT("short-term assets per $ owed soon")));
+			const gp::Money Eq = PaidIn + Retained;
+			Ratios.Add(Tile(TEXT("Debt to equity"), Eq > 0 ? FString::Printf(TEXT("%.2f"), static_cast<double>(Loans) / static_cast<double>(Eq)) : FString(TEXT("negative equity")),
+				TEXT("banks like it under 2"), GPStyle::Muted, Eq > 0 && Loans < Eq * 2 ? GPStyle::Text : GPStyle::Warn));
+			Ratios.Add(Tile(TEXT("Return on equity, yearly"), Eq > 0 ? FString::Printf(TEXT("%.0f%%"), static_cast<double>(Now.net) * 12.0 / static_cast<double>(Eq) * 100.0) : FString(TEXT("-"))));
+			Add(Content, TileRow(Ratios), 0.f);
+		}
+		else if (Id == TEXT("charts"))
+		{
+			Title = TEXT("Daily results");
+			Hint = TEXT("last 30 days");
+			TArray<float> Revenue;
+			TArray<float> Profit;
+			TArray<FString> Labels;
+			const int32 N = static_cast<int32>(B->history.size());
+			for (int32 I = FMath::Max(0, N - 30); I < N; ++I)
+			{
+				const gp::DayStats& St = B->history[static_cast<size_t>(I)];
+				Revenue.Add(static_cast<float>(gp::toDollars(St.revenue)));
+				Profit.Add(static_cast<float>(gp::toDollars(St.profit)));
+				Labels.Add(FString::FromInt(gp::dayOfMonthOf(St.day)));
+			}
+			TSharedRef<SHorizontalBox> Charts = HBox();
+			AddFill(Charts, SNew(SGrandPlanBarChart).Values(Revenue).Labels(Labels).Title(TEXT("Daily sales")).ValuePrefix(TEXT("$")).Height(170.f));
+			AddFill(Charts, SNew(SGrandPlanBarChart).Values(Profit).Labels(Labels).Title(TEXT("Daily profit")).ValuePrefix(TEXT("$")).Height(170.f).Color(GPStyle::Good), 0.f);
+			Add(Content, Charts, 0.f);
+		}
+		else if (Id == TEXT("ledger"))
+		{
+			Title = TEXT("Ledger");
+			Hint = TEXT("latest entries");
+			int32 Shown = 0;
+			for (auto It = B->ledger.journal().rbegin(); It != B->ledger.journal().rend() && Shown < 30; ++It, ++Shown)
+			{
+				gp::Money CashMove = 0;
+				for (const gp::JournalLine& Line : It->lines)
+				{
+					if (Line.account == gp::Account::Cash)
+					{
+						CashMove += Line.amount;
+					}
+				}
+				TSharedRef<SHorizontalBox> LRow = HBox();
+				LRow->AddSlot().AutoWidth()[SNew(SBox).WidthOverride(90.f)[Text(S(gp::isoDay(It->day)), 10, false, ColDim)]];
+				LRow->AddSlot().FillWidth(1.f)[Text(S(It->memo), 10)];
+				LRow->AddSlot().AutoWidth()[SNew(SBox).WidthOverride(110.f).HAlign(HAlign_Right)[Text(CashMove != 0 ? M(CashMove) : FString(), 10, false, CashMove >= 0 ? ColGood : ColText)]];
+				Add(Content, LRow, 1.f);
 			}
 		}
-		Add(Journal, Text(FString::Printf(TEXT("%s  %s  %s"), *S(gp::isoDay(It->day)), *S(It->memo), CashMove != 0 ? *(TEXT("cash ") + M(CashMove)) : TEXT("")), 10, false, ColDim), 1.f);
+		else
+		{
+			continue;
+		}
+		// Header: title, hint and move buttons.
+		TSharedRef<SHorizontalBox> Head = HBox();
+		Head->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(Title, 13, true, FLinearColor::White)];
+		if (!Hint.IsEmpty())
+		{
+			Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))[TextLabel(Hint, 10, false, GPStyle::Faint)];
+		}
+		Head->AddSlot().AutoWidth().Padding(FMargin(0.f, 0.f, 4.f, 0.f))[Btn(TEXT("Up"), [Mover, Pi]() { Mover(Pi, -1); }, GPStyle::EButton::Ghost, Pi > 0)];
+		Head->AddSlot().AutoWidth()[Btn(TEXT("Down"), [Mover, Pi]() { Mover(Pi, 1); }, GPStyle::EButton::Ghost, Pi + 1 < Order.Num())];
+		TSharedRef<SVerticalBox> Card = Column();
+		Add(Card, Head, 8.f);
+		Add(Card, Content, 0.f);
+		Add(Box, Panel(Card), 10.f);
 	}
-	Add(Box, Panel(Journal, TEXT("Ledger"), TEXT("latest entries")), 10.f);
+	Add(Box, Btn(TEXT("Reset the layout"), [this, DefaultOrder]() { Inputs.Add(TEXT("fin_order"), DefaultOrder); bNeedsRebuild = true; }, GPStyle::EButton::Ghost), 4.f);
 	return Box;
 }
 

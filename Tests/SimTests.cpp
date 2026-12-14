@@ -507,6 +507,23 @@ void testMediaFeed() {
     CHECK(posts > 2);
 }
 
+void testFinanceViews() {
+    World w = newWorld(31);
+    for (int i = 0; i < 10; ++i) w.runMidnight();
+    const int cafe = w.data.typeIndex("cafe");
+    const Business* b = nullptr;
+    for (const Business& x : w.businesses) if (x.type == cafe && x.state == BizState::Open) b = &x;
+    CHECK(b != nullptr);
+    const Statement st = w.statement(*b, w.today() - 7, w.today());
+    CHECK(st.revenue > 0);
+    CHECK(st.gross == st.revenue - st.cogs);
+    CHECK(st.net == st.revenue - st.cogs - st.opex - st.depreciation - st.interest - st.tax);
+    const CashForecast f = w.forecast(*b, 60);
+    CHECK(f.cash.size() == 60);
+    CHECK(f.revenue30 > 0);
+    CHECK(f.breakEvenDaily > 0);
+}
+
 void testLoansAndCatchUp() {
     World w = newWorld(12);
     const int salon = w.data.typeIndex("salon");
@@ -833,6 +850,7 @@ int main() {
         {"marketing and wear", testMarketingAndWear},
         {"city plan", testCityPlan},
         {"media feed", testMediaFeed},
+        {"finance views", testFinanceViews},
         {"loans and catch-up", testLoansAndCatchUp},
         {"fast start", testFastStart},
         {"market and economy", testMarketAndEconomy},
