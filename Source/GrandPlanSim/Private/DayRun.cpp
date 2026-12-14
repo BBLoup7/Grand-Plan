@@ -130,7 +130,7 @@ private:
             const SupplierDef& sup = d.suppliers[static_cast<size_t>(dr.supplier)];
             if (dr.value >= sup.freeOver || sup.deliveryFee <= 0) continue;
             Business* b = world.findBusiness(dr.business);
-            if (b) world.payFromBusiness(*b, toCents(sup.deliveryFee), Account::Fees, "Delivery fee: " + sup.name);
+            if (b) world.payFromBusiness(*b, toCents(sup.deliveryFee), Account::Fees, "Delivery fee: " + sup.name, BudgetStock);
         }
     }
 
@@ -315,12 +315,14 @@ private:
                 b.ledger.post(today, "Sales", {{Account::Cash, rev + tx}, {Account::Revenue, -rev}, {Account::SalesTaxPayable, -tx}});
                 const Money fees = toCents(toDollars(rev + tx) * d.economy.cardShare * d.economy.cardFee);
                 b.ledger.post(today, "Card fees", {{Account::Fees, fees}, {Account::Cash, -fees}});
+                world.noteBudgetSpend(b, BudgetOverhead, fees);
                 if (b.playerOwned) world.unlock("first_sale");
             }
             const Money sc = toCents(stockCogs[i]);
             b.ledger.post(today, "Cost of goods sold", {{Account::CostOfGoods, sc}, {Account::Inventory, -sc}});
             const Money vc = toCents(serviceCogs[i]);
             b.ledger.post(today, "Service supplies", {{Account::CostOfGoods, vc}, {Account::Cash, -vc}});
+            world.noteBudgetSpend(b, BudgetStock, vc);
         }
     }
 
@@ -328,6 +330,7 @@ private:
 
     void settleBusiness(Business& b) {
         if (!isActive(b)) return;
+        world.rollBudgetMonth(b);
         const BusinessTypeDef& t = d.types[static_cast<size_t>(b.type)];
         const int weekday = weekdayOf(today);
         const int dom = dayOfMonthOf(today);
@@ -377,6 +380,7 @@ private:
             if (!strike) wages += toCents(e.terms.benefitsPerDay(world.weeklyHours(e)));
         }
         b.ledger.post(today, "Wages earned", {{Account::Wages, wages}, {Account::WagesPayable, -wages}});
+        world.noteBudgetSpend(b, BudgetWages, wages);
         if (weekday == 4 && ((today - world.startDay) / 7) % 2 == 0) {
             const Money owed = b.ledger.balance(Account::WagesPayable);
             if (owed > 0) {
@@ -396,6 +400,11 @@ private:
         for (const AdCampaign& ad : b.ads) {
             if (ad.endDay < today) continue;
             const AdChannelDef& c = d.adChannels[static_cast<size_t>(ad.channel)];
+            if (world.budgetBlocks(b, BudgetMarketing, ad.perDay)) {
+                // Over the marketing budget: the ad sits out today, and stays booked.
+                if (ad.endDay > today) stillRunning.push_back(ad);
+                continue;
+            }
             world.payFromBusiness(b, ad.perDay, Account::Marketing, "Advertising: " + c.name);
             const AdReach reach = world.adReach(b, ad.channel, ad.segMask, ad.ageMask, ad.genderMask);
             for (size_t s = 0; s < d.segments.size(); ++s) {
@@ -445,13 +454,16 @@ private:
             b.ledger.post(today, "Spoilage: " + def.name, {{Account::Spoilage, waste}, {Account::Inventory, -waste}});
             if (ps.ruleMode == 1) {
                 if (ps.stock() + ps.onOrder <= ps.reorderPoint && ps.orderUpTo > 0) {
-                    world.placeOrder(b, static_cast<int>(p), ps.orderUpTo - ps.stock() - ps.onOrder);
+                    const double qty = ps.orderUpTo - ps.stock() - ps.onOrder;
+                    if (!world.budgetBlocks(b, BudgetStock, toCents(qty * world.supplierUnitCost(b, static_cast<int>(p), world.supplierFor(b, static_cast<int>(p))))))
+                        world.placeOrder(b, static_cast<int>(p), qty);
                 }
             } else if (ps.ruleMode == 2 && today - ps.lastOrder >= ps.everyDays) {
                 // Enough to last until the delivery after next, with a 15% cushion.
                 const int lead = std::max(1, d.suppliers[static_cast<size_t>(world.supplierFor(b, static_cast<int>(p)))].leadDays);
                 const double need = ps.avgDaily * (ps.everyDays + lead) * 1.15 - ps.stock() - ps.onOrder;
-                if (need >= 1.0) world.placeOrder(b, static_cast<int>(p), need);
+                if (need >= 1.0 && !world.budgetBlocks(b, BudgetStock, toCents(need * world.supplierUnitCost(b, static_cast<int>(p), world.supplierFor(b, static_cast<int>(p))))))
+                    world.placeOrder(b, static_cast<int>(p), need);
                 else ps.lastOrder = today;
             }
         }
@@ -552,7 +564,7 @@ private:
         if (!b.playerOwned && b.kitCondition < 0.45) {
             const Money cost = world.repairCost(b, b.kitCondition < 0.3);
             if (b.ledger.cash() > cost * 3) {
-                world.payFromBusiness(b, cost, Account::OtherExpense, "Repairs and maintenance");
+                world.payFromBusiness(b, cost, Account::OtherExpense, "Repairs and maintenance", BudgetUpkeep);
                 b.kitCondition = b.kitCondition < 0.3 ? 1.0 : std::min(1.0, b.kitCondition + 0.35);
             }
         }

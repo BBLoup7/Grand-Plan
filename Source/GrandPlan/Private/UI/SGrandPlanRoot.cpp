@@ -1811,13 +1811,17 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 	};
 
 	// Panels the player can reorder.
-	const FString DefaultOrder = TEXT("kpi,pnl,forecast,balance,charts,ledger");
+	const FString DefaultOrder = TEXT("kpi,budget,pnl,forecast,balance,charts,ledger");
 	if (!Inputs.Contains(TEXT("fin_order")))
 	{
 		Inputs.Add(TEXT("fin_order"), DefaultOrder);
 	}
 	TArray<FString> Order;
 	Inputs.FindRef(TEXT("fin_order")).ParseIntoArray(Order, TEXT(","));
+	if (!Order.Contains(TEXT("budget")))
+	{
+		Order.Insert(TEXT("budget"), FMath::Min(1, Order.Num()));
+	}
 	auto Mover = [this, Order](int32 Index, int32 Dir)
 	{
 		TArray<FString> NewOrder = Order;
@@ -1850,6 +1854,80 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 				Fc.runwayDays > 0 ? GPStyle::Bad : GPStyle::Good));
 			Tiles.Add(Tile(TEXT("Break-even sales"), MS(Fc.breakEvenDaily) + TEXT("/day"), TEXT("covers every cost")));
 			Add(Content, TileRow(Tiles), 0.f);
+		}
+		else if (Id == TEXT("budget"))
+		{
+			Title = TEXT("Monthly budget");
+			Hint = TEXT("what each line may spend this month, and what it has");
+			W->rollBudgetMonth(*B);
+			const gp::Id BizId = B->id;
+			int32 Year = 0, Month = 0, Dom = 0;
+			gp::splitDay(Today, Year, Month, Dom);
+			const int32 DaysIn = gp::daysInMonth(Year, Month);
+			const double MonthShare = static_cast<double>(Dom) / static_cast<double>(DaysIn);
+			const std::array<gp::Money, gp::kBudgetCount> Suggest = W->suggestedBudget(*B);
+			gp::Money TotBudget = 0;
+			gp::Money TotSpent = 0;
+			for (int32 C = 0; C < gp::kBudgetCount; ++C)
+			{
+				const size_t Ci = static_cast<size_t>(C);
+				const gp::Money Cap = B->budget[Ci];
+				const gp::Money Spent = B->budgetSpent[Ci];
+				TotBudget += Cap;
+				TotSpent += Spent;
+				const double Used = Cap > 0 ? static_cast<double>(Spent) / static_cast<double>(Cap) : 0.0;
+				const FLinearColor BarColor = Cap <= 0 ? GPStyle::Faint : (Used > 1.0 ? GPStyle::Bad : (Used >= 0.8 || Used > MonthShare + 0.15 ? GPStyle::Warn : GPStyle::Good));
+				const float Fill = static_cast<float>(FMath::Clamp(Cap > 0 ? Used : 0.0, 0.0, 1.0));
+				TSharedRef<SHorizontalBox> Track = HBox();
+				if (Fill > 0.f)
+				{
+					Track->AddSlot().FillWidth(Fill)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::White)).BorderBackgroundColor(BarColor).Padding(0.f)[SNew(SBox).HeightOverride(12.f)]];
+				}
+				if (Fill < 1.f)
+				{
+					Track->AddSlot().FillWidth(1.f - Fill)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::White)).BorderBackgroundColor(GPStyle::Surface2).Padding(0.f)[SNew(SBox).HeightOverride(12.f)]];
+				}
+				TSharedRef<SHorizontalBox> Row = HBox();
+				Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(190.f)[Text(S(gp::budgetCategoryName(C)), 11, true)]];
+				Row->AddSlot().FillWidth(1.f).VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 12.f, 0.f))[Track];
+				const FString Status = Cap <= 0 ? FString::Printf(TEXT("%s spent, no budget"), *MS(Spent))
+					: FString::Printf(TEXT("%s of %s (%.0f%%)"), *MS(Spent), *MS(Cap), Used * 100.0);
+				Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(200.f)[Text(Status, 10, false, Used > 1.0 ? ColBad : ColText)]];
+				const FString Key = FString::Printf(TEXT("bud_%d"), C);
+				const FString Default = FString::Printf(TEXT("%.0f"), gp::toDollars(Cap > 0 ? Cap : Suggest[Ci]));
+				Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[Text(TEXT("$"), 10, false, ColDim)];
+				Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(2.f, 0.f, 6.f, 0.f))[Input(Key, Default, 80.f)];
+				Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[Btn(TEXT("Set"), [this, BizId, C, Key]()
+				{
+					Run(Sim()->setBudget(BizId, C, gp::toCents(InputNumber(Key))));
+				})];
+				Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(4.f, 0.f, 0.f, 0.f))[Btn(TEXT("Clear"), [this, BizId, C, Key]()
+				{
+					Inputs.Remove(Key);
+					Run(Sim()->setBudget(BizId, C, 0));
+				}, GPStyle::EButton::Ghost, Cap > 0)];
+				Add(Content, Row, 6.f);
+			}
+			TSharedRef<SHorizontalBox> Foot = HBox();
+			Foot->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Text(TotBudget > 0
+				? FString::Printf(TEXT("%s spent of %s budgeted. %d of %d days of the month gone (%.0f%%)."), *MS(TotSpent), *MS(TotBudget), Dom, DaysIn, MonthShare * 100.0)
+				: FString::Printf(TEXT("%s spent this month. Set a budget per line, or fill them all from recent spending."), *MS(TotSpent)), 10, false, ColDim)];
+			Foot->AddSlot().AutoWidth().Padding(FMargin(8.f, 0.f, 0.f, 0.f))[Btn(TEXT("Suggest from recent spending"), [this, BizId]()
+			{
+				for (int32 C = 0; C < gp::kBudgetCount; ++C)
+				{
+					Inputs.Remove(FString::Printf(TEXT("bud_%d"), C));
+				}
+				Run(Sim()->suggestBudget(BizId));
+			})];
+			const bool bEnforce = B->budgetEnforce;
+			Foot->AddSlot().AutoWidth().Padding(FMargin(8.f, 0.f, 0.f, 0.f))[Btn(bEnforce ? TEXT("Enforced: over-budget spending waits") : TEXT("Guide only: click to enforce"), [this, BizId, bEnforce]()
+			{
+				Run(Sim()->setBudgetEnforced(BizId, !bEnforce));
+			}, bEnforce ? GPStyle::EButton::Primary : GPStyle::EButton::Secondary)];
+			Add(Content, Foot, 6.f);
+			Add(Content, Para(TEXT("Enforced budgets stop new orders, automatic reorders, ad days and repairs that would go over. Wages, rent, bills and tax are always paid. "
+				"You get a note at 80% and at 100% of any line. Last month: ") + MS([&B]() { gp::Money T = 0; for (gp::Money V : B->budgetLastMonth) T += V; return T; }()) + TEXT(" spent in all."), ColDim, 10), 4.f);
 		}
 		else if (Id == TEXT("pnl"))
 		{

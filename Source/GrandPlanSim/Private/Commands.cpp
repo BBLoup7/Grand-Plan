@@ -400,10 +400,11 @@ void World::drawPersonalCredit(Money needed) {
     }
 }
 
-Money World::payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo) {
+Money World::payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo, int budgetCategory) {
     if (amount <= 0) return 0;
     if (b.ledger.cash() < amount) drawCredit(b, amount - b.ledger.cash());
     b.ledger.post(day, memo, {{expense, amount}, {Account::Cash, -amount}});
+    noteBudgetSpend(b, budgetCategory == -2 ? budgetCategoryOf(expense) : budgetCategory, amount);
     return amount;
 }
 
@@ -1093,8 +1094,10 @@ CommandResult World::orderStock(Id id, int product, double qty, bool viaAssistan
                           data.suppliers[static_cast<size_t>(supplier)].typeId != data.types[static_cast<size_t>(b->type)].id)) {
         return CommandResult::fail("That supplier does not carry this.");
     }
-    if (!spendTime("order_stock", viaAssistant, r)) return r;
     const OrderQuote q = quoteOrder(id, product, qty, supplier);
+    if (budgetBlocks(*b, BudgetStock, toCents(q.total)))
+        return CommandResult::fail("Over the stock budget: " + formatMoney(budgetRoom(*b, BudgetStock)) + " left this month. Raise it on the Finance page or order less.");
+    if (!spendTime("order_stock", viaAssistant, r)) return r;
     placeOrder(*b, product, qty, supplier);
     char buf[256];
     std::snprintf(buf, sizeof buf, "Ordered %.0f from %s at $%.2f each%s. Arrives %s, paid on delivery%s.", q.qty,
@@ -1325,6 +1328,8 @@ CommandResult World::startAdCampaign(Id id, int channel, double perDay, int days
     if (perDay < c.minPerDay) return CommandResult::fail(c.name + " needs at least $" + std::to_string(static_cast<int>(c.minPerDay)) + " a day.");
     if (days < 1 || days > 90) return CommandResult::fail("Campaigns run 1 to 90 days.");
     if (c.targetable && (segMask == 0 || (ageMask & 7) == 0 || (genderMask & 3) == 0)) return CommandResult::fail("Pick at least one group, one age band and one gender.");
+    if (budgetBlocks(*b, BudgetMarketing, toCents(perDay)))
+        return CommandResult::fail("Over the marketing budget: " + formatMoney(budgetRoom(*b, BudgetMarketing)) + " left this month.");
     CommandResult r;
     if (!spendTime("ad_campaign", viaAssistant, r)) return r;
     AdCampaign ad{channel, toCents(perDay), day + days - 1};
@@ -1359,6 +1364,8 @@ CommandResult World::buildFixture(Id id, int fixture, bool viaAssistant) {
     }
     const Money cost = toCents(f.cost);
     if (b->ledger.cash() + creditAvailable(b->creditLine) + creditAvailable(b->creditCard) < cost) return CommandResult::fail("Not enough cash or credit for " + formatMoney(cost) + ".");
+    if (budgetBlocks(*b, BudgetUpkeep, cost))
+        return CommandResult::fail("Over the repairs and equipment budget: " + formatMoney(budgetRoom(*b, BudgetUpkeep)) + " left this month.");
     CommandResult r;
     if (!spendTime("build_fixture", viaAssistant, r)) return r;
     b->fixtures.erase(std::remove_if(b->fixtures.begin(), b->fixtures.end(),
@@ -1379,9 +1386,11 @@ CommandResult World::repairFixture(Id id, int slot) {
     const FixtureDef& f = data.fixtures[static_cast<size_t>(fs.fixture)];
     if (fs.condition > 0.9) return CommandResult::fail(f.name + " is still in good shape.");
     const Money cost = toCents(f.cost * 0.4 * (1.0 - fs.condition));
+    if (budgetBlocks(*b, BudgetUpkeep, cost))
+        return CommandResult::fail("Over the repairs and equipment budget: " + formatMoney(budgetRoom(*b, BudgetUpkeep)) + " left this month.");
     CommandResult r;
     if (!spendTime("build_fixture", true, r)) return r;
-    payFromBusiness(*b, cost, Account::OtherExpense, "Repair: " + f.name);
+    payFromBusiness(*b, cost, Account::OtherExpense, "Repair: " + f.name, BudgetUpkeep);
     fs.condition = 1.0;
     r.message = f.name + " repaired for " + formatMoney(cost) + ".";
     return r;
@@ -1400,6 +1409,8 @@ CommandResult World::renovate(Id id, bool full, bool viaAssistant) {
     if (!full && b->kitCondition > 0.9) return CommandResult::fail("The equipment is in good shape; nothing to repair yet.");
     const Money cost = repairCost(*b, full);
     if (b->ledger.cash() + creditAvailable(b->creditLine) + creditAvailable(b->creditCard) < cost) return CommandResult::fail("Not enough cash or credit for " + formatMoney(cost) + ".");
+    if (budgetBlocks(*b, BudgetUpkeep, cost))
+        return CommandResult::fail("Over the repairs and equipment budget: " + formatMoney(budgetRoom(*b, BudgetUpkeep)) + " left this month.");
     CommandResult r;
     if (!spendTime("renovate", viaAssistant, r)) return r;
     if (full) {
@@ -1410,7 +1421,7 @@ CommandResult World::renovate(Id id, bool full, bool viaAssistant) {
         for (size_t s = 0; s < data.segments.size(); ++s) b->awareness[s] = std::min(0.95, b->awareness[s] + 0.04);
         r.message = "Renovated for " + formatMoney(cost) + ": like new, and people noticed.";
     } else {
-        payFromBusiness(*b, cost, Account::OtherExpense, "Repairs and maintenance");
+        payFromBusiness(*b, cost, Account::OtherExpense, "Repairs and maintenance", BudgetUpkeep);
         b->kitCondition = std::min(1.0, b->kitCondition + 0.35);
         r.message = "Repairs done for " + formatMoney(cost) + ".";
     }

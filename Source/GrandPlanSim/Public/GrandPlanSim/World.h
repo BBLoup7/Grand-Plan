@@ -234,6 +234,11 @@ struct Order {
 };
 
 // What an order would cost, before it is placed.
+// Monthly budget lines for a business. Every dollar a business spends lands in one.
+enum BudgetCategory : int { BudgetStock = 0, BudgetWages, BudgetMarketing, BudgetUpkeep, BudgetOverhead, kBudgetCount };
+GP_API const char* budgetCategoryName(int category);
+GP_API int budgetCategoryOf(Account account); // -1 = not a budget line (tax, interest, loan payments)
+
 struct OrderQuote {
     int supplier = 0;
     double qty = 0;
@@ -556,6 +561,12 @@ struct Business {
     bool booksByHand = false;    // the owner sorts and reconciles the books on a worksheet
     BookWorksheet books;
     int cleanBooksWeeks = 0;     // filings in a row with no errors
+    std::array<Money, kBudgetCount> budget{};          // monthly caps by BudgetCategory; 0 = no cap
+    std::array<Money, kBudgetCount> budgetSpent{};     // spent so far this month
+    std::array<Money, kBudgetCount> budgetLastMonth{}; // what last month came to
+    int budgetMonth = -1;        // year * 12 + month the spent figures belong to
+    bool budgetEnforce = false;  // refuse orders, ads and repairs that would break a cap
+    std::uint16_t budgetAlerted = 0; // bit 2c = warned at 80%, bit 2c+1 = warned at 100%
     Day lastAiMove = -100;
     Money askingPrice = 0;       // > 0 when listed for sale
     int overdrawnDays = 0;
@@ -719,6 +730,17 @@ public:
     CommandResult doBooks(Id business, bool viaAssistant = false);
     CommandResult setAccountingService(Id business, bool enabled);
     CommandResult setBooksByHand(Id business, bool byHand);
+    // Budgets: monthly caps per line, an optional hard stop, and a suggestion from recent spending.
+    CommandResult setBudget(Id business, int category, Money monthly);
+    CommandResult setBudgetEnforced(Id business, bool enforce);
+    CommandResult suggestBudget(Id business);
+    std::array<Money, kBudgetCount> suggestedBudget(const Business& b) const;
+    // Room left on a budget line this month (a very large number when there is no cap).
+    Money budgetRoom(const Business& b, int category) const;
+    // True when the business enforces budgets and this spend would break the cap.
+    bool budgetBlocks(const Business& b, int category, Money amount) const;
+    void noteBudgetSpend(Business& b, int category, Money amount);
+    void rollBudgetMonth(Business& b);
     CommandResult openBooks(Id business);                       // prepares this week's worksheet
     CommandResult sortBookItem(Id business, int item, int category);
     CommandResult fileBooks(Id business, Money salesTax, Money cashEnd);
@@ -828,7 +850,7 @@ private:
     void scheduleStaff(Business& b);
     int staffForBlock(const Business& b, int from, int to, double dayMult, double mpv) const;
     void placeOrder(Business& b, int product, double qty, int supplier = -1);
-    Money payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo);
+    Money payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo, int budgetCategory = -2);
     void addNews(const std::string& category, const std::string& text);
     void addPost(const std::string& category, const std::string& text, int buzz = 1, const std::string& handle = std::string());
     Id addInbox(const std::string& kind, const std::string& title, const std::string& body,

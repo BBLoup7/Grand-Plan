@@ -426,6 +426,42 @@ void testMarketingAndWear() {
     CHECK(w.businesses[static_cast<size_t>(id)].kitCondition == 1.0);
 }
 
+void testBudgets() {
+    World w = newWorld(31);
+    const int cafe = w.data.typeIndex("cafe");
+    Id id = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (ob.type == cafe && ob.state == BizState::Open) id = ob.id;
+    }
+    Business& b = w.businesses[static_cast<size_t>(id)];
+    b.playerOwned = true; // take over a trading cafe
+    b.ads.clear();
+    b.budgetSpent[BudgetMarketing] = 0;
+    b.ledger.post(w.today(), "test cash", {{Account::Cash, toCents(40000)}, {Account::OwnerEquity, -toCents(40000)}});
+    int social = -1;
+    for (size_t c = 0; c < w.data.adChannels.size(); ++c) if (w.data.adChannels[c].id == "social") social = static_cast<int>(c);
+    // Spending is tracked by line even with no budget set.
+    CHECK(w.setBudget(id, BudgetMarketing, toCents(70)).ok);
+    CHECK(w.startAdCampaign(id, social, 60, 5).ok);
+    w.runMidnight();
+    const Business& after = w.businesses[static_cast<size_t>(id)];
+    CHECK(after.budgetSpent[BudgetMarketing] == toCents(60));
+    bool warned = false;
+    for (const InboxItem& it : w.inbox) if (it.title.find("80% of the Marketing budget") != std::string::npos) warned = true;
+    CHECK(warned);
+    // Enforced: a second day of ads would break the cap, so it sits out; new campaigns are refused.
+    CHECK(w.setBudgetEnforced(id, true).ok);
+    CHECK(!w.startAdCampaign(id, social, 60, 5).ok);
+    w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(id)].budgetSpent[BudgetMarketing] == toCents(60));
+    CHECK(w.businesses[static_cast<size_t>(id)].ads.size() == 1);
+    // Suggestion fills every line.
+    CHECK(w.suggestBudget(id).ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].budget[BudgetMarketing] >= toCents(60));
+    CHECK(!w.setBudget(id, 9, 100).ok);
+    CHECK(allBooksBalance(w));
+}
+
 void testCityPlan() {
     World w = newWorld(27);
     CHECK(w.lots.size() == w.data.districts.size() * static_cast<size_t>(kLotsPerSide * kLotsPerSide));
@@ -855,6 +891,7 @@ int main() {
         {"ordering", testOrdering},
         {"books by hand", testBooksByHand},
         {"marketing and wear", testMarketingAndWear},
+        {"budgets", testBudgets},
         {"city plan", testCityPlan},
         {"media feed", testMediaFeed},
         {"finance views", testFinanceViews},
