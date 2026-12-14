@@ -117,8 +117,11 @@ void World::stepEconomy(Day today, Rng& rng) {
         MacroPoint p{today, macro.confidence, macro.unemployment, macro.primeRate, macro.spending};
         macroHistory.push_back(p);
         if (macroHistory.size() > 240) macroHistory.erase(macroHistory.begin());
-        addNews("Economy", "Consumer confidence " + std::string(p.confidence >= prev.confidence ? "rose" : "fell") + " to " +
-                               number(p.confidence, 1) + " (from " + number(prev.confidence, 1) + "). Unemployment " +
+        const double move = p.confidence - prev.confidence;
+        const std::string trend = std::fabs(move) < 0.05 ? "held steady at " + number(p.confidence, 1)
+                                                          : std::string(move > 0 ? "rose" : "fell") + " to " + number(p.confidence, 1) +
+                                                                " (from " + number(prev.confidence, 1) + ")";
+        addNews("Economy", "Consumer confidence " + trend + ". Unemployment " +
                                percent(p.unemployment, 1) + ". Consumer spending " + signedPercent(p.spending - 1.0) + " vs normal.");
         if (monthOf(today) % 3 == 1) addNews("Economy", "Calder Business Journal outlook: " + economyOutlook());
     }
