@@ -148,6 +148,7 @@ public:
         io(t.wage); io(t.retirementMatch); io(t.healthInsurance); io(t.bonusPct); io(t.profitShare); io(t.overtimeMult);
         io(t.paidDaysOff); io(t.maxHoursWeek); io(t.fixedSchedule); io(t.weekendsOff);
     }
+    void io(PendingDeal& d) { io(d.product); io(d.closes); io(d.amount); io(d.succeeds); }
     void io(BankCooldown& c) { io(c.bank); io(c.borrowerBusiness); io(c.until); }
     void io(Space& s) { io(s.id); io(s.district); io(s.kind); io(s.sqft); io(s.landlord); io(s.tenant); io(s.rentPerSqftYear); io(s.lastType); }
     void io(Landlord& l) { io(l.id); io(l.name); }
@@ -165,7 +166,7 @@ public:
         io(b.ads); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
         io(b.booksDone); io(b.accountingService); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
         io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
-        io(b.ownerRole); io(b.unionized); io(b.unionTerms); io(b.unionRenewal); io(b.strikeUntil);
+        io(b.ownerRole); io(b.unionized); io(b.unionTerms); io(b.unionRenewal); io(b.strikeUntil); io(b.dealCarry); io(b.deals);
     }
     void io(Player& p) {
         io(p.name); io(p.ledger); io(p.creditScore); io(p.reputation); io(p.minutesLeft); io(p.creditLine);

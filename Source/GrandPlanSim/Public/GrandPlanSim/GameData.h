@@ -21,7 +21,14 @@ struct ProductDef {
     double serviceMinutes = 0;  // staff minutes per unit sold
     double basketShare = 0;     // expected units per visit at the reference price
     double elasticity = 1.0;    // how strongly volume reacts to this product's own price
+    // How it is paid for: 0 at the till; 1 monthly membership (price is per month, collected
+    // on the 1st, each unit is one member visit); 2 a deal (commission paid when it closes weeks later).
+    int billing = 0;
+    // Revenue a unit brings in on average, as a share of its price.
+    double revenueFactor() const { return billing == 1 ? 1.0 / 10.0 : (billing == 2 ? 0.7 : 1.0); }
 };
+constexpr int kVisitsPerMember = 10;   // member visits per month
+constexpr double kDealSuccess = 0.7;  // share of deals that close
 
 struct KitTierDef {
     int tier = 1;

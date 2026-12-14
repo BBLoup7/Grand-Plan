@@ -559,6 +559,13 @@ int32 SGrandPlanTypeIcon::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 		Line({P(0.85f, 0.2f), P(0.85f, 0.8f)});
 		Line({P(0.97f, 0.32f), P(0.97f, 0.68f)});
 	}
+	else if (T == TEXT("realestate"))
+	{
+		// House with a key.
+		Line({P(0.f, 0.45f), P(0.5f, 0.f), P(1.f, 0.45f)});
+		Line({P(0.12f, 0.35f), P(0.12f, 1.f), P(0.88f, 1.f), P(0.88f, 0.35f)});
+		Line({P(0.4f, 1.f), P(0.4f, 0.65f), P(0.6f, 0.65f), P(0.6f, 1.f)});
+	}
 	else
 	{
 		// Storefront.

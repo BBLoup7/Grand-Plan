@@ -183,6 +183,8 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         p.serviceMinutes = r.number("service_minutes");
         p.basketShare = r.number("basket_share");
         p.elasticity = r.number("elasticity");
+        const std::string billing = r.text("billing");
+        p.billing = billing == "membership" ? 1 : (billing == "deal" ? 2 : 0);
         types[static_cast<size_t>(ti)].products.push_back(p);
     }
 

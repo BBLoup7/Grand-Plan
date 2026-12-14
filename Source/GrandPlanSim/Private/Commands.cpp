@@ -378,7 +378,7 @@ LaunchCost World::launchCost(int type, Id spaceId, int kitTier) const {
     }
     // Starting stock: about a week of goods at typical volume.
     double ticket = 0;
-    for (const ProductDef& p : t.products) ticket += p.basketShare * p.basePrice;
+    for (const ProductDef& p : t.products) ticket += p.basketShare * p.basePrice * p.revenueFactor();
     const double visits = ticket > 0 ? t.typicalRevenue / 365.0 / ticket * 0.6 : 0;
     double stock = 0;
     for (const ProductDef& p : t.products) {

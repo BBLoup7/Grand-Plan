@@ -348,6 +348,14 @@ struct Agent {
     std::int16_t segment = 0;
 };
 
+// A deal in progress (a home sale): the commission is paid only if and when it closes.
+struct PendingDeal {
+    int product = 0;
+    Day closes = 0;
+    Money amount = 0;
+    bool succeeds = true;
+};
+
 struct Business {
     Id id = kNoId;
     std::string name;
@@ -397,6 +405,8 @@ struct Business {
     JobTerms unionTerms;         // the collective agreement, a floor for every member
     Day unionRenewal = -1;       // when the agreement comes up for renewal
     Day strikeUntil = -1;        // staff stay out through this day
+    double dealCarry = 0;        // fractional deals started, until a whole one is signed
+    std::vector<PendingDeal> deals; // signed deals waiting to close
     bool openToday(int weekday, int hour) const {
         return hour >= openHour[static_cast<size_t>(weekday)] && hour < closeHour[static_cast<size_t>(weekday)];
     }

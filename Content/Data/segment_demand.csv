@@ -55,3 +55,8 @@ families,gym,0.8
 office,gym,1.2
 tourists,gym,0.3
 wealthy,gym,1.4
+students,realestate,0.2
+families,realestate,1.3
+office,realestate,0.9
+tourists,realestate,0.0
+wealthy,realestate,2.0

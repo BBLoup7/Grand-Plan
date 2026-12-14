@@ -15,8 +15,8 @@ double basketIndex(const World& world, const Business& b) {
     double priced = 0;
     double reference = 0;
     for (size_t p = 0; p < t.products.size(); ++p) {
-        priced += t.products[p].basketShare * b.products[p].price;
-        reference += t.products[p].basketShare * t.products[p].basePrice;
+        priced += t.products[p].basketShare * b.products[p].price * t.products[p].revenueFactor();
+        reference += t.products[p].basketShare * t.products[p].basePrice * t.products[p].revenueFactor();
     }
     return reference > 0 ? priced / reference : 1.0;
 }
@@ -45,7 +45,8 @@ double revenuePerVisit(const World& world, const Business& b) {
     const double idx = basketIndex(world, b);
     double revenue = 0;
     for (size_t p = 0; p < b.products.size(); ++p) {
-        revenue += unitsPerVisit(world, b, static_cast<int>(p), idx) * b.products[p].price;
+        revenue += unitsPerVisit(world, b, static_cast<int>(p), idx) * b.products[p].price *
+                   world.data.types[static_cast<size_t>(b.type)].products[p].revenueFactor();
     }
     return revenue;
 }
@@ -61,7 +62,7 @@ double segmentRate(const World& world, int segment, int type) {
     const BusinessTypeDef& t = world.data.types[static_cast<size_t>(type)];
     const SegmentDef& s = world.data.segments[static_cast<size_t>(segment)];
     double ticket = 0;
-    for (const ProductDef& p : t.products) ticket += p.basketShare * p.basePrice;
+    for (const ProductDef& p : t.products) ticket += p.basketShare * p.basePrice * p.revenueFactor();
     if (ticket <= 0) return 0;
     double mult = 1.0;
     auto it = s.demandMult.find(t.id);

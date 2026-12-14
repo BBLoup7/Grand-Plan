@@ -141,7 +141,10 @@ void testCalibrationGivesTypicalRevenue() {
         const double expected = type.typicalRevenue / 365.0 * season;
         const double actual = days > 0 ? revenue / days : 0;
         std::printf("    %s: $%.0f a day (expected about $%.0f)\n", type.id.c_str(), actual, expected);
-        CHECK(actual > expected * 0.6 && actual < expected * 1.4);
+        bool lumpy = false;
+        for (const ProductDef& p : type.products) lumpy = lumpy || p.billing == 2;
+        // Deal businesses ramp up as their first deals close weeks later.
+        CHECK(lumpy ? (actual > expected * 0.3 && actual < expected * 1.8) : (actual > expected * 0.6 && actual < expected * 1.4));
     }
 }
 
@@ -536,7 +539,7 @@ void testHiringAndPeople() {
 void testMonthlyBilling() {
     World w = newWorld(6);
     const int gym = w.data.typeIndex("gym");
-    CHECK(w.data.types[static_cast<size_t>(gym)].billingDays == 30);
+    CHECK(w.data.types[static_cast<size_t>(gym)].products.front().billing == 1);
     // Revenue is earned daily (accrual) but cash only jumps on the 1st.
     int checked = 0;
     for (const Business& b : w.businesses) {
@@ -557,6 +560,18 @@ void testMonthlyBilling() {
         break;
     }
     CHECK(checked == 1);
+    // Real estate: big commissions arrive as deals close, on few days.
+    const int agency = w.data.typeIndex("realestate");
+    CHECK(agency >= 0);
+    int closings = 0;
+    int deals = 0;
+    for (const Business& b : w.businesses) {
+        if (b.type != agency) continue;
+        deals += static_cast<int>(b.deals.size());
+        for (const DayStats& st : b.history) closings += st.revenue > toCents(1000) ? 1 : 0;
+    }
+    std::printf("    real estate: %d deals pending, %d big closing days so far\n", deals, closings);
+    CHECK(deals > 0);
 }
 
 // Open hours with nobody on shift lose customers; gaps are reported; promotions work.

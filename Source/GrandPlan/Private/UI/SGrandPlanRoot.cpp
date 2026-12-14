@@ -1088,6 +1088,39 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 			TEXT("Yesterday"), S(gp::formatDay(Last.day))), 8.f);
 	}
 
+	// Memberships and deals in progress.
+	{
+		const gp::BusinessTypeDef& Ty = D.types[static_cast<size_t>(B->type)];
+		double MemberVisits = 0;
+		bool bMembership = false;
+		for (size_t P = 0; P < Ty.products.size(); ++P)
+		{
+			bMembership = bMembership || Ty.products[P].billing == 1;
+		}
+		if (bMembership)
+		{
+			const int32 HistLen = static_cast<int32>(B->history.size());
+			for (int32 Q = FMath::Max(0, HistLen - 30); Q < HistLen; ++Q)
+			{
+				MemberVisits += B->history[static_cast<size_t>(Q)].served;
+			}
+			Add(Box, Panel(Para(FString::Printf(TEXT("About %.0f active members (%.0f visits in 30 days). Dues of %s are earned so far this month and arrive on the 1st."),
+				MemberVisits / gp::kVisitsPerMember, MemberVisits, *M(B->ledger.balance(gp::Account::Receivables)))), TEXT("Members")), 8.f);
+		}
+		if (!B->deals.empty())
+		{
+			gp::Money Pipeline = 0;
+			gp::Day Next = 0;
+			for (const gp::PendingDeal& Deal : B->deals)
+			{
+				Pipeline += Deal.amount;
+				Next = Next == 0 ? Deal.closes : FMath::Min(Next, Deal.closes);
+			}
+			Add(Box, Panel(Para(FString::Printf(TEXT("%d deals in progress worth %s if they all close (most do, some fall through). Next closing date: %s."),
+				static_cast<int32>(B->deals.size()), *MS(Pipeline), *S(gp::formatDay(Next)))), TEXT("Deal pipeline")), 8.f);
+		}
+	}
+
 	// When the customers come: the last four weeks by weekday and hour.
 	if (B->history.size() >= 7)
 	{
@@ -1291,7 +1324,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 		const double Margin = State.price > 0 ? 1.0 - Cost / State.price : 0.0;
 		const int32 R = P + 1;
 		const FString PriceKey = FString::Printf(TEXT("price_%d_%d"), Id, P);
-		Cell(Grid, 0, R, Text(S(Def.name)));
+		Cell(Grid, 0, R, Text(S(Def.name) + (Def.billing == 1 ? TEXT("  (per month, billed on the 1st)") : (Def.billing == 2 ? TEXT("  (paid at closing, if it closes)") : TEXT("")))));
 		Cell(Grid, 1, R, Text(TEXT("$") + Dollars(Cost), 11, false, ColDim));
 		Cell(Grid, 2, R, Input(PriceKey, Dollars(State.price), 70.f));
 		Cell(Grid, 3, R, Button(TEXT("Set"), [this, Id, P, PriceKey]() { Run(Sim()->setPrice(Id, P, InputNumber(PriceKey))); Inputs.Remove(PriceKey); }));

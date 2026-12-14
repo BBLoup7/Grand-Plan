@@ -163,6 +163,8 @@ private:
         std::vector<double> tax(members.size(), 0.0);
         std::vector<double> stockCogs(members.size(), 0.0);
         std::vector<double> serviceCogs(members.size(), 0.0);
+        std::vector<double> dues(members.size(), 0.0);       // membership value earned today
+        std::vector<double> duesTax(members.size(), 0.0);
 
         for (int h = 0; h < kHoursPerDay; ++h) {
             std::vector<int> open;
@@ -226,8 +228,27 @@ private:
                         serviceCogs[i] += sold * def.unitCost * sup.priceMult * (b.exclusive ? 1.0 - sup.exclusiveDiscount : 1.0);
                     }
                     ps.soldToday += sold;
-                    revenue[i] += sold * ps.price;
-                    if (def.taxable) tax[i] += sold * ps.price * d.economy.salesTax;
+                    if (def.billing == 1) {
+                        // Member visits: each is a slice of the monthly fee, collected on the 1st.
+                        const double value = sold * ps.price / kVisitsPerMember;
+                        dues[i] += value;
+                        if (def.taxable) duesTax[i] += value * d.economy.salesTax;
+                    } else if (def.billing == 2) {
+                        // Deals: interest today becomes a signed deal that closes (or not) weeks later.
+                        b.dealCarry += sold;
+                        while (b.dealCarry >= 1.0) {
+                            b.dealCarry -= 1.0;
+                            PendingDeal deal;
+                            deal.product = static_cast<int>(p);
+                            deal.closes = today + 25 + static_cast<int>(typeRng.uniform() * 50.0);
+                            deal.amount = toCents(ps.price);
+                            deal.succeeds = typeRng.chance(kDealSuccess);
+                            b.deals.push_back(deal);
+                        }
+                    } else {
+                        revenue[i] += sold * ps.price;
+                        if (def.taxable) tax[i] += sold * ps.price * d.economy.salesTax;
+                    }
                 }
             }
         }
@@ -236,20 +257,14 @@ private:
             Business& b = world.businesses[static_cast<size_t>(members[i])];
             const Money rev = toCents(revenue[i]);
             const Money tx = toCents(tax[i]);
-            if (t.billingDays > 1) {
-                // Memberships and accounts: revenue is earned every day, the cash arrives on the billing day.
-                if (rev > 0) {
-                    b.ledger.post(today, "Dues earned", {{Account::Receivables, rev + tx}, {Account::Revenue, -rev}, {Account::SalesTaxPayable, -tx}});
-                    if (b.playerOwned) world.unlock("first_sale");
-                }
-                const bool billingDay = t.billingDays >= 28 ? dayOfMonthOf(today) == 1 : weekday == 0;
-                const Money due = b.ledger.raw(Account::Receivables);
-                if (billingDay && due > 0) {
-                    b.ledger.post(today, t.billingDays >= 28 ? "Monthly dues collected" : "Weekly invoices collected", {{Account::Cash, due}, {Account::Receivables, -due}});
-                    const Money fees = toCents(toDollars(due) * d.economy.cardShare * d.economy.cardFee);
-                    b.ledger.post(today, "Card fees", {{Account::Fees, fees}, {Account::Cash, -fees}});
-                }
-            } else if (rev > 0) {
+            const Money duesRev = toCents(dues[i]);
+            const Money duesTx = toCents(duesTax[i]);
+            if (duesRev > 0) {
+                // Membership revenue is earned every day; the cash arrives on the 1st.
+                b.ledger.post(today, "Dues earned", {{Account::Receivables, duesRev + duesTx}, {Account::Revenue, -duesRev}, {Account::SalesTaxPayable, -duesTx}});
+                if (b.playerOwned) world.unlock("first_sale");
+            }
+            if (rev > 0) {
                 b.ledger.post(today, "Sales", {{Account::Cash, rev + tx}, {Account::Revenue, -rev}, {Account::SalesTaxPayable, -tx}});
                 const Money fees = toCents(toDollars(rev + tx) * d.economy.cardShare * d.economy.cardFee);
                 b.ledger.post(today, "Card fees", {{Account::Fees, fees}, {Account::Cash, -fees}});
@@ -270,6 +285,35 @@ private:
         const int weekday = weekdayOf(today);
         const int dom = dayOfMonthOf(today);
         const int assistantRole = d.roleIndex("assistant");
+
+        // Membership dues earned last month are collected on the 1st.
+        const Money due = b.ledger.raw(Account::Receivables);
+        if (dom == 1 && due > 0) {
+            b.ledger.post(today, "Monthly dues collected", {{Account::Cash, due}, {Account::Receivables, -due}});
+            const Money fees = toCents(toDollars(due) * d.economy.cardShare * d.economy.cardFee);
+            b.ledger.post(today, "Card fees", {{Account::Fees, fees}, {Account::Cash, -fees}});
+        }
+        // Deals that reach closing day pay their commission, or fall through.
+        if (!b.deals.empty()) {
+            std::vector<PendingDeal> open;
+            for (const PendingDeal& deal : b.deals) {
+                if (deal.closes > today) {
+                    open.push_back(deal);
+                    continue;
+                }
+                const std::string& what = t.products[static_cast<size_t>(deal.product)].name;
+                if (deal.succeeds) {
+                    b.ledger.post(today, "Deal closed: " + what, {{Account::Cash, deal.amount}, {Account::Revenue, -deal.amount}});
+                    if (b.playerOwned) {
+                        world.unlock("first_sale");
+                        alerts.push_back(b.name + " closed a deal: " + formatMoney(deal.amount) + " (" + what + ").");
+                    }
+                } else if (b.playerOwned) {
+                    alerts.push_back("A deal at " + b.name + " fell through at closing (" + what + ").");
+                }
+            }
+            b.deals = open;
+        }
 
         // Wages accrue for scheduled hours; cash goes out every other Friday.
         Money wages = 0;

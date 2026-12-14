@@ -33,3 +33,6 @@ florist,3,Premium,45000,0.85,4
 gym,1,Basic,60000,0.35,3
 gym,2,Standard,110000,0.60,4
 gym,3,Premium,180000,0.85,6
+realestate,1,Basic,15000,0.35,2
+realestate,2,Standard,32000,0.60,3
+realestate,3,Premium,60000,0.85,4
