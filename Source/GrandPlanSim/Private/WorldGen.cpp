@@ -431,7 +431,7 @@ void World::setupAiOperations(Business& b, Rng& rng) {
         if (!def.stocked) continue;
         const double daily = visits * sim::unitsPerVisit(*this, b, static_cast<int>(p), idx);
         const double lead = static_cast<double>(sup.leadDays);
-        ps.reorderPoint = std::ceil(daily * (lead + 1.0));
+        ps.reorderPoint = std::ceil(daily * (lead + 1.0) * (def.shelfLifeDays >= 30 ? 1.4 : 1.0)); // weekend peaks
         ps.orderUpTo = std::ceil(daily * std::max(lead + 1.2, std::min(static_cast<double>(def.shelfLifeDays), lead + 6.0)));
         StockLot lot;
         lot.qty = ps.orderUpTo;

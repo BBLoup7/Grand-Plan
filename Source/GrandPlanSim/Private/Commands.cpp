@@ -611,7 +611,7 @@ CommandResult World::startBusiness(int type, Id spaceId, int kitTier, const std:
         const ProductDef& def = t.products[p];
         if (!def.stocked) continue;
         const double daily = visits * sim::unitsPerVisit(*this, b, static_cast<int>(p), idx);
-        b.products[p].reorderPoint = std::ceil(daily * (sup.leadDays + 1.0));
+        b.products[p].reorderPoint = std::ceil(daily * (sup.leadDays + 1.0) * (def.shelfLifeDays >= 30 ? 1.4 : 1.0)); // weekend peaks
         b.products[p].orderUpTo = std::ceil(daily * std::max(sup.leadDays + 1.2, std::min(static_cast<double>(def.shelfLifeDays), sup.leadDays + 6.0)));
     }
 

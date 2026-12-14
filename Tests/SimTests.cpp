@@ -721,16 +721,18 @@ void testHiringAndPeople() {
     CHECK(!e.backgroundChecked);
 
     // A lowball offer gets a counter; a generous one is accepted.
-    JobTerms low = w.suggestedOffer(e, id);
-    low.wage = std::max(w.data.economy.minWage, e.expectedWage * 0.8);
-    r = w.makeOffer(id, a, low);
-    CHECK(r.ok && e.employer == kNoId);
+    Employee& other = w.people[static_cast<size_t>(applicants[1])];
+    JobTerms low = w.suggestedOffer(other, id);
+    low.wage = std::max(w.data.economy.minWage, other.expectedWage * 0.8);
+    r = w.makeOffer(id, applicants[1], low);
+    CHECK(r.ok && other.employer == kNoId);
     JobTerms good = w.suggestedOffer(e, id);
     good.wage = e.expectedWage * 1.12;
     good.healthInsurance = true;
     good.retirementMatch = 0.04;
     good.paidDaysOff = 15;
     r = w.makeOffer(id, a, good);
+    if (e.employer != id) std::printf("    offer: %s\n", r.message.c_str());
     CHECK(e.employer == id);
     CHECK(e.terms.healthInsurance);
     // Benefits cost money every day.
