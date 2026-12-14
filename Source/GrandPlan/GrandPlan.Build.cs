@@ -9,5 +9,6 @@ public class GrandPlan : ModuleRules
 		bEnableExceptions = true;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "GrandPlanSim" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "InputCore" });
+		bUseUnity = false;
 	}
 }

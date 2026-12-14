@@ -1,10 +1,9 @@
-// The Grand Plan desktop: top bar (date, hours left, time to midnight, cash), a menu of
-// screens on the left, the current screen in the middle and the inbox strip on the right.
-// Screens are rebuilt from the simulation state whenever something changes.
+// The Grand Plan desktop: a navigation sidebar, a top bar (date, hours left, time to midnight,
+// cash, credit, rates), the current screen in the middle and a side panel with messages,
+// decisions and news. Screens are rebuilt from the simulation state whenever something changes.
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Brushes/SlateColorBrush.h"
 #include "Widgets/SCompoundWidget.h"
 
 #include "GrandPlanSim/World.h"
@@ -22,6 +21,9 @@ enum class EGrandPlanScreen : uint8
 	Finance,
 	Banking,
 	Marketing,
+	Market,
+	Directory,
+	Economy,
 	City,
 	Inbox,
 	News,
@@ -48,7 +50,7 @@ private:
 	void Rebuild();
 	void Go(EGrandPlanScreen Screen);
 
-	// Screens
+	// Screens (SGrandPlanRoot.cpp)
 	TSharedRef<SWidget> BuildScreen();
 	TSharedRef<SWidget> BuildBriefing();
 	TSharedRef<SWidget> BuildPlanFirstBusiness();
@@ -65,15 +67,22 @@ private:
 	TSharedRef<SWidget> BuildNoBusiness();
 	TSharedRef<SWidget> BuildBusinessPicker();
 
+	// World screens (SGrandPlanWorldScreens.cpp)
+	TSharedRef<SWidget> BuildMarket();
+	TSharedRef<SWidget> BuildDirectory();
+	TSharedRef<SWidget> BuildEconomy();
+	TSharedRef<SWidget> BuildScoutReport(const gp::Business& B, const gp::ScoutReport& Report) const;
+
 	// Helpers
 	gp::World* Sim() const;
 	gp::Business* Selected() const;
 	void Run(const gp::CommandResult& Result);
-	TSharedRef<SWidget> Text(const FString& Value, int32 Size = 11, bool bBold = false, FLinearColor Color = FLinearColor(0.86f, 0.88f, 0.92f)) const;
-	TSharedRef<SWidget> Heading(const FString& Value) const;
+	TSharedRef<SWidget> Text(const FString& Value, int32 Size = 11, bool bBold = false, FLinearColor Color = FLinearColor(0.9f, 0.92f, 0.95f)) const;
+	TSharedRef<SWidget> Heading(const FString& Value, const FString& Subtitle = FString()) const;
 	TSharedRef<SWidget> Button(const FString& Label, TFunction<void()> OnClick, bool bEnabled = true) const;
+	TSharedRef<SWidget> PrimaryButton(const FString& Label, TFunction<void()> OnClick, bool bEnabled = true) const;
 	TSharedRef<SWidget> Input(const FString& Key, const FString& Default, float Width = 80.f);
-	TSharedRef<SWidget> Panel(TSharedRef<SWidget> Content) const;
+	TSharedRef<SWidget> Panel(TSharedRef<SWidget> Content, const FString& Title = FString(), const FString& Hint = FString()) const;
 	FString InputValue(const FString& Key) const;
 	double InputNumber(const FString& Key) const;
 	FString TimeCost(const char* ActionId, bool bViaAssistant = false) const;
@@ -81,6 +90,7 @@ private:
 	TWeakObjectPtr<UGrandPlanSimSubsystem> SimSubsystem;
 	TSharedPtr<SBox> ContentArea;
 	TSharedPtr<SBox> SideArea;
+	TSharedPtr<SBox> MenuArea;
 	EGrandPlanScreen Screen = EGrandPlanScreen::Briefing;
 	gp::Id SelectedBusiness = gp::kNoId;
 	TMap<FString, FString> Inputs;
@@ -94,5 +104,10 @@ private:
 	gp::Id PlanSpace = gp::kNoId;
 	int32 PlanTier = 2;
 
-	FSlateColorBrush Fill = FSlateColorBrush(FLinearColor::White);
+	// Directory filters
+	int32 DirType = -1;      // -1 = every industry
+	int32 DirDistrict = -1;  // -1 = every district
+	int32 DirSort = 0;       // 0 sales, 1 rating, 2 newest, 3 name
+	bool bDirForSaleOnly = false;
+	gp::Id DirOpen = gp::kNoId; // the business whose details are shown
 };

@@ -1,0 +1,372 @@
+// The city screens: industries at a glance, the business directory with scouting, and the
+// economy with its leading indicators.
+#include "UI/SGrandPlanRoot.h"
+
+#include "GrandPlanSimSubsystem.h"
+#include "UI/GrandPlanStyle.h"
+#include "UI/GrandPlanWidgets.h"
+#include "UI/SGrandPlanCharts.h"
+
+#include "Widgets/Layout/SWrapBox.h"
+
+#include <algorithm>
+#include <vector>
+
+using namespace GPUI;
+
+namespace GPWorld
+{
+	FLinearColor TrendColor(double Change)
+	{
+		return Change > 0.02 ? GPStyle::Good : (Change < -0.02 ? GPStyle::Bad : GPStyle::Muted);
+	}
+
+	FString PriceLevel(double Index)
+	{
+		if (Index < 0.93) return TEXT("$ budget");
+		if (Index < 1.07) return TEXT("$$ market");
+		return TEXT("$$$ premium");
+	}
+
+	FString Age(int32 Days)
+	{
+		if (Days < 60) return FString::Printf(TEXT("%d days"), Days);
+		if (Days < 730) return FString::Printf(TEXT("%d months"), Days / 30);
+		return FString::Printf(TEXT("%d years"), Days / 365);
+	}
+
+	FString RatingText(double Rating, int32 Count)
+	{
+		return Count > 0 ? FString::Printf(TEXT("%.1f / 5  (%d)"), Rating, Count) : FString(TEXT("no reviews"));
+	}
+}
+
+using namespace GPWorld;
+
+// ---------------------------------------------------------------------------------------
+// Industries
+// ---------------------------------------------------------------------------------------
+
+TSharedRef<SWidget> SGrandPlanRoot::BuildMarket()
+{
+	gp::World* W = Sim();
+	const gp::GameData& D = W->data;
+	TSharedRef<SVerticalBox> Box = Column();
+	Add(Box, Heading(TEXT("Industries"), TEXT("Every industry in Calder: how many businesses, how they are selling, and how crowded each market is.")), 4.f);
+
+	std::vector<gp::IndustryStats> All;
+	gp::Money Total = 0;
+	gp::Money TotalPrev = 0;
+	int32 Open = 0;
+	int32 Opened = 0;
+	int32 Closed = 0;
+	int32 Employees = 0;
+	for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
+	{
+		All.push_back(W->industryStats(T));
+		Total += All.back().revenue30;
+		TotalPrev += All.back().revenuePrev30;
+		Open += All.back().open;
+		Opened += All.back().opened90;
+		Closed += All.back().closed90;
+		Employees += All.back().employees;
+	}
+	const double Growth = TotalPrev > 0 ? static_cast<double>(Total) / static_cast<double>(TotalPrev) - 1.0 : 0.0;
+	TArray<TSharedRef<SWidget>> Tiles;
+	Tiles.Add(Tile(TEXT("Businesses trading"), FString::FromInt(Open), FString::Printf(TEXT("%d opened, %d closed in 90 days"), Opened, Closed)));
+	Tiles.Add(Tile(TEXT("City sales, 30 days"), MS(Total), SignedPct(Growth) + TEXT(" vs the 30 days before"), TrendColor(Growth)));
+	Tiles.Add(Tile(TEXT("People employed"), FString::FromInt(Employees), TEXT("in the simulated businesses")));
+	Tiles.Add(Tile(TEXT("Consumer spending"), SignedPct(W->macro.spending - 1.0), TEXT("vs a normal year"), GPStyle::Muted, TrendColor(W->macro.spending - 1.0)));
+	Add(Box, TileRow(Tiles), 12.f);
+
+	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
+	HeaderRow(Grid, {TEXT("Industry"), TEXT("Open"), TEXT("New / closed (90d)"), TEXT("Sales per business"), TEXT("30-day trend"), TEXT("Prices"),
+		TEXT("Rating"), TEXT("For sale"), TEXT("Follows economy"), TEXT("Your share"), TEXT("")});
+	int32 RowIndex = 0;
+	for (const gp::IndustryStats& St : All)
+	{
+		++RowIndex;
+		const gp::BusinessTypeDef& Def = D.types[static_cast<size_t>(St.type)];
+		const double Trend = St.revenuePrev30 > 0 ? static_cast<double>(St.revenue30) / static_cast<double>(St.revenuePrev30) - 1.0 : 0.0;
+		const double Typical = Def.typicalRevenue / 365.0;
+		TSharedRef<SHorizontalBox> NameCell = HBox();
+		NameCell->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))
+		[
+			SNew(SBox).WidthOverride(9.f).HeightOverride(9.f)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(GPStyle::TypeColor(St.type))]
+		];
+		NameCell->AddSlot().AutoWidth().VAlign(VAlign_Center)[TextLabel(S(Def.name), 11, true, FLinearColor::White)];
+		Cell(Grid, 0, RowIndex, NameCell);
+		Cell(Grid, 1, RowIndex, TextLabel(FString::FromInt(St.open)));
+		Cell(Grid, 2, RowIndex, TextLabel(FString::Printf(TEXT("+%d / -%d"), St.opened90, St.closed90), 11, false,
+			St.closed90 > St.opened90 ? GPStyle::Warn : GPStyle::Text));
+		Cell(Grid, 3, RowIndex, TextLabel(FString::Printf(TEXT("%s/day"), *MS(gp::toCents(St.avgDailyRevenue))), 11, false,
+			St.avgDailyRevenue >= Typical ? GPStyle::Text : GPStyle::Warn));
+		Cell(Grid, 4, RowIndex, TextLabel(SignedPct(Trend), 11, true, TrendColor(Trend)));
+		Cell(Grid, 5, RowIndex, TextLabel(PriceLevel(St.priceIndex), 10, false, GPStyle::Muted));
+		Cell(Grid, 6, RowIndex, TextLabel(St.rating > 0 ? FString::Printf(TEXT("%.1f"), St.rating) : FString(TEXT("-"))));
+		Cell(Grid, 7, RowIndex, St.forSale > 0 ? Pill(FString::Printf(TEXT("%d"), St.forSale), GPStyle::Warn) : TextLabel(TEXT("-"), 11, false, GPStyle::Faint));
+		Cell(Grid, 8, RowIndex, TextLabel(Def.cyclicality >= 1.1 ? FString(TEXT("strongly")) : (Def.cyclicality <= 0.5 ? FString(TEXT("barely")) : FString(TEXT("somewhat"))),
+			10, false, GPStyle::Muted));
+		Cell(Grid, 9, RowIndex, TextLabel(St.playerShare > 0 ? Pct1(St.playerShare) : FString(TEXT("-")), 11, St.playerShare > 0,
+			St.playerShare > 0 ? GPStyle::Accent : GPStyle::Faint));
+		const int32 Type = St.type;
+		Cell(Grid, 10, RowIndex, Btn(TEXT("Businesses"), [this, Type]()
+		{
+			DirType = Type;
+			DirOpen = gp::kNoId;
+			Go(EGrandPlanScreen::Directory);
+		}, GPStyle::EButton::Ghost));
+	}
+	Add(Box, Panel(Grid, TEXT("By industry"), TEXT("sales per business per day over the last 30 days")), 10.f);
+
+	// Sales by industry as bars, so the size of each market is visible at a glance.
+	TArray<float> Values;
+	TArray<FString> Labels;
+	for (const gp::IndustryStats& St : All)
+	{
+		Values.Add(static_cast<float>(gp::toDollars(St.revenue30)));
+		Labels.Add(S(D.types[static_cast<size_t>(St.type)].name).Left(9));
+	}
+	Add(Box, SNew(SGrandPlanBarChart).Values(Values).Labels(Labels).Title(TEXT("Market size: sales over the last 30 days")).ValuePrefix(TEXT("$")).Height(200.f), 10.f);
+	return Box;
+}
+
+// ---------------------------------------------------------------------------------------
+// Business directory
+// ---------------------------------------------------------------------------------------
+
+TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
+{
+	gp::World* W = Sim();
+	const gp::GameData& D = W->data;
+	TSharedRef<SVerticalBox> Box = Column();
+	Add(Box, Heading(TEXT("Business directory"),
+		TEXT("Every business in the city. Sales figures are word on the street, within about 25%. Scout a business to learn its real numbers.")), 4.f);
+
+	// Filters
+	TSharedRef<SVerticalBox> Filters = Column();
+	TSharedRef<SWrapBox> TypeChips = SNew(SWrapBox).UseAllottedSize(true);
+	TypeChips->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))
+	[
+		Btn(TEXT("All industries"), [this]() { DirType = -1; bNeedsRebuild = true; }, DirType < 0 ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)
+	];
+	for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
+	{
+		TypeChips->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))
+		[
+			Btn(S(D.types[static_cast<size_t>(T)].name), [this, T]() { DirType = T; bNeedsRebuild = true; }, DirType == T ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)
+		];
+	}
+	Add(Filters, TypeChips, 0.f);
+	TSharedRef<SWrapBox> DistrictChips = SNew(SWrapBox).UseAllottedSize(true);
+	DistrictChips->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))
+	[
+		Btn(TEXT("All districts"), [this]() { DirDistrict = -1; bNeedsRebuild = true; }, DirDistrict < 0 ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)
+	];
+	for (int32 Di = 0; Di < static_cast<int32>(D.districts.size()); ++Di)
+	{
+		DistrictChips->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))
+		[
+			Btn(S(D.districts[static_cast<size_t>(Di)].name), [this, Di]() { DirDistrict = Di; bNeedsRebuild = true; },
+				DirDistrict == Di ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)
+		];
+	}
+	Add(Filters, DistrictChips, 4.f);
+	TSharedRef<SHorizontalBox> SortRow = HBox();
+	AddRow(SortRow, Caption(TEXT("Sort by")), 10.f);
+	const TCHAR* SortNames[] = {TEXT("Sales"), TEXT("Rating"), TEXT("Newest"), TEXT("Name")};
+	for (int32 I = 0; I < 4; ++I)
+	{
+		AddRow(SortRow, Btn(SortNames[I], [this, I]() { DirSort = I; bNeedsRebuild = true; }, DirSort == I ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip), 6.f);
+	}
+	AddRow(SortRow, Btn(TEXT("For sale only"), [this]() { bDirForSaleOnly = !bDirForSaleOnly; bNeedsRebuild = true; },
+		bDirForSaleOnly ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip), 0.f);
+	Add(Filters, SortRow, 6.f);
+	Add(Box, Panel(Filters), 10.f);
+
+	// Rows
+	struct FEntry
+	{
+		const gp::Business* B;
+		gp::PublicCard Card_;
+	};
+	std::vector<FEntry> Entries;
+	for (const gp::Business& B : W->businesses)
+	{
+		if (B.state == gp::BizState::Planning || B.state == gp::BizState::Bankrupt)
+		{
+			continue;
+		}
+		if ((DirType >= 0 && B.type != DirType) || (DirDistrict >= 0 && B.district != DirDistrict) || (bDirForSaleOnly && B.askingPrice <= 0))
+		{
+			continue;
+		}
+		Entries.push_back(FEntry{&B, W->publicCard(B)});
+	}
+	const int32 Sort = DirSort;
+	std::sort(Entries.begin(), Entries.end(), [Sort](const FEntry& A, const FEntry& B)
+	{
+		switch (Sort)
+		{
+		case 1: return A.Card_.rating > B.Card_.rating;
+		case 2: return A.Card_.ageDays < B.Card_.ageDays;
+		case 3: return A.B->name < B.B->name;
+		default: return A.Card_.estRevenue30 > B.Card_.estRevenue30;
+		}
+	});
+
+	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
+	HeaderRow(Grid, {TEXT("Business"), TEXT("District"), TEXT("Age"), TEXT("Staff"), TEXT("Prices"), TEXT("Rating"), TEXT("Sales, 30 days (est.)"), TEXT("Status"), TEXT("")});
+	int32 RowIndex = 0;
+	const int32 Limit = 80;
+	for (const FEntry& E : Entries)
+	{
+		if (RowIndex >= Limit)
+		{
+			break;
+		}
+		++RowIndex;
+		const gp::Business& B = *E.B;
+		const gp::Id Bid = B.id;
+		TSharedRef<SVerticalBox> NameCell = Column();
+		NameCell->AddSlot().AutoHeight()[TextLabel(S(B.name), 11, true, B.playerOwned ? GPStyle::Accent : FLinearColor::White)];
+		NameCell->AddSlot().AutoHeight()[TextLabel(S(D.types[static_cast<size_t>(B.type)].name), 9, false, GPStyle::TypeColor(B.type))];
+		Cell(Grid, 0, RowIndex, NameCell);
+		Cell(Grid, 1, RowIndex, TextLabel(S(D.districts[static_cast<size_t>(B.district)].name), 10, false, GPStyle::Muted));
+		Cell(Grid, 2, RowIndex, TextLabel(Age(E.Card_.ageDays), 10, false, GPStyle::Muted));
+		Cell(Grid, 3, RowIndex, TextLabel(FString::FromInt(E.Card_.staff)));
+		Cell(Grid, 4, RowIndex, TextLabel(PriceLevel(E.Card_.priceIndex), 10, false, GPStyle::Muted));
+		Cell(Grid, 5, RowIndex, TextLabel(RatingText(E.Card_.rating, E.Card_.reviews), 10, false,
+			E.Card_.rating >= 4.0 ? GPStyle::Good : (E.Card_.rating > 0 && E.Card_.rating < 3.0 ? GPStyle::Bad : GPStyle::Text)));
+		Cell(Grid, 6, RowIndex, TextLabel(B.state == gp::BizState::Setup ? FString(TEXT("-")) : TEXT("~") + MS(E.Card_.estRevenue30)));
+		TSharedRef<SWidget> Status = B.playerOwned ? Pill(TEXT("Yours"), GPStyle::Accent)
+			: (B.state == gp::BizState::Setup ? Pill(TEXT("Opening soon"), GPStyle::Warn)
+				: (B.askingPrice > 0 ? Pill(TEXT("For sale ") + MS(B.askingPrice), GPStyle::Warn) : Pill(TEXT("Open"), GPStyle::Good)));
+		Cell(Grid, 7, RowIndex, Status);
+		const gp::ScoutReport* Report = W->scoutReport(Bid);
+		const bool bOpenRow = DirOpen == Bid;
+		Cell(Grid, 8, RowIndex, B.playerOwned ? TextLabel(TEXT("")) : Btn(Report ? (bOpenRow ? TEXT("Hide") : TEXT("Report")) : TEXT("Scout ") + TimeCost("scout_business", bUseAssistant),
+			[this, Bid]()
+			{
+				gp::World* Wn = Sim();
+				if (!Wn->scoutReport(Bid))
+				{
+					const gp::CommandResult R = Wn->scoutBusiness(Bid, bUseAssistant);
+					Run(R);
+					if (!R.ok)
+					{
+						return;
+					}
+					DirOpen = Bid;
+				}
+				else
+				{
+					DirOpen = DirOpen == Bid ? gp::kNoId : Bid;
+				}
+				bNeedsRebuild = true;
+			}, Report ? GPStyle::EButton::Ghost : GPStyle::EButton::Secondary));
+		if (bOpenRow && Report)
+		{
+			++RowIndex;
+			Grid->AddSlot(0, RowIndex).ColumnSpan(9).Padding(FMargin(10.f, 4.f, 10.f, 10.f))[BuildScoutReport(B, *Report)];
+		}
+	}
+	if (Entries.empty())
+	{
+		Cell(Grid, 0, 1, TextLabel(TEXT("No business matches these filters."), 11, false, GPStyle::Muted));
+	}
+	const FString Hint = Entries.size() > static_cast<size_t>(Limit) ? FString::Printf(TEXT("showing %d of %d"), Limit, static_cast<int32>(Entries.size()))
+																		: FString::Printf(TEXT("%d businesses"), static_cast<int32>(Entries.size()));
+	Add(Box, Panel(Grid, TEXT("Businesses"), Hint), 10.f);
+	return Box;
+}
+
+TSharedRef<SWidget> SGrandPlanRoot::BuildScoutReport(const gp::Business& B, const gp::ScoutReport& Report) const
+{
+	gp::World* W = Sim();
+	const int32 DaysOld = W ? W->today() - Report.day : 0;
+	const double Margin = Report.revenue30 > 0 ? static_cast<double>(Report.profit30) / static_cast<double>(Report.revenue30) : 0.0;
+	TArray<TSharedRef<SWidget>> Tiles;
+	Tiles.Add(Tile(TEXT("Sales, 30 days"), MS(Report.revenue30), FString::Printf(TEXT("%s a day"), *MS(Report.revenue30 / 30))));
+	Tiles.Add(Tile(TEXT("Profit, 30 days"), MS(Report.profit30), Pct(Margin) + TEXT(" margin"), GPStyle::Muted, Report.profit30 >= 0 ? GPStyle::Good : GPStyle::Bad));
+	Tiles.Add(Tile(TEXT("Cash / debt"), MS(Report.cash) + TEXT(" / ") + MS(Report.debt), Report.cash < 0 ? FString(TEXT("overdrawn")) : FString(), GPStyle::Bad));
+	Tiles.Add(Tile(TEXT("Staff"), FString::FromInt(Report.staff), FString::Printf(TEXT("avg $%.2f/h"), Report.avgWage)));
+	TSharedRef<SVerticalBox> Box = Column();
+	Add(Box, TileRow(Tiles), 0.f);
+	const FString Style = S(gp::aiStyleName(static_cast<gp::AiStyle>(Report.style)));
+	Add(Box, Para(FString::Printf(TEXT("Owner style: %s. Equipment tier %d, quality %.0f, service %.0f. %s of customers were turned away by queues. Scouted %s%s."),
+		*Style, Report.kitTier, Report.quality * 100.0, Report.service * 100.0, *Pct(Report.lostRatio), *S(gp::formatDay(Report.day)),
+		DaysOld > 0 ? *FString::Printf(TEXT(" (%d days ago)"), DaysOld) : TEXT(" (today)")), GPStyle::Muted, 10), 8.f);
+	if (B.askingPrice > 0)
+	{
+		Add(Box, Para(FString::Printf(TEXT("The owner is asking %s. Buy it from the City map screen."), *MS(B.askingPrice)), GPStyle::Warn, 10), 4.f);
+	}
+	return SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Raised)).Padding(FMargin(12.f))[Box];
+}
+
+// ---------------------------------------------------------------------------------------
+// Economy
+// ---------------------------------------------------------------------------------------
+
+TSharedRef<SWidget> SGrandPlanRoot::BuildEconomy()
+{
+	gp::World* W = Sim();
+	const gp::GameData& D = W->data;
+	TSharedRef<SVerticalBox> Box = Column();
+	Add(Box, Heading(TEXT("Economy"),
+		TEXT("Calder's economy moves in a slow cycle. Consumer confidence turns about three months before spending, so watch it to see what is coming.")), 4.f);
+
+	const std::vector<gp::MacroPoint>& H = W->macroHistory;
+	const gp::MacroPoint Prev = H.size() >= 2 ? H[H.size() - 2] : (H.empty() ? gp::MacroPoint{} : H.back());
+	TArray<TSharedRef<SWidget>> Tiles;
+	Tiles.Add(Tile(TEXT("Consumer confidence"), FString::Printf(TEXT("%.1f"), W->macro.confidence),
+		FString::Printf(TEXT("%+.1f since last month"), W->macro.confidence - Prev.confidence), TrendColor((W->macro.confidence - Prev.confidence) / 100.0),
+		W->macro.confidence >= 100.0 ? GPStyle::Good : GPStyle::Warn));
+	Tiles.Add(Tile(TEXT("Consumer spending"), SignedPct(W->macro.spending - 1.0), TEXT("vs a normal year"), GPStyle::Muted, TrendColor(W->macro.spending - 1.0)));
+	Tiles.Add(Tile(TEXT("Unemployment"), Pct1(W->macro.unemployment), TEXT("lags the cycle")));
+	Tiles.Add(Tile(TEXT("Prime rate"), Pct1(W->macro.primeRate), TEXT("central bank meets every 6 weeks")));
+	Add(Box, TileRow(Tiles), 12.f);
+
+	Add(Box, Panel(Para(S(W->economyOutlook()), GPStyle::Text, 12), TEXT("Outlook"), TEXT("Calder Business Journal")), 4.f);
+
+	TArray<float> Confidence;
+	TArray<float> Spending;
+	TArray<float> Unemployment;
+	TArray<float> Prime;
+	TArray<FString> Labels;
+	for (const gp::MacroPoint& P : H)
+	{
+		Confidence.Add(static_cast<float>(P.confidence));
+		Spending.Add(static_cast<float>((P.spending - 1.0) * 100.0));
+		Unemployment.Add(static_cast<float>(P.unemployment * 100.0));
+		Prime.Add(static_cast<float>(P.primeRate * 100.0));
+		Labels.Add(S(gp::isoDay(P.day)).Left(7));
+	}
+	TArray<FGrandPlanSeries> Lead;
+	Lead.Add(FGrandPlanSeries{TEXT("Confidence (leads)"), Confidence, GPStyle::Accent});
+	Lead.Add(FGrandPlanSeries{TEXT("Spending (follows)"), Spending, GPStyle::Good});
+	Add(Box, SNew(SGrandPlanLineChart).Series(Lead).Labels(Labels).Title(TEXT("Confidence leads spending")).bNormalize(true).Height(220.f), 10.f);
+
+	TSharedRef<SHorizontalBox> Charts = HBox();
+	TArray<FGrandPlanSeries> Jobs;
+	Jobs.Add(FGrandPlanSeries{TEXT("Unemployment"), Unemployment, GPStyle::Warn});
+	TArray<FGrandPlanSeries> Rates;
+	Rates.Add(FGrandPlanSeries{TEXT("Prime"), Prime, FLinearColor::FromSRGBColor(FColor(170, 130, 255))});
+	AddFill(Charts, SNew(SGrandPlanLineChart).Series(Jobs).Labels(Labels).Title(TEXT("Unemployment")).Suffix(TEXT("%")).Height(180.f));
+	AddFill(Charts, SNew(SGrandPlanLineChart).Series(Rates).Labels(Labels).Title(TEXT("Prime rate")).Suffix(TEXT("%")).Height(180.f), 0.f);
+	Add(Box, Charts, 10.f);
+
+	// How each industry is moving with the economy right now.
+	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
+	HeaderRow(Grid, {TEXT("Industry"), TEXT("Sensitivity to the cycle"), TEXT("Effect on demand today")});
+	for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
+	{
+		const double Effect = W->typeDemandMult(T) - 1.0;
+		const double Cyc = D.types[static_cast<size_t>(T)].cyclicality;
+		Cell(Grid, 0, T + 1, TextLabel(S(D.types[static_cast<size_t>(T)].name), 11, true, FLinearColor::White));
+		Cell(Grid, 1, T + 1, SNew(SGrandPlanMeter).Width(140.f).Color(GPStyle::TypeColor(T)).Fraction(static_cast<float>(FMath::Clamp(Cyc / 1.5, 0.0, 1.0))));
+		Cell(Grid, 2, T + 1, TextLabel(SignedPct(Effect), 11, true, TrendColor(Effect)));
+	}
+	Add(Box, Panel(Grid, TEXT("Who feels the cycle"), TEXT("luxuries swing more than necessities")), 10.f);
+	return Box;
+}

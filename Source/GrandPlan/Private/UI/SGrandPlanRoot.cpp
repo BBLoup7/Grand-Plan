@@ -1,44 +1,30 @@
 #include "UI/SGrandPlanRoot.h"
 
 #include "GrandPlanSimSubsystem.h"
+#include "UI/GrandPlanStyle.h"
+#include "UI/GrandPlanWidgets.h"
 #include "UI/SGrandPlanCharts.h"
 
 #include "Framework/Application/SlateApplication.h"
-#include "Styling/CoreStyle.h"
-#include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
-#include "Widgets/Layout/SBorder.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SGridPanel.h"
 #include "Widgets/Layout/SScrollBox.h"
-#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Layout/SWrapBox.h"
-#include "Widgets/SBoxPanel.h"
-#include "Widgets/Text/STextBlock.h"
 
 #include <algorithm>
 #include <string>
 
-namespace
-{
-	const FLinearColor ColBackground(0.055f, 0.06f, 0.075f);
-	const FLinearColor ColPanel(0.09f, 0.10f, 0.125f);
-	const FLinearColor ColBar(0.035f, 0.04f, 0.05f);
-	const FLinearColor ColText(0.86f, 0.88f, 0.92f);
-	const FLinearColor ColDim(0.55f, 0.58f, 0.64f);
-	const FLinearColor ColAccent(0.35f, 0.70f, 1.0f);
-	const FLinearColor ColGood(0.40f, 0.85f, 0.50f);
-	const FLinearColor ColBad(0.95f, 0.42f, 0.38f);
-	const FLinearColor ColWarn(0.98f, 0.78f, 0.35f);
+using namespace GPUI;
 
-	FString S(const std::string& Value) { return FString(UTF8_TO_TCHAR(Value.c_str())); }
-	FString M(gp::Money Value) { return S(gp::formatMoney(Value)); }
-	FString MS(gp::Money Value) { return S(gp::formatMoneyShort(Value)); }
-	FString Pct(double Value) { return FString::Printf(TEXT("%.0f%%"), Value * 100.0); }
-	FString Num(double Value) { return FString::Printf(TEXT("%.0f"), Value); }
-	FString Dollars(double Value) { return FString::Printf(TEXT("%.2f"), Value); }
-	FString HourText(int32 Hour) { return FString::Printf(TEXT("%02d:00"), Hour); }
+namespace GPRoot
+{
+	// Colour names used throughout the screens (references, so they never copy before the palette exists).
+	const FLinearColor& ColText = GPStyle::Text;
+	const FLinearColor& ColDim = GPStyle::Muted;
+	const FLinearColor& ColAccent = GPStyle::Accent;
+	const FLinearColor& ColGood = GPStyle::Good;
+	const FLinearColor& ColBad = GPStyle::Bad;
+	const FLinearColor& ColWarn = GPStyle::Warn;
 
 	FString ShiftText(const gp::Shift& Shift)
 	{
@@ -63,56 +49,60 @@ namespace
 		End = FCString::Atoi(*Right);
 		return Start >= 0 && End <= 24 && End > Start;
 	}
-
-	TSharedRef<SWidget> Para(const FString& Value, FLinearColor Color = ColText, int32 Size = 11)
-	{
-		return SNew(STextBlock)
-			.Text(FText::FromString(Value))
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", Size))
-			.ColorAndOpacity(Color)
-			.AutoWrapText(true);
-	}
-
-	TSharedRef<SVerticalBox> Column() { return SNew(SVerticalBox); }
-
-	void Add(const TSharedRef<SVerticalBox>& Box, const TSharedRef<SWidget>& Widget, float Gap = 4.f)
-	{
-		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, Gap * 0.5f))[Widget];
-	}
-
-	void AddRow(const TSharedRef<SHorizontalBox>& Row, const TSharedRef<SWidget>& Widget, float Gap = 6.f)
-	{
-		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, Gap, 0.f))[Widget];
-	}
-
-	void Cell(const TSharedRef<SGridPanel>& Grid, int32 Col, int32 Row, const TSharedRef<SWidget>& Widget)
-	{
-		Grid->AddSlot(Col, Row).Padding(FMargin(6.f, 3.f)).VAlign(VAlign_Center)[Widget];
-	}
-
-	const char* ScreenName(EGrandPlanScreen Screen)
-	{
-		switch (Screen)
-		{
-		case EGrandPlanScreen::Briefing: return "Morning briefing";
-		case EGrandPlanScreen::Business: return "Business";
-		case EGrandPlanScreen::Products: return "Products and stock";
-		case EGrandPlanScreen::Staff: return "Staff";
-		case EGrandPlanScreen::Finance: return "Finance";
-		case EGrandPlanScreen::Banking: return "Banking and you";
-		case EGrandPlanScreen::Marketing: return "Marketing";
-		case EGrandPlanScreen::City: return "City map";
-		case EGrandPlanScreen::Inbox: return "Inbox";
-		case EGrandPlanScreen::News: return "News feed";
-		case EGrandPlanScreen::Dev: return "Dev controls";
-		}
-		return "";
-	}
 }
+
+using namespace GPRoot;
 
 // ---------------------------------------------------------------------------------------
 // Construction and layout
 // ---------------------------------------------------------------------------------------
+
+namespace GPRoot
+{
+	struct FNavItem
+	{
+		EGrandPlanScreen Screen;
+		const TCHAR* Name;
+	};
+
+	struct FNavSection
+	{
+		const TCHAR* Title;
+		TArray<FNavItem> Items;
+	};
+
+	TArray<FNavSection> NavSections(bool bDev)
+	{
+		TArray<FNavSection> Sections = {
+			{TEXT("Today"), {{EGrandPlanScreen::Briefing, TEXT("Morning briefing")}, {EGrandPlanScreen::Inbox, TEXT("Inbox")}, {EGrandPlanScreen::News, TEXT("News feed")}}},
+			{TEXT("My businesses"), {{EGrandPlanScreen::Business, TEXT("Overview")}, {EGrandPlanScreen::Products, TEXT("Products and stock")},
+				{EGrandPlanScreen::Staff, TEXT("Staff")}, {EGrandPlanScreen::Finance, TEXT("Finance")}, {EGrandPlanScreen::Marketing, TEXT("Marketing")}}},
+			{TEXT("The city"), {{EGrandPlanScreen::Market, TEXT("Industries")}, {EGrandPlanScreen::Directory, TEXT("Business directory")},
+				{EGrandPlanScreen::Economy, TEXT("Economy")}, {EGrandPlanScreen::City, TEXT("City map")}}},
+			{TEXT("You"), {{EGrandPlanScreen::Banking, TEXT("Banking and money")}}},
+		};
+		if (bDev)
+		{
+			Sections.Add({TEXT("Development"), {{EGrandPlanScreen::Dev, TEXT("Dev controls")}}});
+		}
+		return Sections;
+	}
+
+	const TCHAR* ScreenTitle(EGrandPlanScreen Which)
+	{
+		for (const FNavSection& Section : NavSections(true))
+		{
+			for (const FNavItem& Item : Section.Items)
+			{
+				if (Item.Screen == Which)
+				{
+					return Item.Name;
+				}
+			}
+		}
+		return TEXT("");
+	}
+}
 
 void SGrandPlanRoot::Construct(const FArguments& InArgs)
 {
@@ -125,26 +115,30 @@ void SGrandPlanRoot::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SBorder)
-		.BorderImage(&Fill)
-		.BorderBackgroundColor(ColBackground)
+		.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
+		.BorderBackgroundColor(GPStyle::Bg)
 		.Padding(0.f)
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[BuildTopBar()]
-			+ SVerticalBox::Slot().FillHeight(1.f)
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()
+				SAssignNew(MenuArea, SBox).WidthOverride(232.f)
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[BuildTopBar()]
+				+ SVerticalBox::Slot().FillHeight(1.f)
 				[
-					SNew(SBox).WidthOverride(190.f)[BuildMenu()]
-				]
-				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(FMargin(10.f))
-				[
-					SAssignNew(ContentArea, SBox)
-				]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.f, 10.f, 10.f, 10.f))
-				[
-					SAssignNew(SideArea, SBox).WidthOverride(310.f)
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(FMargin(22.f, 18.f, 14.f, 0.f))
+					[
+						SAssignNew(ContentArea, SBox)
+					]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.f, 18.f, 18.f, 0.f))
+					[
+						SAssignNew(SideArea, SBox).WidthOverride(320.f)
+					]
 				]
 			]
 		]
@@ -213,49 +207,43 @@ void SGrandPlanRoot::Rebuild()
 			SelectedBusiness = Owned.empty() ? gp::kNoId : Owned.front();
 		}
 	}
+	if (MenuArea.IsValid())
+	{
+		MenuArea->SetContent(BuildMenu());
+	}
 	if (ContentArea.IsValid())
 	{
 		ContentArea->SetContent(
 			SNew(SScrollBox)
-			+ SScrollBox::Slot()
+			+ SScrollBox::Slot().Padding(FMargin(0.f, 0.f, 8.f, 24.f))
 			[
 				BuildScreen()
 			]);
 	}
 	if (SideArea.IsValid())
 	{
-		SideArea->SetContent(BuildSidePanel());
+		SideArea->SetContent(SNew(SScrollBox) + SScrollBox::Slot()[BuildSidePanel()]);
 	}
 }
 
 TSharedRef<SWidget> SGrandPlanRoot::Text(const FString& Value, int32 Size, bool bBold, FLinearColor Color) const
 {
-	return SNew(STextBlock)
-		.Text(FText::FromString(Value))
-		.Font(FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size))
-		.ColorAndOpacity(Color);
+	return TextLabel(Value, Size, bBold, Color);
 }
 
-TSharedRef<SWidget> SGrandPlanRoot::Heading(const FString& Value) const
+TSharedRef<SWidget> SGrandPlanRoot::Heading(const FString& Value, const FString& Subtitle) const
 {
-	return Text(Value, 16, true, FLinearColor::White);
+	return PageHeader(Value, Subtitle);
 }
 
 TSharedRef<SWidget> SGrandPlanRoot::Button(const FString& Label, TFunction<void()> OnClick, bool bEnabled) const
 {
-	return SNew(SButton)
-		.IsEnabled(bEnabled)
-		.ContentPadding(FMargin(8.f, 3.f))
-		.OnClicked_Lambda([OnClick]()
-		{
-			OnClick();
-			return FReply::Handled();
-		})
-		[
-			SNew(STextBlock)
-			.Text(FText::FromString(Label))
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
-		];
+	return Btn(Label, MoveTemp(OnClick), GPStyle::EButton::Secondary, bEnabled);
+}
+
+TSharedRef<SWidget> SGrandPlanRoot::PrimaryButton(const FString& Label, TFunction<void()> OnClick, bool bEnabled) const
+{
+	return Btn(Label, MoveTemp(OnClick), GPStyle::EButton::Primary, bEnabled);
 }
 
 TSharedRef<SWidget> SGrandPlanRoot::Input(const FString& Key, const FString& Default, float Width)
@@ -268,9 +256,10 @@ TSharedRef<SWidget> SGrandPlanRoot::Input(const FString& Key, const FString& Def
 		.WidthOverride(Width)
 		[
 			SNew(SEditableTextBox)
+			.Style(&GPStyle::Input())
 			.Text_Lambda([this, Key]() { return FText::FromString(Inputs.FindRef(Key)); })
 			.OnTextChanged_Lambda([this, Key](const FText& NewText) { Inputs.Add(Key, NewText.ToString()); })
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
+			.Font(GPStyle::Font(10))
 		];
 }
 
@@ -285,15 +274,9 @@ double SGrandPlanRoot::InputNumber(const FString& Key) const
 	return FCString::Atod(*Clean);
 }
 
-TSharedRef<SWidget> SGrandPlanRoot::Panel(TSharedRef<SWidget> Content) const
+TSharedRef<SWidget> SGrandPlanRoot::Panel(TSharedRef<SWidget> Content, const FString& Title, const FString& Hint) const
 {
-	return SNew(SBorder)
-		.BorderImage(&Fill)
-		.BorderBackgroundColor(ColPanel)
-		.Padding(FMargin(12.f, 10.f))
-		[
-			Content
-		];
+	return Card(Content, Title, Hint);
 }
 
 FString SGrandPlanRoot::TimeCost(const char* ActionId, bool bViaAssistant) const
@@ -317,103 +300,196 @@ FString SGrandPlanRoot::TimeCost(const char* ActionId, bool bViaAssistant) const
 
 TSharedRef<SWidget> SGrandPlanRoot::BuildTopBar()
 {
-	auto Stat = [this](TFunction<FString()> Getter, FLinearColor Color) -> TSharedRef<SWidget>
+	// Each stat is a caption over a live value; the values update every frame.
+	auto Stat = [](const FString& Caption_, TFunction<FString()> Getter, TFunction<FLinearColor()> ColorGetter) -> TSharedRef<SWidget>
 	{
-		return SNew(STextBlock)
-			.Text_Lambda([Getter]() { return FText::FromString(Getter()); })
-			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
-			.ColorAndOpacity(Color);
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[Caption(Caption_)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 3.f, 0.f, 0.f))
+			[
+				SNew(STextBlock)
+				.Text_Lambda([Getter]() { return FText::FromString(Getter()); })
+				.Font(GPStyle::Font(13, true))
+				.ColorAndOpacity_Lambda([ColorGetter]() { return FSlateColor(ColorGetter()); })
+			];
+	};
+	auto Divider = []() -> TSharedRef<SWidget>
+	{
+		return SNew(SBox).WidthOverride(1.f).HeightOverride(30.f)
+			[
+				SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::White)).BorderBackgroundColor(GPStyle::Border)
+			];
 	};
 
+	TSharedRef<SHorizontalBox> Bar = SNew(SHorizontalBox);
+	auto AddStat = [&Bar, &Divider](const TSharedRef<SWidget>& Widget, bool bDivider)
+	{
+		Bar->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 18.f, 0.f))[Widget];
+		if (bDivider)
+		{
+			Bar->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 18.f, 0.f))[Divider()];
+		}
+	};
+
+	AddStat(Stat(TEXT("Today"), [this]() { gp::World* W = Sim(); return W ? S(gp::formatDay(W->today())) : FString(TEXT("-")); },
+		[]() { return FLinearColor::White; }), true);
+
+	// Time left, with a meter that drains as the day's hours are spent.
+	TSharedRef<SVerticalBox> TimeBox = SNew(SVerticalBox);
+	TimeBox->AddSlot().AutoHeight()[Stat(TEXT("Your time today"), [this]()
+	{
+		gp::World* W = Sim();
+		if (!W) return FString();
+		const int32 Left = W->minutesLeft();
+		return FString::Printf(TEXT("%dh %02dm left"), Left / 60, Left % 60);
+	}, [this]()
+	{
+		gp::World* W = Sim();
+		return (W && W->minutesLeft() < 120) ? GPStyle::Warn : GPStyle::Text;
+	})];
+	TimeBox->AddSlot().AutoHeight().Padding(FMargin(0.f, 5.f, 0.f, 0.f))
+	[
+		SNew(SGrandPlanMeter).Width(130.f).Color(GPStyle::Accent).Fraction_Lambda([this]()
+		{
+			gp::World* W = Sim();
+			return W ? static_cast<float>(W->minutesLeft()) / static_cast<float>(FMath::Max(1, W->data.economy.budgetMinutes)) : 0.f;
+		})
+	];
+	AddStat(TimeBox, false);
+	AddStat(Stat(TEXT("Midnight run in"), [this]()
+	{
+		UGrandPlanSimSubsystem* Sub = SimSubsystem.Get();
+		if (!Sub) return FString();
+		const FTimespan T = Sub->TimeUntilMidnight();
+		return FString::Printf(TEXT("%dh %02dm"), static_cast<int32>(T.GetTotalHours()), T.GetMinutes());
+	}, []() { return GPStyle::Muted; }), true);
+
+	Bar->AddSlot().FillWidth(1.f)[SNew(SSpacer)];
+
+	AddStat(Stat(TEXT("Prime rate"), [this]() { gp::World* W = Sim(); return W ? Pct1(W->macro.primeRate) : FString(); }, []() { return GPStyle::Text; }), false);
+	AddStat(Stat(TEXT("Confidence"), [this]()
+	{
+		gp::World* W = Sim();
+		return W ? FString::Printf(TEXT("%.1f"), W->macro.confidence) : FString();
+	}, [this]()
+	{
+		gp::World* W = Sim();
+		return (W && W->macro.confidence >= 100.0) ? GPStyle::Good : GPStyle::Warn;
+	}), true);
+	AddStat(Stat(TEXT("Personal cash"), [this]() { gp::World* W = Sim(); return W ? M(W->personalCash()) : FString(); },
+		[this]() { gp::World* W = Sim(); return (W && W->personalCash() < 0) ? GPStyle::Bad : GPStyle::Good; }), false);
+	AddStat(Stat(TEXT("Credit score"), [this]() { gp::World* W = Sim(); return W ? FString::FromInt(W->player.creditScore) : FString(); },
+		[this]()
+		{
+			gp::World* W = Sim();
+			if (!W) return GPStyle::Text;
+			return W->player.creditScore >= 700 ? GPStyle::Good : (W->player.creditScore >= 620 ? GPStyle::Text : GPStyle::Bad);
+		}), false);
+
 	return SNew(SBorder)
-		.BorderImage(&Fill)
-		.BorderBackgroundColor(ColBar)
-		.Padding(FMargin(14.f, 8.f))
+		.BorderImage(GPStyle::Brush(GPStyle::EBrush::Bar))
+		.Padding(FMargin(22.f, 12.f, 4.f, 12.f))
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 28.f, 0.f))
-			[
-				Text(TEXT("GRAND PLAN"), 14, true, ColAccent)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 28.f, 0.f))
-			[
-				Stat([this]() { gp::World* W = Sim(); return W ? S(gp::formatDay(W->today())) : FString(); }, ColText)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 28.f, 0.f))
-			[
-				Stat([this]()
-				{
-					gp::World* W = Sim();
-					if (!W) return FString();
-					const int32 Left = W->minutesLeft();
-					return FString::Printf(TEXT("Your time today: %dh %02dm left"), Left / 60, Left % 60);
-				}, ColWarn)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 28.f, 0.f))
-			[
-				Stat([this]()
-				{
-					UGrandPlanSimSubsystem* Sub = SimSubsystem.Get();
-					if (!Sub) return FString();
-					const FTimespan T = Sub->TimeUntilMidnight();
-					return FString::Printf(TEXT("Midnight run in %dh %02dm"), static_cast<int32>(T.GetTotalHours()), T.GetMinutes());
-				}, ColDim)
-			]
-			+ SHorizontalBox::Slot().FillWidth(1.f)
-			[
-				SNew(SSpacer)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 20.f, 0.f))
-			[
-				Stat([this]() { gp::World* W = Sim(); return W ? TEXT("You: ") + M(W->personalCash()) : FString(); }, ColGood)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[
-				Stat([this]() { gp::World* W = Sim(); return W ? FString::Printf(TEXT("Credit score %d"), W->player.creditScore) : FString(); }, ColText)
-			]
+			Bar
 		];
 }
 
 TSharedRef<SWidget> SGrandPlanRoot::BuildMenu()
 {
 	TSharedRef<SVerticalBox> Box = Column();
-	TArray<EGrandPlanScreen> Screens = {EGrandPlanScreen::Briefing, EGrandPlanScreen::Business, EGrandPlanScreen::Products,
-		EGrandPlanScreen::Staff, EGrandPlanScreen::Finance, EGrandPlanScreen::Banking, EGrandPlanScreen::Marketing,
-		EGrandPlanScreen::City, EGrandPlanScreen::Inbox, EGrandPlanScreen::News};
+	// Brand
+	Box->AddSlot().AutoHeight().Padding(FMargin(20.f, 20.f, 16.f, 22.f))
+	[
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()[TextLabel(TEXT("GRAND PLAN"), 16, true, FLinearColor::White)]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 2.f, 0.f, 0.f))[TextLabel(TEXT("City of Calder"), 9, false, GPStyle::Faint)]
+	];
+
 	UGrandPlanSimSubsystem* Sub = SimSubsystem.Get();
-	if (Sub && Sub->DevControlsEnabled())
+	gp::World* W = Sim();
+	for (const FNavSection& Section : NavSections(Sub && Sub->DevControlsEnabled()))
 	{
-		Screens.Add(EGrandPlanScreen::Dev);
-	}
-	for (const EGrandPlanScreen Item : Screens)
-	{
-		Box->AddSlot().AutoHeight().Padding(FMargin(8.f, 2.f))
-		[
-			SNew(SButton)
-			.ContentPadding(FMargin(10.f, 6.f))
-			.ButtonColorAndOpacity_Lambda([this, Item]() { return Screen == Item ? ColAccent : FLinearColor(0.25f, 0.27f, 0.32f); })
-			.OnClicked_Lambda([this, Item]()
+		Box->AddSlot().AutoHeight().Padding(FMargin(20.f, 10.f, 16.f, 4.f))[Caption(Section.Title)];
+		for (const FNavItem& Item : Section.Items)
+		{
+			const EGrandPlanScreen Target = Item.Screen;
+			const bool bActive = Screen == Target;
+			FString Name = Item.Name;
+			int32 Badge = 0;
+			if (W && Target == EGrandPlanScreen::Inbox)
 			{
-				Go(Item);
-				return FReply::Handled();
-			})
+				Badge = W->unreadInbox();
+			}
+			TSharedRef<SHorizontalBox> Content = SNew(SHorizontalBox);
+			Content->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
-				SNew(STextBlock)
-				.Text_Lambda([this, Item]()
+				TextLabel(Name, 11, bActive, bActive ? FLinearColor::White : GPStyle::Muted)
+			];
+			if (Badge > 0)
+			{
+				Content->AddSlot().AutoWidth().VAlign(VAlign_Center)[Pill(FString::FromInt(Badge), GPStyle::Warn)];
+			}
+			Box->AddSlot().AutoHeight().Padding(FMargin(10.f, 1.f))
+			[
+				SNew(SButton)
+				.ButtonStyle(&GPStyle::Button(bActive ? GPStyle::EButton::NavActive : GPStyle::EButton::Nav))
+				.OnClicked_Lambda([this, Target]()
 				{
-					FString Label = S(ScreenName(Item));
-					gp::World* W = Sim();
-					if (Item == EGrandPlanScreen::Inbox && W && W->unreadInbox() > 0)
-					{
-						Label += FString::Printf(TEXT(" (%d)"), W->unreadInbox());
-					}
-					return FText::FromString(Label);
+					Go(Target);
+					return FReply::Handled();
 				})
-				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
-			]
-		];
+				[
+					Content
+				]
+			];
+		}
 	}
-	return SNew(SBorder).BorderImage(&Fill).BorderBackgroundColor(ColBar).Padding(FMargin(0.f, 10.f))[Box];
+
+	// Owned businesses at the bottom, for quick switching.
+	if (W && !W->playerBusinesses().empty())
+	{
+		Box->AddSlot().AutoHeight().Padding(FMargin(20.f, 18.f, 16.f, 4.f))[Caption(TEXT("Your businesses"))];
+		for (const gp::Id Bid : W->playerBusinesses())
+		{
+			const gp::Business& B = W->businesses[static_cast<size_t>(Bid)];
+			const bool bSel = Bid == SelectedBusiness;
+			TSharedRef<SHorizontalBox> Content = SNew(SHorizontalBox);
+			Content->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))
+			[
+				SNew(SBox).WidthOverride(8.f).HeightOverride(8.f)
+				[
+					SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(GPStyle::TypeColor(B.type))
+				]
+			];
+			Content->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(S(B.name), 10, bSel, bSel ? FLinearColor::White : GPStyle::Muted)];
+			Box->AddSlot().AutoHeight().Padding(FMargin(10.f, 1.f))
+			[
+				SNew(SButton)
+				.ButtonStyle(&GPStyle::Button(GPStyle::EButton::Nav))
+				.OnClicked_Lambda([this, Bid]()
+				{
+					SelectedBusiness = Bid;
+					if (Screen != EGrandPlanScreen::Products && Screen != EGrandPlanScreen::Staff && Screen != EGrandPlanScreen::Finance &&
+						Screen != EGrandPlanScreen::Marketing)
+					{
+						Screen = EGrandPlanScreen::Business;
+					}
+					bNeedsRebuild = true;
+					return FReply::Handled();
+				})
+				[
+					Content
+				]
+			];
+		}
+	}
+
+	return SNew(SBorder)
+		.BorderImage(GPStyle::Brush(GPStyle::EBrush::SidebarFill))
+		.Padding(0.f)
+		[
+			SNew(SScrollBox) + SScrollBox::Slot()[Box]
+		];
 }
 
 TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
@@ -423,7 +499,24 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
 	TSharedRef<SVerticalBox> Box = Column();
 	if (Sub && !Sub->GetLastMessage().IsEmpty())
 	{
-		Add(Box, Panel(Para(Sub->GetLastMessage(), Sub->LastCommandFailed() ? ColBad : ColGood)));
+		const FLinearColor Tone = Sub->LastCommandFailed() ? ColBad : ColGood;
+		Add(Box, SNew(SBorder)
+			.BorderImage(GPStyle::Brush(GPStyle::EBrush::Toast))
+			.Padding(FMargin(14.f, 12.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.f, 0.f, 10.f, 0.f))
+				[
+					SNew(SBox).WidthOverride(3.f)
+					[
+						SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::White)).BorderBackgroundColor(Tone)
+					]
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[
+					Para(Sub->GetLastMessage(), GPStyle::Text, 10)
+				]
+			], 0.f);
 	}
 	if (!W)
 	{
@@ -436,12 +529,11 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
 		.IsChecked_Lambda([this]() { return bUseAssistant ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
 		.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { bUseAssistant = State == ECheckBoxState::Checked; bNeedsRebuild = true; })
 		[
-			Para(Free > 0 ? FString::Printf(TEXT("Give tasks to my assistant (5 min each, %dh %02dm of their day left)"), Free / 60, Free % 60)
+			Para(Free > 0 ? FString::Printf(TEXT("Give tasks to my assistant: 5 minutes each. %dh %02dm of their day left."), Free / 60, Free % 60)
 				: FString(TEXT("No assistant yet. Hire one on the Staff screen to turn hours of work into 5-minute requests.")), ColDim, 10)
-		]));
+		], TEXT("Assistant")), 10.f);
 
 	TSharedRef<SVerticalBox> InboxBox = Column();
-	Add(InboxBox, Text(TEXT("Needs a decision"), 12, true));
 	int32 Shown = 0;
 	for (auto It = W->inbox.rbegin(); It != W->inbox.rend() && Shown < 5; ++It)
 	{
@@ -449,24 +541,28 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
 		{
 			continue;
 		}
-		Add(InboxBox, Para(S(It->title) + FString::Printf(TEXT(" (by %s)"), *S(gp::formatDay(It->deadline))), ColWarn, 10));
+		Add(InboxBox, Para(S(It->title), ColText, 10), 2.f);
+		Add(InboxBox, TextLabel(TEXT("Decide by ") + S(gp::formatDay(It->deadline)), 9, false, ColWarn), 2.f);
 		++Shown;
 	}
 	if (Shown == 0)
 	{
-		Add(InboxBox, Para(TEXT("Nothing waiting."), ColDim, 10));
+		Add(InboxBox, Para(TEXT("Nothing waiting for you."), ColDim, 10));
 	}
-	Add(InboxBox, Button(TEXT("Open inbox"), [this]() { Go(EGrandPlanScreen::Inbox); }));
-	Add(Box, Panel(InboxBox));
+	Add(InboxBox, Btn(TEXT("Open inbox"), [this]() { Go(EGrandPlanScreen::Inbox); }, GPStyle::EButton::Ghost), 6.f);
+	Add(Box, Panel(InboxBox, TEXT("Needs a decision")), 10.f);
 
 	TSharedRef<SVerticalBox> NewsBox = Column();
-	Add(NewsBox, Text(TEXT("Latest news"), 12, true));
 	int32 NewsShown = 0;
-	for (auto It = W->news.rbegin(); It != W->news.rend() && NewsShown < 6; ++It, ++NewsShown)
+	for (auto It = W->news.rbegin(); It != W->news.rend() && NewsShown < 7; ++It, ++NewsShown)
 	{
-		Add(NewsBox, Para(S(It->text), ColDim, 10));
+		TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox);
+		Line->AddSlot().AutoWidth().VAlign(VAlign_Top).Padding(FMargin(0.f, 1.f, 8.f, 0.f))[Pill(S(It->category), GPStyle::Accent)];
+		Line->AddSlot().FillWidth(1.f)[Para(S(It->text), ColDim, 10)];
+		Add(NewsBox, Line, 6.f);
 	}
-	Add(Box, Panel(NewsBox));
+	Add(NewsBox, Btn(TEXT("All news"), [this]() { Go(EGrandPlanScreen::News); }, GPStyle::EButton::Ghost), 6.f);
+	Add(Box, Panel(NewsBox, TEXT("Latest news")), 10.f);
 	return Box;
 }
 
@@ -486,6 +582,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildScreen()
 	case EGrandPlanScreen::Finance: return BuildFinance();
 	case EGrandPlanScreen::Banking: return BuildBanking();
 	case EGrandPlanScreen::Marketing: return BuildMarketing();
+	case EGrandPlanScreen::Market: return BuildMarket();
+	case EGrandPlanScreen::Directory: return BuildDirectory();
+	case EGrandPlanScreen::Economy: return BuildEconomy();
 	case EGrandPlanScreen::City: return BuildCity();
 	case EGrandPlanScreen::Inbox: return BuildInbox();
 	case EGrandPlanScreen::News: return BuildNews();
@@ -497,23 +596,23 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildScreen()
 TSharedRef<SWidget> SGrandPlanRoot::BuildNoBusiness()
 {
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Para(TEXT("You do not own a business yet.")));
-	Add(Box, Button(TEXT("Plan your first business"), [this]() { SelectedBusiness = -2; Go(EGrandPlanScreen::Business); }));
-	return Panel(Box);
+	Add(Box, Para(TEXT("You do not own a business yet. Plan one: pick an industry, a district and a space, then get financing.")));
+	Add(Box, PrimaryButton(TEXT("Plan your first business"), [this]() { SelectedBusiness = -2; Go(EGrandPlanScreen::Business); }), 10.f);
+	return Panel(Box, TEXT("Nothing here yet"));
 }
 
 TSharedRef<SWidget> SGrandPlanRoot::BuildBusinessPicker()
 {
 	gp::World* W = Sim();
-	TSharedRef<SWrapBox> Row = SNew(SWrapBox).UseAllottedSize(true);
+	TSharedRef<SWrapBox> Chips = SNew(SWrapBox).UseAllottedSize(true);
 	for (const gp::Id Id : W->playerBusinesses())
 	{
 		const gp::Business& B = W->businesses[static_cast<size_t>(Id)];
-		Row->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 4.f))
+		const bool bSel = Id == SelectedBusiness;
+		Chips->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))
 		[
 			SNew(SButton)
-			.ContentPadding(FMargin(8.f, 3.f))
-			.ButtonColorAndOpacity(Id == SelectedBusiness ? ColAccent : FLinearColor(0.25f, 0.27f, 0.32f))
+			.ButtonStyle(&GPStyle::Button(bSel ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip))
 			.OnClicked_Lambda([this, Id]()
 			{
 				SelectedBusiness = Id;
@@ -521,11 +620,11 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusinessPicker()
 				return FReply::Handled();
 			})
 			[
-				SNew(STextBlock).Text(FText::FromString(S(B.name))).Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
+				TextLabel(S(B.name), 10, bSel, bSel ? FLinearColor::White : GPStyle::Muted)
 			]
 		];
 	}
-	return Row;
+	return Chips;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -536,17 +635,47 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBriefing()
 {
 	gp::World* W = Sim();
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("Morning briefing")));
+	Add(Box, Heading(TEXT("Good morning"), S(gp::formatDay(W->today())) + TEXT(". Here is what happened overnight.")), 0.f);
+
+	// Headline numbers across everything the player owns.
+	gp::Money Sales = 0;
+	gp::Money Profit = 0;
+	gp::Money Cash = 0;
+	double Customers = 0;
+	int32 Open = 0;
+	for (const gp::Id Id : W->playerBusinesses())
+	{
+		const gp::Business& B = W->businesses[static_cast<size_t>(Id)];
+		Cash += B.ledger.cash();
+		if (B.state == gp::BizState::Open)
+		{
+			++Open;
+		}
+		if (!B.history.empty() && B.history.back().day == W->today() - 1)
+		{
+			Sales += B.history.back().revenue;
+			Profit += B.history.back().profit;
+			Customers += B.history.back().served;
+		}
+	}
+	TArray<TSharedRef<SWidget>> Tiles;
+	Tiles.Add(Tile(TEXT("Yesterday's sales"), M(Sales), FString::Printf(TEXT("%.0f customers"), Customers)));
+	Tiles.Add(Tile(TEXT("Yesterday's profit"), M(Profit), Profit >= 0 ? FString(TEXT("in the black")) : FString(TEXT("a loss")), Profit >= 0 ? GPStyle::Good : GPStyle::Bad));
+	Tiles.Add(Tile(TEXT("Business cash"), M(Cash), FString::Printf(TEXT("%d open of %d"), Open, static_cast<int32>(W->playerBusinesses().size()))));
+	Tiles.Add(Tile(TEXT("Economy"), FString::Printf(TEXT("%.1f"), W->macro.confidence), TEXT("consumer confidence"), GPStyle::Muted,
+		W->macro.confidence >= 100.0 ? GPStyle::Good : GPStyle::Warn));
+	Add(Box, TileRow(Tiles), 16.f);
+
 	TSharedRef<SVerticalBox> Lines = Column();
 	for (const std::string& Line : W->briefing)
 	{
-		Add(Lines, Para(S(Line)));
+		Add(Lines, Para(S(Line)), 3.f);
 	}
-	Add(Box, Panel(Lines), 8.f);
 	if (W->playerBusinesses().empty())
 	{
-		Add(Box, Button(TEXT("Plan your first business"), [this]() { SelectedBusiness = -2; Go(EGrandPlanScreen::Business); }));
+		Add(Lines, PrimaryButton(TEXT("Plan your first business"), [this]() { SelectedBusiness = -2; Go(EGrandPlanScreen::Business); }), 12.f);
 	}
+	Add(Box, Panel(Lines, TEXT("Overnight report")), 8.f);
 
 	for (const gp::Id Id : W->playerBusinesses())
 	{
@@ -563,24 +692,24 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBriefing()
 		{
 			Served.Add(Last.servedByHour[static_cast<size_t>(H)]);
 			Lost.Add(-Last.lostByHour[static_cast<size_t>(H)]);
-			Labels.Add(FString::Printf(TEXT("%d"), H));
+			Labels.Add(FString::Printf(TEXT("%dh"), H));
 		}
-		TSharedRef<SVerticalBox> Card = Column();
-		Add(Card, Text(S(B.name) + TEXT(": yesterday hour by hour"), 12, true));
-		Add(Card, SNew(SGrandPlanBarChart).Values(Served).Labels(Labels).Title(TEXT("Customers served by hour")).Height(110.f));
-		Add(Card, SNew(SGrandPlanBarChart).Values(Lost).Labels(Labels).Title(TEXT("Customers lost to queues by hour")).Height(90.f));
-		Add(Box, Panel(Card), 8.f);
+		TSharedRef<SHorizontalBox> Charts = HBox();
+		AddFill(Charts, SNew(SGrandPlanBarChart).Values(Served).Labels(Labels).Title(TEXT("Customers served by hour")).Height(150.f).Color(GPStyle::TypeColor(B.type)));
+		AddFill(Charts, SNew(SGrandPlanBarChart).Values(Lost).Labels(Labels).Title(TEXT("Turned away by queues")).Height(150.f), 0.f);
+		Add(Box, Panel(Charts, S(B.name), TEXT("yesterday, hour by hour")), 8.f);
 	}
 
-	TSharedRef<SVerticalBox> Achievements = Column();
-	Add(Achievements, Text(TEXT("Achievements"), 12, true));
+	TSharedRef<SWrapBox> Achievements = SNew(SWrapBox).UseAllottedSize(true);
 	for (const gp::Achievement& A : W->achievements)
 	{
 		const bool bDone = A.unlocked >= 0;
-		Add(Achievements, Text((bDone ? TEXT("[x] ") : TEXT("[ ] ")) + S(A.name) + (bDone ? TEXT("  ") + S(gp::isoDay(A.unlocked)) : FString()), 10, false,
-			bDone ? ColGood : ColDim), 1.f);
+		Achievements->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))
+		[
+			Pill(S(A.name) + (bDone ? TEXT("  ") + S(gp::isoDay(A.unlocked)) : FString()), bDone ? GPStyle::Good : GPStyle::Faint)
+		];
 	}
-	Add(Box, Panel(Achievements), 8.f);
+	Add(Box, Panel(Achievements, TEXT("Achievements")), 8.f);
 	return Box;
 }
 
@@ -593,37 +722,63 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 	gp::World* W = Sim();
 	const gp::GameData& D = W->data;
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(W->player.firstBusinessUsed ? TEXT("Plan a new business") : TEXT("Plan your first business (free)")));
+	TSharedRef<SHorizontalBox> Top = HBox();
+	AddFill(Top, Heading(W->player.firstBusinessUsed ? TEXT("Plan a new business") : TEXT("Plan your first business"),
+		W->player.firstBusinessUsed ? TEXT("Pick an industry, a district, a space and the quality of equipment.")
+									: TEXT("Your first plan is free: it costs none of today's hours. Pick an industry, a district, a space and the equipment.")));
 	if (!W->playerBusinesses().empty())
 	{
-		Add(Box, Button(TEXT("Back to my businesses"), [this]() { SelectedBusiness = gp::kNoId; bNeedsRebuild = true; }));
+		AddRow(Top, Button(TEXT("Back to my businesses"), [this]() { SelectedBusiness = gp::kNoId; bNeedsRebuild = true; }), 0.f);
 	}
+	Add(Box, Top, 0.f);
+	PlanType = FMath::Clamp(PlanType, 0, static_cast<int32>(D.types.size()) - 1);
 
-	// 1. Type
-	TSharedRef<SVerticalBox> Types = Column();
-	Add(Types, Text(TEXT("1. What kind of business?"), 12, true));
+	// 1. Industry cards
+	TSharedRef<SWrapBox> Types = SNew(SWrapBox).UseAllottedSize(true);
 	for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
 	{
 		const gp::BusinessTypeDef& Def = D.types[static_cast<size_t>(T)];
-		const FString Label = FString::Printf(TEXT("%s%s: typical sales %s a year, typical startup %s, bank risk tier %c"),
-			T == PlanType ? TEXT("> ") : TEXT(""), *S(Def.name), *MS(gp::toCents(Def.typicalRevenue)), *MS(gp::toCents(Def.startupCost)), Def.riskTier);
-		Add(Types, Button(Label, [this, T]() { PlanType = T; PlanSpace = gp::kNoId; bNeedsRebuild = true; }));
+		const gp::IndustryStats Stats = W->industryStats(T);
+		const bool bSel = T == PlanType;
+		TSharedRef<SVerticalBox> Inner = Column();
+		TSharedRef<SHorizontalBox> NameRow = HBox();
+		NameRow->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))
+		[
+			SNew(SBox).WidthOverride(10.f).HeightOverride(10.f)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(GPStyle::TypeColor(T))]
+		];
+		NameRow->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(S(Def.name), 12, true, FLinearColor::White)];
+		NameRow->AddSlot().AutoWidth().VAlign(VAlign_Center)[Pill(FString::Printf(TEXT("Risk %c"), Def.riskTier),
+			Def.riskTier <= 'B' ? GPStyle::Good : (Def.riskTier == 'C' ? GPStyle::Warn : GPStyle::Bad))];
+		Add(Inner, NameRow, 0.f);
+		Add(Inner, TextLabel(FString::Printf(TEXT("Typical sales %s a year"), *MS(gp::toCents(Def.typicalRevenue))), 10, false, GPStyle::Muted), 6.f);
+		Add(Inner, TextLabel(FString::Printf(TEXT("Startup about %s"), *MS(gp::toCents(Def.startupCost))), 10, false, GPStyle::Muted), 2.f);
+		Add(Inner, TextLabel(FString::Printf(TEXT("%d rivals, %s a day each"), Stats.open, *MS(gp::toCents(Stats.avgDailyRevenue))), 10, false, GPStyle::Faint), 2.f);
+		Types->AddSlot().Padding(FMargin(0.f, 0.f, 10.f, 10.f))
+		[
+			SNew(SBox).WidthOverride(230.f)
+			[
+				SNew(SButton)
+				.ButtonStyle(&GPStyle::Button(bSel ? GPStyle::EButton::ChipActive : GPStyle::EButton::Secondary))
+				.OnClicked_Lambda([this, T]()
+				{
+					PlanType = T;
+					PlanSpace = gp::kNoId;
+					bNeedsRebuild = true;
+					return FReply::Handled();
+				})
+				[
+					SNew(SBox).Padding(FMargin(4.f, 6.f))[Inner]
+				]
+			]
+		];
 	}
-	Add(Box, Panel(Types), 8.f);
-	PlanType = FMath::Clamp(PlanType, 0, static_cast<int32>(D.types.size()) - 1);
+	Add(Box, Panel(Types, TEXT("1. Industry"), TEXT("risk tier = how banks see it")), 14.f);
 	const gp::BusinessTypeDef& Type = D.types[static_cast<size_t>(PlanType)];
 
 	// 2. District
-	TSharedRef<SVerticalBox> Districts = Column();
-	Add(Districts, Text(TEXT("2. Where? Busy districts have more customers, more rivals and higher rent."), 12, true));
 	TSharedRef<SGridPanel> DGrid = SNew(SGridPanel);
-	int32 Row = 0;
-	Cell(DGrid, 0, Row, Text(TEXT("District"), 10, true, ColDim));
-	Cell(DGrid, 1, Row, Text(TEXT("Residents"), 10, true, ColDim));
-	Cell(DGrid, 2, Row, Text(TEXT("Jobs"), 10, true, ColDim));
-	Cell(DGrid, 3, Row, Text(TEXT("Rent"), 10, true, ColDim));
-	Cell(DGrid, 4, Row, Text(TEXT("Rivals"), 10, true, ColDim));
-	Cell(DGrid, 5, Row, Text(TEXT("Free spaces"), 10, true, ColDim));
+	HeaderRow(DGrid, {TEXT("District"), TEXT("Residents"), TEXT("Jobs"), TEXT("Rent level"), TEXT("Rivals"), TEXT("Free spaces"), TEXT("Ready-built")});
+	int32 RowIndex = 0;
 	for (int32 Di = 0; Di < static_cast<int32>(D.districts.size()); ++Di)
 	{
 		const gp::DistrictDef& Dist = D.districts[static_cast<size_t>(Di)];
@@ -633,26 +788,35 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 			Rivals += (B.type == PlanType && B.district == Di && B.state == gp::BizState::Open) ? 1 : 0;
 		}
 		int32 FreeSpaces = 0;
+		int32 Ready = 0;
 		for (const gp::Id Sid : W->vacantSpaces(Type.spaceType))
 		{
-			FreeSpaces += W->spaces[static_cast<size_t>(Sid)].district == Di ? 1 : 0;
+			if (W->spaces[static_cast<size_t>(Sid)].district != Di)
+			{
+				continue;
+			}
+			++FreeSpaces;
+			Ready += W->spaces[static_cast<size_t>(Sid)].lastType == PlanType ? 1 : 0;
 		}
-		++Row;
-		Cell(DGrid, 0, Row, Button((Di == PlanDistrict ? TEXT("> ") : TEXT("")) + S(Dist.name), [this, Di]() { PlanDistrict = Di; PlanSpace = gp::kNoId; bNeedsRebuild = true; }, FreeSpaces > 0));
-		Cell(DGrid, 1, Row, Text(Num(Dist.residents)));
-		Cell(DGrid, 2, Row, Text(Num(Dist.jobs)));
-		Cell(DGrid, 3, Row, Text(FString::Printf(TEXT("x%.1f"), Dist.rentMult)));
-		Cell(DGrid, 4, Row, Text(FString::Printf(TEXT("%d"), Rivals)));
-		Cell(DGrid, 5, Row, Text(FString::Printf(TEXT("%d"), FreeSpaces)));
+		++RowIndex;
+		const bool bSel = Di == PlanDistrict;
+		Cell(DGrid, 0, RowIndex, Btn(S(Dist.name), [this, Di]() { PlanDistrict = Di; PlanSpace = gp::kNoId; bNeedsRebuild = true; },
+			bSel ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip, FreeSpaces > 0));
+		Cell(DGrid, 1, RowIndex, Text(Num(Dist.residents)));
+		Cell(DGrid, 2, RowIndex, Text(Num(Dist.jobs)));
+		Cell(DGrid, 3, RowIndex, Text(FString::Printf(TEXT("x%.1f"), Dist.rentMult), 11, false, Dist.rentMult > 1.2 ? ColWarn : ColText));
+		Cell(DGrid, 4, RowIndex, Text(FString::FromInt(Rivals)));
+		Cell(DGrid, 5, RowIndex, Text(FString::FromInt(FreeSpaces), 11, false, FreeSpaces > 0 ? ColText : ColDim));
+		Cell(DGrid, 6, RowIndex, Ready > 0 ? Pill(FString::Printf(TEXT("%d ready"), Ready), GPStyle::Good) : Text(TEXT("-"), 11, false, ColDim));
 	}
-	Add(Districts, DGrid);
-	Add(Box, Panel(Districts), 8.f);
+	Add(Box, Panel(DGrid, TEXT("2. District"), TEXT("busy districts: more customers, more rivals, higher rent")), 10.f);
 
 	// 3. Space
 	if (PlanDistrict >= 0)
 	{
-		TSharedRef<SVerticalBox> Spaces = Column();
-		Add(Spaces, Text(TEXT("3. Which space? Rent is triple net plus common-area charges."), 12, true));
+		TSharedRef<SGridPanel> SGrid = SNew(SGridPanel);
+		HeaderRow(SGrid, {TEXT(""), TEXT("Size"), TEXT("Rent a month"), TEXT("Build-out"), TEXT("Landlord")});
+		int32 SRow = 0;
 		for (const gp::Id Sid : W->vacantSpaces(Type.spaceType))
 		{
 			const gp::Space& Sp = W->spaces[static_cast<size_t>(Sid)];
@@ -660,35 +824,61 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 			{
 				continue;
 			}
+			++SRow;
 			const gp::Money Monthly = gp::toCents((Sp.rentPerSqftYear + D.economy.camPerSqftYear) * Sp.sqft / 12.0);
-			const FString Label = FString::Printf(TEXT("%s%.0f sq ft, %s a month, landlord %s"), Sid == PlanSpace ? TEXT("> ") : TEXT(""), Sp.sqft, *MS(Monthly),
-				*S(W->landlords[static_cast<size_t>(Sp.landlord)].name));
-			Add(Spaces, Button(Label, [this, Sid]() { PlanSpace = Sid; bNeedsRebuild = true; }));
+			const int32 Fit = W->fitoutDays(PlanType, Sid);
+			const bool bSel = Sid == PlanSpace;
+			Cell(SGrid, 0, SRow, Btn(bSel ? TEXT("Selected") : TEXT("Choose"), [this, Sid]() { PlanSpace = Sid; bNeedsRebuild = true; },
+				bSel ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip));
+			Cell(SGrid, 1, SRow, Text(FString::Printf(TEXT("%.0f sq ft"), Sp.sqft)));
+			Cell(SGrid, 2, SRow, Text(MS(Monthly)));
+			Cell(SGrid, 3, SRow, Sp.lastType == PlanType ? Pill(FString::Printf(TEXT("Ready-built: %d days"), Fit), GPStyle::Good)
+				: Text(FString::Printf(TEXT("Full fit-out: %d days"), Fit), 10, false, ColDim));
+			Cell(SGrid, 4, SRow, Text(S(W->landlords[static_cast<size_t>(Sp.landlord)].name), 10, false, ColDim));
 		}
-		Add(Box, Panel(Spaces), 8.f);
+		Add(Box, Panel(SGrid, TEXT("3. Space"), TEXT("rent is triple net plus common-area charges")), 10.f);
 	}
 
 	// 4. Kit and cost
 	if (PlanSpace != gp::kNoId)
 	{
 		TSharedRef<SVerticalBox> Kit = Column();
-		Add(Kit, Text(TEXT("4. Equipment quality. Better kits raise quality and capacity, and premium prices need them."), 12, true));
+		TSharedRef<SHorizontalBox> Kits = HBox();
 		for (const gp::KitTierDef& K : Type.kits)
 		{
 			const int32 Tier = K.tier;
-			Add(Kit, Button(FString::Printf(TEXT("%s%s kit: %s, quality %.0f, %d stations"), Tier == PlanTier ? TEXT("> ") : TEXT(""), *S(K.name),
-				*MS(gp::toCents(K.cost)), K.quality * 100.0, K.points), [this, Tier]() { PlanTier = Tier; bNeedsRebuild = true; }));
+			const bool bSel = Tier == PlanTier;
+			TSharedRef<SVerticalBox> Inner = Column();
+			Add(Inner, TextLabel(S(K.name), 12, true, FLinearColor::White), 0.f);
+			Add(Inner, TextLabel(MS(gp::toCents(K.cost)), 16, true, bSel ? GPStyle::Accent : GPStyle::Text), 4.f);
+			Add(Inner, TextLabel(FString::Printf(TEXT("Quality %.0f, %d stations"), K.quality * 100.0, K.points), 10, false, GPStyle::Muted), 2.f);
+			AddFill(Kits, SNew(SButton)
+				.ButtonStyle(&GPStyle::Button(bSel ? GPStyle::EButton::ChipActive : GPStyle::EButton::Secondary))
+				.OnClicked_Lambda([this, Tier]()
+				{
+					PlanTier = Tier;
+					bNeedsRebuild = true;
+					return FReply::Handled();
+				})
+				[
+					SNew(SBox).Padding(FMargin(6.f, 8.f))[Inner]
+				]);
 		}
+		Add(Kit, Kits, 0.f);
 		const gp::LaunchCost Cost = W->launchCost(PlanType, PlanSpace, PlanTier);
-		Add(Kit, Para(FString::Printf(TEXT("Cash needed to launch: %s (deposit %s, kit %s, permits %s, first stock %s, insurance %s). Keep a few months of working capital on top."),
-			*MS(Cost.total()), *MS(Cost.deposit), *MS(Cost.kit), *MS(Cost.permits), *MS(Cost.firstStock), *MS(Cost.insurance)), ColWarn));
-		TSharedRef<SHorizontalBox> NameRow = SNew(SHorizontalBox);
-		AddRow(NameRow, Text(TEXT("Name")));
+		TArray<TSharedRef<SWidget>> CostTiles;
+		CostTiles.Add(Tile(TEXT("Cash to launch"), MS(Cost.total()), TEXT("plus working capital"), GPStyle::Muted, GPStyle::Warn));
+		CostTiles.Add(Tile(TEXT("Kit"), MS(Cost.kit)));
+		CostTiles.Add(Tile(TEXT("Deposit"), MS(Cost.deposit), TEXT("two months of rent")));
+		CostTiles.Add(Tile(TEXT("Permits, stock, insurance"), MS(Cost.permits + Cost.firstStock + Cost.insurance)));
+		Add(Kit, TileRow(CostTiles), 12.f);
+		TSharedRef<SHorizontalBox> NameRow = HBox();
+		AddRow(NameRow, Text(TEXT("Name"), 11, false, ColDim));
 		AddRow(NameRow, Input(TEXT("plan_name"), TEXT("My ") + S(Type.name), 260.f));
-		AddRow(NameRow, Button(TEXT("Plan this business ") + TimeCost(W->player.firstBusinessUsed ? "start_business" : "start_first_business"), [this]()
+		AddRow(NameRow, PrimaryButton(TEXT("Plan this business ") + TimeCost(W->player.firstBusinessUsed ? "start_business" : "start_first_business"), [this]()
 		{
 			gp::World* Wn = Sim();
-			const gp::CommandResult R = Wn->startBusiness(PlanType, PlanSpace, PlanTier, std::string(TCHAR_TO_UTF8(*InputValue(TEXT("plan_name")))));
+			const gp::CommandResult R = Wn->startBusiness(PlanType, PlanSpace, PlanTier, Std(InputValue(TEXT("plan_name"))));
 			if (R.ok)
 			{
 				SelectedBusiness = R.createdId;
@@ -696,8 +886,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 			}
 			Run(R);
 		}));
-		Add(Kit, NameRow);
-		Add(Box, Panel(Kit), 8.f);
+		Add(Kit, NameRow, 12.f);
+		Add(Box, Panel(Kit, TEXT("4. Equipment and cost"), TEXT("better kits raise quality and capacity; premium prices need them")), 10.f);
 	}
 	return Box;
 }
@@ -718,26 +908,48 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	const gp::BusinessTypeDef& Type = D.types[static_cast<size_t>(B->type)];
 	const gp::Id Id = B->id;
 	TSharedRef<SVerticalBox> Box = Column();
-	TSharedRef<SHorizontalBox> Header = SNew(SHorizontalBox);
-	AddRow(Header, BuildBusinessPicker());
-	AddRow(Header, Button(TEXT("+ Plan another business"), [this]() { SelectedBusiness = -2; bNeedsRebuild = true; }));
-	Add(Box, Header);
-	Add(Box, Heading(S(B->name)));
-	Add(Box, Text(FString::Printf(TEXT("%s in %s. %s. Cash %s. Store quality %.0f, service %.0f."), *S(Type.name),
-		*S(D.districts[static_cast<size_t>(B->district)].name), *S(gp::bizStateName(B->state)), *M(B->ledger.cash()),
-		W->storeQuality(*B) * 100.0, B->service * 100.0), 11, false, ColDim));
+	TSharedRef<SHorizontalBox> Header = HBox();
+	AddFill(Header, BuildBusinessPicker());
+	AddRow(Header, Button(TEXT("+ Plan another business"), [this]() { SelectedBusiness = -2; bNeedsRebuild = true; }), 0.f);
+	Add(Box, Header, 0.f);
+
+	TSharedRef<SHorizontalBox> Title = HBox();
+	AddRow(Title, Heading(S(B->name), FString::Printf(TEXT("%s in %s"), *S(Type.name), *S(D.districts[static_cast<size_t>(B->district)].name))), 14.f);
+	const FLinearColor StateColor = B->state == gp::BizState::Open ? GPStyle::Good : (B->state == gp::BizState::Bankrupt ? GPStyle::Bad : GPStyle::Warn);
+	AddRow(Title, Pill(S(gp::bizStateName(B->state)), StateColor));
+	Add(Box, Title, 8.f);
+
+	gp::Money Sales30 = 0;
+	gp::Money Profit30 = 0;
+	const int32 N = static_cast<int32>(B->history.size());
+	for (int32 I = FMath::Max(0, N - 30); I < N; ++I)
+	{
+		Sales30 += B->history[static_cast<size_t>(I)].revenue;
+		Profit30 += B->history[static_cast<size_t>(I)].profit;
+	}
+	TArray<TSharedRef<SWidget>> Tiles;
+	Tiles.Add(Tile(TEXT("Cash"), M(B->ledger.cash()), B->ledger.cash() < 0 ? FString(TEXT("overdrawn")) : FString(), GPStyle::Bad,
+		B->ledger.cash() < 0 ? GPStyle::Bad : FLinearColor::White));
+	Tiles.Add(Tile(TEXT("Sales, 30 days"), MS(Sales30)));
+	Tiles.Add(Tile(TEXT("Profit, 30 days"), MS(Profit30), FString(), GPStyle::Muted, Profit30 >= 0 ? GPStyle::Good : GPStyle::Bad));
+	Tiles.Add(Tile(TEXT("Quality / service"), FString::Printf(TEXT("%.0f / %.0f"), W->storeQuality(*B) * 100.0, B->service * 100.0), TEXT("out of 100")));
+	Add(Box, TileRow(Tiles), 12.f);
 
 	if (B->state == gp::BizState::Planning)
 	{
 		const gp::LaunchCost Cost = W->launchCost(B->type, B->space, B->kitTier);
+		const bool bFunded = B->ledger.cash() >= Cost.total();
 		TSharedRef<SVerticalBox> Plan = Column();
-		Add(Plan, Text(TEXT("Next step: financing"), 12, true));
-		Add(Plan, Para(FString::Printf(TEXT("Launching needs %s in the business account; it has %s. Apply for a loan on the Banking screen (the bank decides at midnight), or invest your own money."),
+		Add(Plan, Para(FString::Printf(TEXT("Launching needs %s in the business account; it has %s. Banks decide small loans on the spot and larger ones at midnight. You can also invest your own money."),
 			*MS(Cost.total()), *MS(B->ledger.cash()))));
-		Add(Plan, Button(TEXT("Go to Banking"), [this]() { Go(EGrandPlanScreen::Banking); }));
-		Add(Plan, Button(TEXT("Sign the lease and order the kit ") + TimeCost("launch_business"), [this, Id]() { Run(Sim()->launchBusiness(Id)); },
-			B->ledger.cash() >= Cost.total()));
-		Add(Box, Panel(Plan), 8.f);
+		Add(Plan, Para(FString::Printf(TEXT("This space opens %d days after you sign the lease."), W->fitoutDays(B->type, B->space)), ColDim, 10), 4.f);
+		TSharedRef<SHorizontalBox> Actions = HBox();
+		AddRow(Actions, bFunded ? Button(TEXT("Banking"), [this]() { Go(EGrandPlanScreen::Banking); })
+								: PrimaryButton(TEXT("Get financing"), [this]() { Go(EGrandPlanScreen::Banking); }));
+		AddRow(Actions, bFunded ? PrimaryButton(TEXT("Sign the lease and order the kit ") + TimeCost("launch_business"), [this, Id]() { Run(Sim()->launchBusiness(Id)); })
+								: Button(TEXT("Sign the lease and order the kit ") + TimeCost("launch_business"), [this, Id]() { Run(Sim()->launchBusiness(Id)); }, false));
+		Add(Plan, Actions, 10.f);
+		Add(Box, Panel(Plan, bFunded ? TEXT("Next step: sign the lease") : TEXT("Next step: financing")), 8.f);
 		return Box;
 	}
 	if (B->state == gp::BizState::Setup)
@@ -750,46 +962,47 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 				Pending += FString::Printf(TEXT(" %s ready %s."), *S(D.permits[static_cast<size_t>(P.permit)].name), *S(gp::formatDay(P.readyDay)));
 			}
 		}
-		Add(Box, Panel(Para(FString::Printf(TEXT("Fit-out in progress, kit installed on %s.%s Hire staff now so someone is on shift when you open."),
-			*S(gp::formatDay(B->readyDay)), *Pending), ColWarn)), 8.f);
+		Add(Box, Panel(Para(FString::Printf(TEXT("The kit is installed on %s.%s Hire staff now so someone is on shift when you open."),
+			*S(gp::formatDay(B->readyDay)), *Pending), ColWarn), TEXT("Fit-out in progress")), 8.f);
 	}
 
 	// Yesterday
 	if (!B->history.empty())
 	{
 		const gp::DayStats& Last = B->history.back();
-		Add(Box, Panel(Para(FString::Printf(TEXT("%s: sales %s from %.0f customers, %.0f turned away by queues, %s lost to stockouts. Profit %s."),
-			*S(gp::formatDay(Last.day)), *M(Last.revenue), Last.served, Last.lostCapacity, *M(Last.lostStockRevenue), *M(Last.profit)))), 8.f);
+		Add(Box, Panel(Para(FString::Printf(TEXT("Sales %s from %.0f customers. %.0f turned away by queues, %s lost to stockouts. Profit %s."),
+			*M(Last.revenue), Last.served, Last.lostCapacity, *M(Last.lostStockRevenue), *M(Last.profit))), TEXT("Yesterday"), S(gp::formatDay(Last.day))), 8.f);
 	}
+
+	TSharedRef<SHorizontalBox> TwoCols = HBox();
+	TSharedRef<SVerticalBox> LeftCol = Column();
+	TSharedRef<SVerticalBox> RightCol = Column();
 
 	// Opening hours
 	{
-		TSharedRef<SVerticalBox> Hours = Column();
-		Add(Hours, Text(TEXT("Opening hours ") + TimeCost("set_hours") + TEXT(" per change. Set open = close to stay closed."), 12, true));
 		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Day"), TEXT("Opens"), TEXT("Closes"), TEXT("")});
 		for (int32 Wd = 0; Wd < gp::kDaysPerWeek; ++Wd)
 		{
 			const FString OpenKey = FString::Printf(TEXT("open_%d_%d"), Id, Wd);
 			const FString CloseKey = FString::Printf(TEXT("close_%d_%d"), Id, Wd);
-			Cell(Grid, 0, Wd, Text(S(gp::weekdayName(Wd))));
-			Cell(Grid, 1, Wd, Input(OpenKey, FString::FromInt(B->openHour[static_cast<size_t>(Wd)]), 50.f));
-			Cell(Grid, 2, Wd, Input(CloseKey, FString::FromInt(B->closeHour[static_cast<size_t>(Wd)]), 50.f));
-			Cell(Grid, 3, Wd, Button(TEXT("Set"), [this, Id, Wd, OpenKey, CloseKey]()
+			Cell(Grid, 0, Wd + 1, Text(S(gp::weekdayName(Wd))));
+			Cell(Grid, 1, Wd + 1, Input(OpenKey, FString::FromInt(B->openHour[static_cast<size_t>(Wd)]), 50.f));
+			Cell(Grid, 2, Wd + 1, Input(CloseKey, FString::FromInt(B->closeHour[static_cast<size_t>(Wd)]), 50.f));
+			Cell(Grid, 3, Wd + 1, Btn(TEXT("Set"), [this, Id, Wd, OpenKey, CloseKey]()
 			{
 				Run(Sim()->setHours(Id, Wd, static_cast<int>(InputNumber(OpenKey)), static_cast<int>(InputNumber(CloseKey))));
 				Inputs.Remove(OpenKey);
 				Inputs.Remove(CloseKey);
-			}));
+			}, GPStyle::EButton::Ghost));
 		}
-		Add(Hours, Grid);
-		Add(Box, Panel(Hours), 8.f);
+		Add(LeftCol, Panel(Grid, TEXT("Opening hours"), TimeCost("set_hours") + TEXT(" per change; open = close stays closed")), 0.f);
 	}
 
 	// Owner's shift
 	if (B->state == gp::BizState::Open || B->state == gp::BizState::Setup)
 	{
 		TSharedRef<SVerticalBox> Shift = Column();
-		Add(Shift, Text(TEXT("Work a shift yourself today"), 12, true));
 		if (B->ownerShiftStart >= 0)
 		{
 			Add(Shift, Para(FString::Printf(TEXT("You are on tonight's roster from %s to %s."), *HourText(B->ownerShiftStart), *HourText(B->ownerShiftEnd)), ColGood));
@@ -798,66 +1011,68 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 		{
 			const FString StartKey = FString::Printf(TEXT("owner_start_%d"), Id);
 			const FString EndKey = FString::Printf(TEXT("owner_end_%d"), Id);
-			TSharedRef<SHorizontalBox> Row2 = SNew(SHorizontalBox);
-			AddRow(Row2, Text(TEXT("From")));
+			TSharedRef<SHorizontalBox> Row2 = HBox();
+			AddRow(Row2, Text(TEXT("From"), 11, false, ColDim));
 			AddRow(Row2, Input(StartKey, FString::FromInt(B->openHour[static_cast<size_t>(gp::weekdayOf(W->today()))]), 50.f));
-			AddRow(Row2, Text(TEXT("to")));
+			AddRow(Row2, Text(TEXT("to"), 11, false, ColDim));
 			AddRow(Row2, Input(EndKey, FString::FromInt(FMath::Min(24, B->openHour[static_cast<size_t>(gp::weekdayOf(W->today()))] + 8)), 50.f));
-			AddRow(Row2, Button(TEXT("Work this shift (costs those hours)"), [this, Id, StartKey, EndKey]()
+			AddRow(Row2, Button(TEXT("Work this shift"), [this, Id, StartKey, EndKey]()
 			{
 				Run(Sim()->workShift(Id, static_cast<int>(InputNumber(StartKey)), static_cast<int>(InputNumber(EndKey))));
 			}));
 			Add(Shift, Row2);
 		}
-		Add(Box, Panel(Shift), 8.f);
+		Add(RightCol, Panel(Shift, TEXT("Work a shift yourself"), TEXT("costs those hours of your day")), 0.f);
 	}
 
 	// Books
 	{
 		TSharedRef<SVerticalBox> Books = Column();
-		Add(Books, Text(TEXT("Weekly books and payroll (due Sunday night)"), 12, true));
 		if (B->accountingService)
 		{
 			Add(Books, Para(FString::Printf(TEXT("An accounting firm does them for %s a week."), *MS(gp::toCents(D.economy.accountingServiceWeekly)))));
-			Add(Books, Button(TEXT("Cancel the accounting service ") + TimeCost("accounting_service"), [this, Id]() { Run(Sim()->setAccountingService(Id, false)); }));
+			Add(Books, Button(TEXT("Cancel the accounting service ") + TimeCost("accounting_service"), [this, Id]() { Run(Sim()->setAccountingService(Id, false)); }), 8.f);
 		}
 		else
 		{
 			Add(Books, Para(B->booksDone ? FString(TEXT("Done for this week.")) : FString(TEXT("Not done yet this week. Late books mean a fee and unhappy staff.")),
 				B->booksDone ? ColGood : ColWarn));
-			TSharedRef<SHorizontalBox> Row2 = SNew(SHorizontalBox);
+			TSharedRef<SHorizontalBox> Row2 = HBox();
 			AddRow(Row2, Button(TEXT("Do them ") + TimeCost("do_books", bUseAssistant), [this, Id]() { Run(Sim()->doBooks(Id, bUseAssistant)); }, !B->booksDone));
-			AddRow(Row2, Button(FString::Printf(TEXT("Hire an accounting firm (%s/week) "), *MS(gp::toCents(D.economy.accountingServiceWeekly))) + TimeCost("accounting_service"),
+			AddRow(Row2, Button(FString::Printf(TEXT("Accounting firm, %s/week"), *MS(gp::toCents(D.economy.accountingServiceWeekly))),
 				[this, Id]() { Run(Sim()->setAccountingService(Id, true)); }));
-			Add(Books, Row2);
+			Add(Books, Row2, 8.f);
 		}
-		Add(Box, Panel(Books), 8.f);
+		Add(RightCol, Panel(Books, TEXT("Weekly books and payroll"), TEXT("due Sunday night")), 10.f);
 	}
 
 	// Permits
 	{
-		TSharedRef<SVerticalBox> Permits = Column();
-		Add(Permits, Text(TEXT("Permits"), 12, true));
+		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Permit"), TEXT("Status"), TEXT("")});
 		for (int32 Slot = 0; Slot < static_cast<int32>(B->permits.size()); ++Slot)
 		{
 			const gp::PermitState& P = B->permits[static_cast<size_t>(Slot)];
 			const gp::PermitDef& Def = D.permits[static_cast<size_t>(P.permit)];
 			const int32 DaysLeft = P.expires - W->today();
-			TSharedRef<SHorizontalBox> Row2 = SNew(SHorizontalBox);
-			AddRow(Row2, Text(S(Def.name), 11, false, P.pending ? ColWarn : (DaysLeft <= 14 ? ColBad : ColText)));
-			AddRow(Row2, Text(P.pending ? FString::Printf(TEXT("pending, ready %s"), *S(gp::formatDay(P.readyDay)))
-				: FString::Printf(TEXT("valid until %s"), *S(gp::formatDay(P.expires))), 10, false, ColDim));
-			AddRow(Row2, Button(FString::Printf(TEXT("Renew (%s) "), *MS(gp::toCents(Def.cost))) + TimeCost("renew_permit", bUseAssistant),
-				[this, Id, Slot]() { Run(Sim()->renewPermit(Id, Slot, bUseAssistant)); }, !P.pending && DaysLeft <= 60));
-			Add(Permits, Row2);
+			Cell(Grid, 0, Slot + 1, Text(S(Def.name), 10));
+			Cell(Grid, 1, Slot + 1, P.pending ? Pill(TEXT("Ready ") + S(gp::isoDay(P.readyDay)), GPStyle::Warn)
+				: Pill(TEXT("Until ") + S(gp::isoDay(P.expires)), DaysLeft <= 14 ? GPStyle::Bad : GPStyle::Good));
+			Cell(Grid, 2, Slot + 1, Btn(FString::Printf(TEXT("Renew %s"), *MS(gp::toCents(Def.cost))),
+				[this, Id, Slot]() { Run(Sim()->renewPermit(Id, Slot, bUseAssistant)); }, GPStyle::EButton::Ghost, !P.pending && DaysLeft <= 60));
 		}
-		Add(Box, Panel(Permits), 8.f);
+		Add(RightCol, Panel(Grid, TEXT("Permits"), TimeCost("renew_permit", bUseAssistant) + TEXT(" to renew")), 10.f);
 	}
+
+	AddFill(TwoCols, LeftCol);
+	AddFill(TwoCols, RightCol, 0.f);
+	Add(Box, TwoCols, 8.f);
 
 	// Supplier
 	{
-		TSharedRef<SVerticalBox> Sup = Column();
-		Add(Sup, Text(TEXT("Supplier ") + TimeCost("choose_supplier", bUseAssistant) + TEXT(" to review offers and switch"), 12, true));
+		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Supplier"), TEXT("Prices"), TEXT("Quality"), TEXT("Delivery"), TEXT("On time"), TEXT(""), TEXT("")});
+		int32 RowIndex = 0;
 		for (int32 Si = 0; Si < static_cast<int32>(D.suppliers.size()); ++Si)
 		{
 			const gp::SupplierDef& Def = D.suppliers[static_cast<size_t>(Si)];
@@ -865,16 +1080,25 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 			{
 				continue;
 			}
+			++RowIndex;
 			const bool bCurrent = B->supplier == Si;
-			TSharedRef<SHorizontalBox> Row2 = SNew(SHorizontalBox);
-			AddRow(Row2, Text(FString::Printf(TEXT("%s%s: prices x%.2f, quality %.0f, %d-day delivery, %.0f%% on time"), bCurrent ? TEXT("> ") : TEXT(""),
-				*S(Def.name), Def.priceMult, Def.quality * 100.0, Def.leadDays, Def.reliability * 100.0), 11, false, bCurrent ? ColAccent : ColText));
-			AddRow(Row2, Button(TEXT("Use"), [this, Id, Si]() { Run(Sim()->chooseSupplier(Id, Si, false, bUseAssistant)); }, !(bCurrent && !B->exclusive)));
-			AddRow(Row2, Button(FString::Printf(TEXT("Exclusive deal (-%.0f%% cost, less choice)"), Def.exclusiveDiscount * 100.0),
-				[this, Id, Si]() { Run(Sim()->chooseSupplier(Id, Si, true, bUseAssistant)); }, !(bCurrent && B->exclusive)));
-			Add(Sup, Row2);
+			TSharedRef<SHorizontalBox> NameCell = HBox();
+			AddRow(NameCell, Text(S(Def.name), 11, bCurrent, bCurrent ? FLinearColor::White : ColText));
+			if (bCurrent)
+			{
+				AddRow(NameCell, Pill(B->exclusive ? TEXT("Exclusive") : TEXT("Current"), GPStyle::Accent));
+			}
+			Cell(Grid, 0, RowIndex, NameCell);
+			Cell(Grid, 1, RowIndex, Text(FString::Printf(TEXT("x%.2f"), Def.priceMult)));
+			Cell(Grid, 2, RowIndex, Text(FString::Printf(TEXT("%.0f"), Def.quality * 100.0)));
+			Cell(Grid, 3, RowIndex, Text(FString::Printf(TEXT("%d days"), Def.leadDays)));
+			Cell(Grid, 4, RowIndex, Text(Pct(Def.reliability)));
+			Cell(Grid, 5, RowIndex, Btn(TEXT("Use"), [this, Id, Si]() { Run(Sim()->chooseSupplier(Id, Si, false, bUseAssistant)); }, GPStyle::EButton::Ghost,
+				!(bCurrent && !B->exclusive)));
+			Cell(Grid, 6, RowIndex, Btn(FString::Printf(TEXT("Exclusive: -%.0f%% cost"), Def.exclusiveDiscount * 100.0),
+				[this, Id, Si]() { Run(Sim()->chooseSupplier(Id, Si, true, bUseAssistant)); }, GPStyle::EButton::Ghost, !(bCurrent && B->exclusive)));
 		}
-		Add(Box, Panel(Sup), 8.f);
+		Add(Box, Panel(Grid, TEXT("Suppliers"), TimeCost("choose_supplier", bUseAssistant) + TEXT(" to review offers and switch")), 10.f);
 	}
 	return Box;
 }
@@ -896,7 +1120,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 	const gp::Id Id = B->id;
 	TSharedRef<SVerticalBox> Box = Column();
 	Add(Box, BuildBusinessPicker());
-	Add(Box, Heading(S(B->name) + TEXT(": products and stock")));
+	Add(Box, Heading(TEXT("Products and stock"), S(B->name)), 4.f);
 	Add(Box, Para(FString::Printf(TEXT("Price changes cost %s each and apply from today. Stock reorders run automatically at midnight when stock plus orders falls to the reorder point. Deliveries from %s take %d days."),
 		*TimeCost("set_price"), *S(Sup.name), Sup.leadDays), ColDim, 10));
 
@@ -905,7 +1129,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 		TEXT("Reorder at"), TEXT("Order up to"), TEXT(""), TEXT("Order now"), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
 	{
-		Cell(Grid, C, 0, Text(Headers[C], 10, true, ColDim));
+		HeaderCell(Grid, C, Headers[C]);
 	}
 	for (int32 P = 0; P < static_cast<int32>(Type.products.size()); ++P)
 	{
@@ -948,7 +1172,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 			Cell(Grid, 6, R, Text(TEXT("service"), 10, false, ColDim));
 		}
 	}
-	Add(Box, Panel(Grid), 8.f);
+	Add(Box, Panel(Grid, TEXT("Prices and stock rules")), 10.f);
 	return Box;
 }
 
@@ -970,7 +1194,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 	const int32 AssistantRole = D.roleIndex("assistant");
 	TSharedRef<SVerticalBox> Box = Column();
 	Add(Box, BuildBusinessPicker());
-	Add(Box, Heading(S(B->name) + TEXT(": staff")));
+	Add(Box, Heading(TEXT("Staff"), S(B->name)), 4.f);
 
 	int32 Scheduled = 0;
 	for (const gp::Id Pid : B->staff)
@@ -996,7 +1220,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun"), TEXT(""), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
 	{
-		Cell(Team, C, 0, Text(Headers[C], 10, true, ColDim));
+		HeaderCell(Team, C, Headers[C]);
 	}
 	int32 Row = 0;
 	for (const gp::Id Pid : B->staff)
@@ -1068,16 +1292,15 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 	{
 		Cell(Team, 0, 1, Text(TEXT("Nobody yet."), 11, false, ColDim));
 	}
-	Add(Box, Panel(Team), 8.f);
+	Add(Box, Panel(Team, TEXT("Team"), TEXT("type shifts as 9-17, or - for a day off")), 10.f);
 
 	// Candidates
 	TSharedRef<SVerticalBox> CandBox = Column();
-	Add(CandBox, Text(TEXT("Candidates"), 12, true));
 	TSharedRef<SGridPanel> Cands = SNew(SGridPanel);
 	const TCHAR* CandHeaders[] = {TEXT("Name"), TEXT("Role"), TEXT("Skill (what you know)"), TEXT("Asks $/h"), TEXT(""), TEXT("Offer $/h"), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(CandHeaders)); ++C)
 	{
-		Cell(Cands, C, 0, Text(CandHeaders[C], 10, true, ColDim));
+		HeaderCell(Cands, C, CandHeaders[C]);
 	}
 	Row = 0;
 	for (const gp::Id Pid : B->candidates)
@@ -1098,7 +1321,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		Cell(Cands, 0, 1, Text(TEXT("Post a job; people apply overnight."), 11, false, ColDim));
 	}
 	Add(CandBox, Cands);
-	Add(Box, Panel(CandBox), 8.f);
+	Add(Box, Panel(CandBox, TEXT("Candidates"), TEXT("people answer job posts overnight")), 10.f);
 	return Box;
 }
 
@@ -1115,7 +1338,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 	}
 	TSharedRef<SVerticalBox> Box = Column();
 	Add(Box, BuildBusinessPicker());
-	Add(Box, Heading(S(B->name) + TEXT(": finance")));
+	Add(Box, Heading(TEXT("Finance"), S(B->name)), 4.f);
 
 	auto Sum = [B](int32 Days, gp::Money gp::DayStats::*Field)
 	{
@@ -1131,7 +1354,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 	const TCHAR* Cols[] = {TEXT(""), TEXT("Yesterday"), TEXT("Last 7 days"), TEXT("Last 30 days")};
 	for (int32 C = 0; C < 4; ++C)
 	{
-		Cell(Pl, C, 0, Text(Cols[C], 10, true, ColDim));
+		HeaderCell(Pl, C, Cols[C]);
 	}
 	struct FLine { const TCHAR* Name; gp::Money gp::DayStats::*Field; };
 	const FLine Lines[] = {{TEXT("Sales"), &gp::DayStats::revenue}, {TEXT("Cost of goods"), &gp::DayStats::cogs}, {TEXT("Wages"), &gp::DayStats::wages},
@@ -1148,7 +1371,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 			Cell(Pl, C + 1, Row, Text(M(V), 11, Row == 6, Row == 6 ? (V >= 0 ? ColGood : ColBad) : ColText));
 		}
 	}
-	Add(Box, Panel(Pl), 8.f);
+	Add(Box, Panel(Pl, TEXT("Profit and loss")), 10.f);
 
 	const gp::Ledger& Lg = B->ledger;
 	TSharedRef<SGridPanel> Bs = SNew(SGridPanel);
@@ -1170,7 +1393,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 		Cell(Bs, 1, Row, Text(M(Item.Value)));
 		++Row;
 	}
-	Add(Box, Panel(Bs), 8.f);
+	Add(Box, Panel(Bs, TEXT("Balance sheet"), TEXT("today")), 10.f);
 
 	TArray<float> Revenue;
 	TArray<float> Profit;
@@ -1183,11 +1406,12 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 		Profit.Add(static_cast<float>(gp::toDollars(St.profit)));
 		Labels.Add(FString::FromInt(gp::dayOfMonthOf(St.day)));
 	}
-	Add(Box, SNew(SGrandPlanBarChart).Values(Revenue).Labels(Labels).Title(TEXT("Daily sales, last 30 days")), 8.f);
-	Add(Box, SNew(SGrandPlanBarChart).Values(Profit).Labels(Labels).Title(TEXT("Daily profit (rent and taxes land on their due dates)")), 8.f);
+	TSharedRef<SHorizontalBox> Charts = HBox();
+	AddFill(Charts, SNew(SGrandPlanBarChart).Values(Revenue).Labels(Labels).Title(TEXT("Daily sales, last 30 days")).ValuePrefix(TEXT("$")).Height(170.f));
+	AddFill(Charts, SNew(SGrandPlanBarChart).Values(Profit).Labels(Labels).Title(TEXT("Daily profit")).ValuePrefix(TEXT("$")).Height(170.f).Color(GPStyle::Good), 0.f);
+	Add(Box, Charts, 10.f);
 
 	TSharedRef<SVerticalBox> Journal = Column();
-	Add(Journal, Text(TEXT("Ledger, latest entries"), 12, true));
 	int32 Shown = 0;
 	for (auto It = Lg.journal().rbegin(); It != Lg.journal().rend() && Shown < 30; ++It, ++Shown)
 	{
@@ -1201,7 +1425,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 		}
 		Add(Journal, Text(FString::Printf(TEXT("%s  %s  %s"), *S(gp::isoDay(It->day)), *S(It->memo), CashMove != 0 ? *(TEXT("cash ") + M(CashMove)) : TEXT("")), 10, false, ColDim), 1.f);
 	}
-	Add(Box, Panel(Journal), 8.f);
+	Add(Box, Panel(Journal, TEXT("Ledger"), TEXT("latest entries")), 10.f);
 	return Box;
 }
 
@@ -1214,109 +1438,154 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 	gp::World* W = Sim();
 	const gp::GameData& D = W->data;
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("Banking and you")));
-	Add(Box, Panel(Para(FString::Printf(TEXT("Personal account %s. Credit score %d. Personal credit line: %s available. Reputation %.0f."),
-		*M(W->personalCash()), W->player.creditScore, *MS(W->creditAvailable(W->player.creditLine)), W->player.reputation * 100.0))));
+	Add(Box, Heading(TEXT("Banking and money"), TEXT("Loans, credit lines, and moving money between you and your businesses.")), 4.f);
+
+	TArray<TSharedRef<SWidget>> Tiles;
+	Tiles.Add(Tile(TEXT("Personal cash"), M(W->personalCash()), FString(), GPStyle::Muted, W->personalCash() < 0 ? GPStyle::Bad : FLinearColor::White));
+	Tiles.Add(Tile(TEXT("Credit line available"), MS(W->creditAvailable(W->player.creditLine)), TEXT("personal, floats with prime")));
+	Tiles.Add(Tile(TEXT("Credit score"), FString::FromInt(W->player.creditScore), W->player.creditScore >= 700 ? FString(TEXT("good")) : FString(TEXT("fair")),
+		W->player.creditScore >= 700 ? GPStyle::Good : GPStyle::Muted));
+	Tiles.Add(Tile(TEXT("Prime rate"), Pct1(W->macro.primeRate), TEXT("loans are priced off it")));
+	Add(Box, TileRow(Tiles), 12.f);
+
+	// Apply
+	const std::vector<gp::Id> Owned = W->playerBusinesses();
+	TSharedRef<SVerticalBox> Apply = Column();
+	const int32 Bank = FMath::Clamp(static_cast<int32>(InputNumber(TEXT("bank"))), 0, static_cast<int32>(D.banks.size()) - 1);
+	gp::Id Borrower = static_cast<gp::Id>(Inputs.Contains(TEXT("borrower")) ? InputNumber(TEXT("borrower")) : (Owned.empty() ? -1 : Owned.front()));
+	const bool bLine = InputValue(TEXT("line")) == TEXT("1");
+
+	TSharedRef<SGridPanel> Form = SNew(SGridPanel);
+	auto FormRow = [&Form](int32 Index, const FString& Name, const TSharedRef<SWidget>& Content)
+	{
+		Form->AddSlot(0, Index).Padding(FMargin(0.f, 6.f, 16.f, 6.f)).VAlign(VAlign_Center)[TextLabel(Name, 10, true, GPStyle::Muted)];
+		Form->AddSlot(1, Index).Padding(FMargin(0.f, 6.f)).VAlign(VAlign_Center)[Content];
+	};
+
+	TSharedRef<SWrapBox> Banks = SNew(SWrapBox).UseAllottedSize(true);
+	for (int32 Bi = 0; Bi < static_cast<int32>(D.banks.size()); ++Bi)
+	{
+		const gp::BankDef& BD = D.banks[static_cast<size_t>(Bi)];
+		const FString Note = BD.quickLimit > 0 ? FString::Printf(TEXT("decides up to %s on the spot"), *MS(gp::toCents(BD.quickLimit))) : FString(TEXT("decides at midnight"));
+		Banks->AddSlot().Padding(FMargin(0.f, 0.f, 8.f, 6.f))
+		[
+			Btn(S(BD.name) + TEXT("  -  ") + Note, [this, Bi]() { Inputs.Add(TEXT("bank"), FString::FromInt(Bi)); bNeedsRebuild = true; },
+				Bi == Bank ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)
+		];
+	}
+	FormRow(0, TEXT("Bank"), Banks);
+
+	TSharedRef<SWrapBox> Who = SNew(SWrapBox).UseAllottedSize(true);
+	Who->AddSlot().Padding(FMargin(0.f, 0.f, 8.f, 6.f))
+	[
+		Btn(TEXT("You personally"), [this]() { Inputs.Add(TEXT("borrower"), TEXT("-1")); bNeedsRebuild = true; },
+			Borrower == gp::kNoId ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)
+	];
+	for (const gp::Id Bid : Owned)
+	{
+		Who->AddSlot().Padding(FMargin(0.f, 0.f, 8.f, 6.f))
+		[
+			Btn(S(W->businesses[static_cast<size_t>(Bid)].name), [this, Bid]() { Inputs.Add(TEXT("borrower"), FString::FromInt(Bid)); bNeedsRebuild = true; },
+				Bid == Borrower ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)
+		];
+	}
+	FormRow(1, TEXT("Borrower"), Who);
+
+	TSharedRef<SHorizontalBox> Kind = HBox();
+	AddRow(Kind, Btn(TEXT("Term loan"), [this]() { Inputs.Add(TEXT("line"), TEXT("0")); bNeedsRebuild = true; }, bLine ? GPStyle::EButton::Chip : GPStyle::EButton::ChipActive), 6.f);
+	AddRow(Kind, Btn(TEXT("Credit line"), [this]() { Inputs.Add(TEXT("line"), TEXT("1")); bNeedsRebuild = true; }, bLine ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip));
+	FormRow(2, TEXT("Kind"), Kind);
+
+	TSharedRef<SHorizontalBox> AmountRow = HBox();
+	AddRow(AmountRow, Text(TEXT("$"), 11, false, ColDim), 4.f);
+	AddRow(AmountRow, Input(TEXT("amount"), TEXT("90000"), 110.f), 16.f);
+	if (!bLine)
+	{
+		AddRow(AmountRow, Text(TEXT("over"), 11, false, ColDim), 6.f);
+		AddRow(AmountRow, Input(TEXT("term"), TEXT("84"), 50.f), 4.f);
+		AddRow(AmountRow, Text(TEXT("months"), 11, false, ColDim), 16.f);
+	}
+	AddRow(AmountRow, Btn(TEXT("Update quote"), [this]() { bNeedsRebuild = true; }, GPStyle::EButton::Ghost));
+	FormRow(3, TEXT("Amount"), AmountRow);
+	Add(Apply, Form, 0.f);
+
+	const gp::Business* BorrowerBiz = W->findBusiness(Borrower);
+	const int32 RiskType = BorrowerBiz ? BorrowerBiz->type : 0;
+	const gp::Money Amount = gp::toCents(InputNumber(TEXT("amount")));
+	const gp::LoanQuote Q = W->quoteLoan(Bank, Borrower, Amount, static_cast<int>(InputNumber(TEXT("term"))), bLine, RiskType);
+	const bool bQuick = W->quickDecision(Bank, Amount, bLine);
+	const gp::Day Cooldown = W->bankCooldownUntil(Bank, Borrower);
+	TArray<TSharedRef<SWidget>> QuoteTiles;
+	QuoteTiles.Add(Tile(TEXT("Approval odds"), Pct(Q.approvalChance), TEXT("estimate"), GPStyle::Muted,
+		Q.approvalChance >= 0.65 ? GPStyle::Good : (Q.approvalChance >= 0.4 ? GPStyle::Warn : GPStyle::Bad)));
+	QuoteTiles.Add(Tile(TEXT("Rate"), FString::Printf(TEXT("%.2f%%"), Q.rate * 100.0), bLine ? FString(TEXT("floats with prime")) : FString(TEXT("fixed"))));
+	QuoteTiles.Add(Tile(TEXT("Monthly payment"), bLine ? FString(TEXT("interest only")) : M(Q.monthlyPayment)));
+	QuoteTiles.Add(Tile(TEXT("Decision"), bQuick ? FString(TEXT("On the spot")) : FString(TEXT("Tonight")),
+		bQuick ? FString(TEXT("a loan officer decides now")) : FString(TEXT("credit committee at midnight")), GPStyle::Muted, bQuick ? GPStyle::Good : GPStyle::Text));
+	Add(Apply, TileRow(QuoteTiles), 12.f);
+	if (Cooldown >= 0)
+	{
+		Add(Apply, Para(FString::Printf(TEXT("This bank declined this borrower recently and will look again from %s. Try another bank."), *S(gp::formatDay(Cooldown))), ColBad, 10), 8.f);
+	}
+	else
+	{
+		Add(Apply, Para(TEXT("A declined application blocks that bank for 30 days. Loans to a business need your personal guarantee."), ColDim, 10), 8.f);
+	}
+	Add(Apply, PrimaryButton(bQuick ? TEXT("Apply and get an answer now") : TEXT("Send the application"), [this, Bank, Borrower, bLine, RiskType]()
+	{
+		Run(Sim()->applyForLoan(Bank, Borrower, gp::toCents(InputNumber(TEXT("amount"))), static_cast<int>(InputNumber(TEXT("term"))), bLine, RiskType));
+	}, Cooldown < 0), 8.f);
+	for (const gp::LoanApplication& A : W->applications)
+	{
+		Add(Apply, Text(FString::Printf(TEXT("Pending: %s at %s, decided tonight."), *MS(A.amount), *S(D.banks[static_cast<size_t>(A.bank)].name)), 10, false, ColWarn));
+	}
+	Add(Box, Panel(Apply, TEXT("Apply for financing"), TimeCost("apply_loan", bUseAssistant)), 10.f);
 
 	// Loans
-	TSharedRef<SVerticalBox> LoanBox = Column();
-	Add(LoanBox, Text(TEXT("Your loans"), 12, true));
 	TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
-	const TCHAR* Headers[] = {TEXT("Lender"), TEXT("Borrower"), TEXT("Kind"), TEXT("Owed"), TEXT("Rate"), TEXT("Payment"), TEXT("Next due"), TEXT("Repay"), TEXT("")};
-	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
-	{
-		Cell(Grid, C, 0, Text(Headers[C], 10, true, ColDim));
-	}
-	int32 Row = 0;
+	HeaderRow(Grid, {TEXT("Lender"), TEXT("Borrower"), TEXT("Kind"), TEXT("Owed"), TEXT("Rate"), TEXT("Payment"), TEXT("Next due"), TEXT("Repay"), TEXT("")});
+	int32 RowIndex = 0;
 	for (const gp::Loan& L : W->loans)
 	{
-		const gp::Business* Borrower = W->findBusiness(L.borrowerBusiness);
-		const bool bMine = L.borrowerBusiness == gp::kNoId || (Borrower && Borrower->playerOwned);
+		const gp::Business* LoanBiz = W->findBusiness(L.borrowerBusiness);
+		const bool bMine = L.borrowerBusiness == gp::kNoId || (LoanBiz && LoanBiz->playerOwned);
 		if (!bMine || L.closed || (L.creditLine && L.limit == 0))
 		{
 			continue;
 		}
-		++Row;
+		++RowIndex;
 		const gp::Id LoanId = L.id;
 		const FString Key = FString::Printf(TEXT("repay_%d"), LoanId);
-		Cell(Grid, 0, Row, Text(S(D.banks[static_cast<size_t>(L.bank)].name)));
-		Cell(Grid, 1, Row, Text(Borrower ? S(Borrower->name) : FString(TEXT("You")), 10, false, ColDim));
-		Cell(Grid, 2, Row, Text(L.creditLine ? FString::Printf(TEXT("Credit line %s"), *MS(L.limit)) : FString(TEXT("Term loan")), 10));
-		Cell(Grid, 3, Row, Text(M(L.balance)));
-		Cell(Grid, 4, Row, Text(FString::Printf(TEXT("%.2f%%"), L.rate * 100.0)));
-		Cell(Grid, 5, Row, Text(L.creditLine ? FString(TEXT("-")) : M(L.payment)));
-		Cell(Grid, 6, Row, Text(L.creditLine ? FString(TEXT("-")) : S(gp::isoDay(L.nextDue)), 10, false, ColDim));
-		Cell(Grid, 7, Row, Input(Key, TEXT("0"), 80.f));
-		Cell(Grid, 8, Row, Button(TEXT("Repay ") + TimeCost("repay_loan"), [this, LoanId, Key]() { Run(Sim()->repayLoan(LoanId, gp::toCents(InputNumber(Key)))); Inputs.Remove(Key); }));
+		Cell(Grid, 0, RowIndex, Text(S(D.banks[static_cast<size_t>(L.bank)].name)));
+		Cell(Grid, 1, RowIndex, Text(LoanBiz ? S(LoanBiz->name) : FString(TEXT("You")), 10, false, ColDim));
+		Cell(Grid, 2, RowIndex, Text(L.creditLine ? FString::Printf(TEXT("Credit line %s"), *MS(L.limit)) : FString(TEXT("Term loan")), 10));
+		Cell(Grid, 3, RowIndex, Text(M(L.balance)));
+		Cell(Grid, 4, RowIndex, Text(FString::Printf(TEXT("%.2f%%"), L.rate * 100.0)));
+		Cell(Grid, 5, RowIndex, Text(L.creditLine ? FString(TEXT("-")) : M(L.payment)));
+		Cell(Grid, 6, RowIndex, Text(L.creditLine ? FString(TEXT("-")) : S(gp::isoDay(L.nextDue)), 10, false, ColDim));
+		Cell(Grid, 7, RowIndex, Input(Key, TEXT("0"), 80.f));
+		Cell(Grid, 8, RowIndex, Btn(TEXT("Repay"), [this, LoanId, Key]() { Run(Sim()->repayLoan(LoanId, gp::toCents(InputNumber(Key)))); Inputs.Remove(Key); },
+			GPStyle::EButton::Ghost));
 	}
-	Add(LoanBox, Grid);
-	Add(Box, Panel(LoanBox), 8.f);
-
-	// Apply
-	TSharedRef<SVerticalBox> Apply = Column();
-	Add(Apply, Text(TEXT("Apply for financing ") + TimeCost("apply_loan", bUseAssistant) + TEXT(". Banks decide at midnight."), 12, true));
-	const int32 Bank = FMath::Clamp(static_cast<int32>(InputNumber(TEXT("bank"))), 0, static_cast<int32>(D.banks.size()) - 1);
-	TSharedRef<SHorizontalBox> BankRow = SNew(SHorizontalBox);
-	AddRow(BankRow, Text(TEXT("Bank")));
-	for (int32 Bi = 0; Bi < static_cast<int32>(D.banks.size()); ++Bi)
-	{
-		AddRow(BankRow, Button((Bi == Bank ? TEXT("> ") : TEXT("")) + S(D.banks[static_cast<size_t>(Bi)].name), [this, Bi]() { Inputs.Add(TEXT("bank"), FString::FromInt(Bi)); bNeedsRebuild = true; }));
-	}
-	Add(Apply, BankRow);
-
-	const std::vector<gp::Id> Owned = W->playerBusinesses();
-	gp::Id Borrower = static_cast<gp::Id>(Inputs.Contains(TEXT("borrower")) ? InputNumber(TEXT("borrower")) : (Owned.empty() ? -1 : Owned.front()));
-	TSharedRef<SHorizontalBox> WhoRow = SNew(SHorizontalBox);
-	AddRow(WhoRow, Text(TEXT("Borrower")));
-	AddRow(WhoRow, Button((Borrower == gp::kNoId ? TEXT("> ") : TEXT("")) + FString(TEXT("You personally")), [this]() { Inputs.Add(TEXT("borrower"), TEXT("-1")); bNeedsRebuild = true; }));
-	for (const gp::Id Bid : Owned)
-	{
-		AddRow(WhoRow, Button((Bid == Borrower ? TEXT("> ") : TEXT("")) + S(W->businesses[static_cast<size_t>(Bid)].name),
-			[this, Bid]() { Inputs.Add(TEXT("borrower"), FString::FromInt(Bid)); bNeedsRebuild = true; }));
-	}
-	Add(Apply, WhoRow);
-
-	const bool bLine = InputValue(TEXT("line")) == TEXT("1");
-	TSharedRef<SHorizontalBox> AmountRow = SNew(SHorizontalBox);
-	AddRow(AmountRow, Text(TEXT("Amount $")));
-	AddRow(AmountRow, Input(TEXT("amount"), TEXT("90000"), 100.f));
-	AddRow(AmountRow, Text(TEXT("Months")));
-	AddRow(AmountRow, Input(TEXT("term"), TEXT("84"), 50.f));
-	AddRow(AmountRow, Button(bLine ? TEXT("> Credit line") : TEXT("Credit line"), [this, bLine]() { Inputs.Add(TEXT("line"), bLine ? TEXT("0") : TEXT("1")); bNeedsRebuild = true; }));
-	AddRow(AmountRow, Button(TEXT("Get a quote"), [this]() { bNeedsRebuild = true; }));
-	Add(Apply, AmountRow);
-
-	const gp::Business* BorrowerBiz = W->findBusiness(Borrower);
-	const int32 RiskType = BorrowerBiz ? BorrowerBiz->type : 0;
-	const gp::LoanQuote Q = W->quoteLoan(Bank, Borrower, gp::toCents(InputNumber(TEXT("amount"))), static_cast<int>(InputNumber(TEXT("term"))), bLine, RiskType);
-	Add(Apply, Para(FString::Printf(TEXT("Estimated approval odds %.0f%%, rate %.2f%%%s. Loans to a new business need your personal guarantee."),
-		Q.approvalChance * 100.0, Q.rate * 100.0, bLine ? TEXT("") : *FString::Printf(TEXT(", monthly payment %s"), *M(Q.monthlyPayment))), ColWarn));
-	Add(Apply, Button(TEXT("Send the application"), [this, Bank, Borrower, bLine, RiskType]()
-	{
-		Run(Sim()->applyForLoan(Bank, Borrower, gp::toCents(InputNumber(TEXT("amount"))), static_cast<int>(InputNumber(TEXT("term"))), bLine, RiskType));
-	}));
-	for (const gp::LoanApplication& A : W->applications)
-	{
-		Add(Apply, Text(FString::Printf(TEXT("Pending: %s at %s, decided tonight."), *MS(A.amount), *S(D.banks[static_cast<size_t>(A.bank)].name)), 10, false, ColDim));
-	}
-	Add(Box, Panel(Apply), 8.f);
+	Add(Box, Panel(Grid, TEXT("Your loans and credit lines"), TimeCost("repay_loan") + TEXT(" to repay")), 10.f);
 
 	// Moving money
 	if (!Owned.empty())
 	{
-		TSharedRef<SVerticalBox> Move = Column();
-		Add(Move, Text(TEXT("Move money between you and your businesses ") + TimeCost("transfer_cash"), 12, true));
+		TSharedRef<SGridPanel> Move = SNew(SGridPanel);
+		HeaderRow(Move, {TEXT("Business"), TEXT("Cash"), TEXT("Amount"), TEXT(""), TEXT("")});
+		int32 MoveRow = 0;
 		for (const gp::Id Bid : Owned)
 		{
+			++MoveRow;
 			const FString Key = FString::Printf(TEXT("move_%d"), Bid);
-			TSharedRef<SHorizontalBox> MoveRow = SNew(SHorizontalBox);
-			AddRow(MoveRow, Text(S(W->businesses[static_cast<size_t>(Bid)].name) + TEXT(" (cash ") + MS(W->businesses[static_cast<size_t>(Bid)].ledger.cash()) + TEXT(")")));
-			AddRow(MoveRow, Input(Key, TEXT("0"), 90.f));
-			AddRow(MoveRow, Button(TEXT("Invest from you"), [this, Bid, Key]() { Run(Sim()->investInBusiness(Bid, gp::toCents(InputNumber(Key)))); }));
-			AddRow(MoveRow, Button(TEXT("Pay yourself"), [this, Bid, Key]() { Run(Sim()->payOwner(Bid, gp::toCents(InputNumber(Key)))); }));
-			Add(Move, MoveRow);
+			Cell(Move, 0, MoveRow, Text(S(W->businesses[static_cast<size_t>(Bid)].name)));
+			Cell(Move, 1, MoveRow, Text(M(W->businesses[static_cast<size_t>(Bid)].ledger.cash())));
+			Cell(Move, 2, MoveRow, Input(Key, TEXT("0"), 90.f));
+			Cell(Move, 3, MoveRow, Btn(TEXT("Invest from you"), [this, Bid, Key]() { Run(Sim()->investInBusiness(Bid, gp::toCents(InputNumber(Key)))); }, GPStyle::EButton::Ghost));
+			Cell(Move, 4, MoveRow, Btn(TEXT("Pay yourself"), [this, Bid, Key]() { Run(Sim()->payOwner(Bid, gp::toCents(InputNumber(Key)))); }, GPStyle::EButton::Ghost));
 		}
-		Add(Box, Panel(Move), 8.f);
+		Add(Box, Panel(Move, TEXT("Move money"), TimeCost("transfer_cash")), 10.f);
 	}
 	return Box;
 }
@@ -1337,22 +1606,21 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarketing()
 	const gp::Id Id = B->id;
 	TSharedRef<SVerticalBox> Box = Column();
 	Add(Box, BuildBusinessPicker());
-	Add(Box, Heading(S(B->name) + TEXT(": marketing")));
+	Add(Box, Heading(TEXT("Marketing"), S(B->name)), 4.f);
 
 	TSharedRef<SGridPanel> Seg = SNew(SGridPanel);
-	Cell(Seg, 0, 0, Text(TEXT("Segment"), 10, true, ColDim));
-	Cell(Seg, 1, 0, Text(TEXT("Know you"), 10, true, ColDim));
-	Cell(Seg, 2, 0, Text(TEXT("Reputation"), 10, true, ColDim));
+	HeaderCell(Seg, 0, TEXT("Segment"));
+	HeaderCell(Seg, 1, TEXT("Know you"));
+	HeaderCell(Seg, 2, TEXT("Reputation"));
 	for (int32 Si = 0; Si < static_cast<int32>(D.segments.size()); ++Si)
 	{
 		Cell(Seg, 0, Si + 1, Text(S(D.segments[static_cast<size_t>(Si)].name)));
 		Cell(Seg, 1, Si + 1, Text(Pct(B->awareness[static_cast<size_t>(Si)])));
 		Cell(Seg, 2, Si + 1, Text(Pct(B->reputation[static_cast<size_t>(Si)])));
 	}
-	Add(Box, Panel(Seg), 8.f);
+	Add(Box, Panel(Seg, TEXT("Customer segments"), TEXT("awareness and reputation by segment")), 10.f);
 
 	TSharedRef<SVerticalBox> Ads = Column();
-	Add(Ads, Text(TEXT("Advertising ") + TimeCost("ad_campaign", bUseAssistant) + TEXT(". Awareness fades without it."), 12, true));
 	for (int32 Ci = 0; Ci < static_cast<int32>(D.adChannels.size()); ++Ci)
 	{
 		const gp::AdChannelDef& Ch = D.adChannels[static_cast<size_t>(Ci)];
@@ -1385,10 +1653,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarketing()
 		Add(Ads, Text(FString::Printf(TEXT("Running: %s, %s a day until %s"), *S(D.adChannels[static_cast<size_t>(Ad.channel)].name), *MS(Ad.perDay),
 			*S(gp::formatDay(Ad.endDay))), 10, false, ColGood));
 	}
-	Add(Box, Panel(Ads), 8.f);
+	Add(Box, Panel(Ads, TEXT("Advertising"), TimeCost("ad_campaign", bUseAssistant) + TEXT("; awareness fades without it")), 10.f);
 
 	TSharedRef<SVerticalBox> Reviews = Column();
-	Add(Reviews, Text(TEXT("Latest reviews"), 12, true));
 	int32 Shown = 0;
 	for (auto It = B->reviews.rbegin(); It != B->reviews.rend() && Shown < 15; ++It, ++Shown)
 	{
@@ -1404,7 +1671,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarketing()
 	{
 		Add(Reviews, Text(TEXT("No reviews yet."), 10, false, ColDim));
 	}
-	Add(Box, Panel(Reviews), 8.f);
+	Add(Box, Panel(Reviews, TEXT("Latest reviews")), 10.f);
 	return Box;
 }
 
@@ -1417,7 +1684,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 	gp::World* W = Sim();
 	const gp::GameData& D = W->data;
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("City of Calder")));
+	Add(Box, Heading(TEXT("City map"), TEXT("Calder, about a million people in twelve districts. Brighter districts have more residents and jobs.")), 4.f);
 
 	double MaxPeople = 1.0;
 	for (const gp::DistrictDef& Dist : D.districts)
@@ -1435,8 +1702,6 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 		Md.Rent = static_cast<float>(Dist.rentMult);
 		Districts.Add(Md);
 	}
-	const FLinearColor TypeColors[] = {FLinearColor(0.95f, 0.55f, 0.75f), FLinearColor(0.85f, 0.65f, 0.35f), FLinearColor(0.45f, 0.80f, 0.65f),
-		FLinearColor(0.6f, 0.6f, 0.95f)};
 	TArray<FGrandPlanMapMarker> Markers;
 	TArray<int32> PerDistrict;
 	PerDistrict.Init(0, static_cast<int32>(D.districts.size()));
@@ -1449,28 +1714,29 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 		const gp::DistrictDef& Dist = D.districts[static_cast<size_t>(B.district)];
 		const int32 Slot = PerDistrict[B.district]++;
 		FGrandPlanMapMarker Mk;
-		Mk.X = static_cast<float>(Dist.x) - 0.35f + 0.1f * static_cast<float>(Slot % 8);
-		Mk.Y = static_cast<float>(Dist.y) + 0.05f + 0.1f * static_cast<float>(Slot / 8);
-		Mk.Color = TypeColors[B.type % UE_ARRAY_COUNT(TypeColors)];
+		Mk.X = static_cast<float>(Dist.x) - 0.34f + 0.075f * static_cast<float>(Slot % 10);
+		Mk.Y = static_cast<float>(Dist.y) - 0.02f + 0.08f * static_cast<float>(Slot / 10);
+		Mk.Color = GPStyle::TypeColor(B.type);
 		Mk.bHighlight = B.playerOwned;
 		Markers.Add(Mk);
 	}
-	Add(Box, SNew(SBox).HeightOverride(420.f)[SNew(SGrandPlanCityMap).Districts(Districts).Markers(Markers)], 8.f);
-	TSharedRef<SHorizontalBox> Legend = SNew(SHorizontalBox);
+	TSharedRef<SWrapBox> Legend = SNew(SWrapBox).UseAllottedSize(true);
 	for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
 	{
-		AddRow(Legend, Text(TEXT("# ") + S(D.types[static_cast<size_t>(T)].name), 10, true, TypeColors[T % UE_ARRAY_COUNT(TypeColors)]), 16.f);
+		Legend->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Pill(S(D.types[static_cast<size_t>(T)].name), GPStyle::TypeColor(T))];
 	}
-	AddRow(Legend, Text(TEXT("Large marker with a white edge: yours"), 10, false, ColDim));
-	Add(Box, Legend);
+	Legend->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Pill(TEXT("Yours: large dot with a white edge"), FLinearColor::White)];
+	TSharedRef<SVerticalBox> MapBox = Column();
+	Add(MapBox, SNew(SBox).HeightOverride(480.f)[SNew(SGrandPlanCityMap).Districts(Districts).Markers(Markers)], 0.f);
+	Add(MapBox, Legend, 10.f);
+	Add(Box, Panel(MapBox), 10.f);
 
 	TSharedRef<SVerticalBox> Sale = Column();
-	Add(Sale, Text(TEXT("Businesses for sale (comes with staff, stock, lease and any debts) ") + TimeCost("buy_business"), 12, true));
 	TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
 	const TCHAR* Headers[] = {TEXT("Name"), TEXT("Type"), TEXT("District"), TEXT("Sales, last 30 days"), TEXT("Asking"), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
 	{
-		Cell(Grid, C, 0, Text(Headers[C], 10, true, ColDim));
+		HeaderCell(Grid, C, Headers[C]);
 	}
 	int32 Row = 0;
 	for (const gp::Id Bid : W->businessesForSale())
@@ -1496,7 +1762,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 	}
 	Add(Sale, Grid);
 	Add(Sale, Para(TEXT("Buying uses your personal account. Borrow personally on the Banking screen first."), ColDim, 10));
-	Add(Box, Panel(Sale), 8.f);
+	Add(Box, Panel(Sale, TEXT("Businesses for sale"), TEXT("comes with staff, stock, lease and any debts ") + TimeCost("buy_business")), 10.f);
 	return Box;
 }
 
@@ -1508,39 +1774,43 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildInbox()
 {
 	gp::World* W = Sim();
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("Inbox")));
+	Add(Box, Heading(TEXT("Inbox"), TEXT("Decisions and letters. Anything you do not answer gets the default at its deadline.")), 4.f);
 	int32 Shown = 0;
 	for (auto It = W->inbox.rbegin(); It != W->inbox.rend() && Shown < 60; ++It, ++Shown)
 	{
 		const gp::InboxItem& Item = *It;
-		TSharedRef<SVerticalBox> Card = Column();
-		Add(Card, Text(S(Item.title), 12, true, Item.resolved ? ColText : ColWarn));
-		Add(Card, Para(S(Item.body), ColDim, 10));
+		const bool bOpen = !Item.resolved && !Item.options.empty();
+		TSharedRef<SVerticalBox> ItemBox = Column();
+		TSharedRef<SHorizontalBox> TitleRow = HBox();
+		AddFill(TitleRow, Text(S(Item.title), 12, true, FLinearColor::White));
+		AddRow(TitleRow, bOpen ? Pill(TEXT("Needs a decision"), GPStyle::Warn) : Pill(S(gp::isoDay(Item.day)), GPStyle::Faint), 0.f);
+		Add(ItemBox, TitleRow, 0.f);
+		Add(ItemBox, Para(S(Item.body), ColDim, 10), 6.f);
 		if (!Item.options.empty())
 		{
 			if (Item.resolved)
 			{
-				Add(Card, Text(TEXT("Decided: ") + S(Item.options[static_cast<size_t>(FMath::Max(0, Item.choice))]), 10, false, ColGood));
+				Add(ItemBox, Text(TEXT("Decided: ") + S(Item.options[static_cast<size_t>(FMath::Max(0, Item.choice))]), 10, false, ColGood));
 			}
 			else
 			{
-				TSharedRef<SHorizontalBox> Options = SNew(SHorizontalBox);
+				TSharedRef<SHorizontalBox> Options = HBox();
 				for (int32 O = 0; O < static_cast<int32>(Item.options.size()); ++O)
 				{
 					const gp::Id ItemId = Item.id;
-					AddRow(Options, Button(S(Item.options[static_cast<size_t>(O)]), [this, ItemId, O]() { Run(Sim()->answerInbox(ItemId, O)); }));
+					AddRow(Options, Btn(S(Item.options[static_cast<size_t>(O)]), [this, ItemId, O]() { Run(Sim()->answerInbox(ItemId, O)); },
+						O == 0 ? GPStyle::EButton::Primary : GPStyle::EButton::Secondary));
 				}
-				AddRow(Options, Text(FString::Printf(TEXT("If you do not answer by %s's midnight run: %s"), *S(gp::formatDay(Item.deadline)),
-					*S(Item.options[static_cast<size_t>(Item.defaultOption)])), 10, false, ColDim));
-				Add(Card, Options);
+				Add(ItemBox, Options, 8.f);
+				Add(ItemBox, Text(FString::Printf(TEXT("If you do not answer by %s's midnight run: %s"), *S(gp::formatDay(Item.deadline)),
+					*S(Item.options[static_cast<size_t>(Item.defaultOption)])), 9, false, ColDim));
 			}
 		}
-		Add(Card, Text(S(gp::formatDay(Item.day)), 9, false, ColDim));
-		Add(Box, Panel(Card), 6.f);
+		Add(Box, Panel(ItemBox), 8.f);
 	}
 	if (Shown == 0)
 	{
-		Add(Box, Para(TEXT("Your inbox is empty."), ColDim));
+		Add(Box, Panel(Para(TEXT("Your inbox is empty."), ColDim)));
 	}
 	return Box;
 }
@@ -1549,13 +1819,25 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildNews()
 {
 	gp::World* W = Sim();
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("News feed")));
+	Add(Box, Heading(TEXT("News feed"), TEXT("Openings, closures, rivals, the economy and the monthly market reports.")), 4.f);
+	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(2, 1.f);
+	HeaderRow(Grid, {TEXT("Date"), TEXT("Topic"), TEXT("")});
 	int32 Shown = 0;
-	for (auto It = W->news.rbegin(); It != W->news.rend() && Shown < 100; ++It, ++Shown)
+	for (auto It = W->news.rbegin(); It != W->news.rend() && Shown < 150; ++It)
 	{
-		Add(Box, Para(FString::Printf(TEXT("%s  [%s]  %s"), *S(gp::isoDay(It->day)), *S(It->category), *S(It->text)), ColText, 10), 2.f);
+		++Shown;
+		const FString Category = S(It->category);
+		FLinearColor Tone = GPStyle::Accent;
+		if (Category == TEXT("Closures")) Tone = GPStyle::Bad;
+		else if (Category == TEXT("Openings") || Category == TEXT("Milestone")) Tone = GPStyle::Good;
+		else if (Category == TEXT("Rivals")) Tone = GPStyle::Warn;
+		else if (Category == TEXT("Economy") || Category == TEXT("Market")) Tone = FLinearColor::FromSRGBColor(FColor(170, 130, 255));
+		Cell(Grid, 0, Shown, Text(S(gp::isoDay(It->day)), 10, false, ColDim));
+		Cell(Grid, 1, Shown, Pill(Category, Tone));
+		Cell(Grid, 2, Shown, Para(S(It->text), ColText, 10));
 	}
-	return Panel(Box);
+	Add(Box, Panel(Grid), 10.f);
+	return Box;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1565,14 +1847,14 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildNews()
 TSharedRef<SWidget> SGrandPlanRoot::BuildDev()
 {
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("Dev controls (not in shipping builds)")));
+	Add(Box, Heading(TEXT("Dev controls"), TEXT("Development builds only.")), 4.f);
 	Add(Box, Para(TEXT("Running midnight early moves the world ahead of the real calendar. The real clock then waits until the calendar catches up before it runs the next midnight."), ColDim, 10));
-	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
-	AddRow(Row, Button(TEXT("Run midnight now"), [this]() { if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->DevRunMidnights(1); }));
-	AddRow(Row, Button(TEXT("Fast-forward 7 days"), [this]() { if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->DevRunMidnights(7); }));
-	AddRow(Row, Button(TEXT("Fast-forward 30 days"), [this]() { if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->DevRunMidnights(30); }));
-	AddRow(Row, Button(TEXT("Save now"), [this]() { if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->SaveNow(); }));
-	Add(Box, Row);
+	TSharedRef<SHorizontalBox> DevRow = HBox();
+	AddRow(DevRow, PrimaryButton(TEXT("Run midnight now"), [this]() { if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->DevRunMidnights(1); }));
+	AddRow(DevRow, Button(TEXT("Fast-forward 7 days"), [this]() { if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->DevRunMidnights(7); }));
+	AddRow(DevRow, Button(TEXT("Fast-forward 30 days"), [this]() { if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->DevRunMidnights(30); }));
+	AddRow(DevRow, Button(TEXT("Save now"), [this]() { if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->SaveNow(); }));
+	Add(Box, DevRow, 10.f);
 	TSharedRef<SHorizontalBox> Reset = SNew(SHorizontalBox);
 	AddRow(Reset, Text(TEXT("Type NEW to replace this city with a new one:")));
 	AddRow(Reset, Input(TEXT("dev_new"), TEXT(""), 70.f));
