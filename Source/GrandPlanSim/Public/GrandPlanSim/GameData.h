@@ -201,7 +201,7 @@ struct EventDef {
 };
 
 // A big purchase: a vehicle or a major piece of equipment (assets.csv).
-struct AssetDef {
+struct GP_API AssetDef {
     std::string id;
     std::string name;
     std::string kind;            // vehicle, equipment
