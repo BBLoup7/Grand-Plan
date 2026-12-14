@@ -215,6 +215,7 @@ void SGrandPlanRoot::Rebuild()
 	{
 		ContentArea->SetContent(
 			SNew(SScrollBox)
+			.AlwaysShowScrollbar(true)
 			+ SScrollBox::Slot().Padding(FMargin(0.f, 0.f, 8.f, 24.f))
 			[
 				BuildScreen()
@@ -277,6 +278,19 @@ double SGrandPlanRoot::InputNumber(const FString& Key) const
 TSharedRef<SWidget> SGrandPlanRoot::Panel(TSharedRef<SWidget> Content, const FString& Title, const FString& Hint) const
 {
 	return Card(Content, Title, Hint);
+}
+
+namespace
+{
+	// One colour per news category, shared by the News screen and the side panel.
+	FLinearColor NewsTone(const FString& Category)
+	{
+		if (Category == TEXT("Closures")) return GPStyle::Bad;
+		if (Category == TEXT("Openings") || Category == TEXT("Milestone")) return GPStyle::Good;
+		if (Category == TEXT("Rivals")) return GPStyle::Warn;
+		if (Category == TEXT("Economy") || Category == TEXT("Market")) return FLinearColor::FromSRGBColor(FColor(170, 130, 255));
+		return GPStyle::Accent;
+	}
 }
 
 FString SGrandPlanRoot::TimeCost(const char* ActionId, bool bViaAssistant) const
@@ -559,7 +573,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
 	for (auto It = W->news.rbegin(); It != W->news.rend() && NewsShown < 7; ++It, ++NewsShown)
 	{
 		TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox);
-		Line->AddSlot().AutoWidth().VAlign(VAlign_Top).Padding(FMargin(0.f, 1.f, 8.f, 0.f))[Pill(S(It->category), GPStyle::Accent)];
+		Line->AddSlot().AutoWidth().VAlign(VAlign_Top).Padding(FMargin(0.f, 1.f, 8.f, 0.f))[Pill(S(It->category), NewsTone(S(It->category)))];
 		Line->AddSlot().FillWidth(1.f)[Para(S(It->text), ColDim, 10)];
 		Add(NewsBox, Line, 6.f);
 	}
@@ -1829,11 +1843,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildNews()
 	{
 		++Shown;
 		const FString Category = S(It->category);
-		FLinearColor Tone = GPStyle::Accent;
-		if (Category == TEXT("Closures")) Tone = GPStyle::Bad;
-		else if (Category == TEXT("Openings") || Category == TEXT("Milestone")) Tone = GPStyle::Good;
-		else if (Category == TEXT("Rivals")) Tone = GPStyle::Warn;
-		else if (Category == TEXT("Economy") || Category == TEXT("Market")) Tone = FLinearColor::FromSRGBColor(FColor(170, 130, 255));
+		const FLinearColor Tone = NewsTone(Category);
 		Cell(Grid, 0, Shown, Text(S(gp::isoDay(It->day)), 10, false, ColDim));
 		Cell(Grid, 1, Shown, Pill(Category, Tone));
 		Cell(Grid, 2, Shown, Para(S(It->text), ColText, 10));

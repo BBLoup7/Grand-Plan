@@ -254,6 +254,8 @@ CommandResult World::scoutBusiness(Id id, bool viaAssistant) {
 
 void World::publishMonthlyReports(Day today) {
     if (dayOfMonthOf(today) != 1) return;
+    // Month-on-month needs two full months of trading history behind it.
+    if (today - startDay < 60) return;
     struct Move {
         int type;
         double change;

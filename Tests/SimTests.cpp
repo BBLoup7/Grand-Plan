@@ -110,6 +110,7 @@ void testWorldCreation() {
     bool everyoneStaffed = true;
     bool everyoneHoused = true;
     for (const Business& b : w.businesses) {
+        if (b.state != BizState::Open) continue;  // the warm-up can close a few
         everyoneStaffed = everyoneStaffed && b.staff.size() >= 2;
         everyoneHoused = everyoneHoused && b.space != kNoId && w.spaces[static_cast<size_t>(b.space)].tenant == b.id;
     }

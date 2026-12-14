@@ -80,7 +80,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarket()
 	Tiles.Add(Tile(TEXT("Consumer spending"), SignedPct(W->macro.spending - 1.0), TEXT("vs a normal year"), GPStyle::Muted, TrendColor(W->macro.spending - 1.0)));
 	Add(Box, TileRow(Tiles), 12.f);
 
-	TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
 	HeaderRow(Grid, {TEXT("Industry"), TEXT("Open"), TEXT("New / closed (90d)"), TEXT("Sales per business"), TEXT("30-day trend"), TEXT("Prices"),
 		TEXT("Rating"), TEXT("For sale"), TEXT("Follows economy"), TEXT("Your share"), TEXT("")});
 	int32 RowIndex = 0;
@@ -219,7 +219,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
 	HeaderRow(Grid, {TEXT("Business"), TEXT("District"), TEXT("Age"), TEXT("Staff"), TEXT("Prices"), TEXT("Rating"), TEXT("Sales, 30 days (est.)"), TEXT("Status"), TEXT("")});
 	// Fixed widths for every column but the name, so opening a scout report never shifts the table.
-	static const float ColW[9] = {0.f, 120.f, 70.f, 50.f, 80.f, 110.f, 150.f, 160.f, 110.f};
+	static const float ColW[9] = {0.f, 120.f, 70.f, 50.f, 80.f, 110.f, 150.f, 160.f, 140.f};
 	auto DCell = [&Grid](int32 Col, int32 Row, const TSharedRef<SWidget>& Widget)
 	{
 		if (Col == 0)

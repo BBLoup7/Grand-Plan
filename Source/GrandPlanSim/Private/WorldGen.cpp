@@ -307,10 +307,24 @@ Id World::generateAiBusiness(Rng& rng, int type, Id spaceId) {
     auto it = data.businessNameSuffixes.find(t.id);
     if (it != data.businessNameSuffixes.end() && !it->second.empty()) suffixes = &it->second;
     const std::string suffix = suffixes ? (*suffixes)[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(suffixes->size()) - 1))] : t.name;
-    if (rng.chance(0.5)) {
-        b.name = data.lastNames[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(data.lastNames.size()) - 1))] + " " + suffix;
-    } else {
-        b.name = data.districts[static_cast<size_t>(b.district)].name + " " + suffix;
+    // Names stay unique across the city's history so news never reads as the same shop twice.
+    auto nameTaken = [this](const std::string& n) {
+        for (const Business& o : businesses) {
+            if (o.name == n) return true;
+        }
+        return false;
+    };
+    for (int attempt = 0; attempt < 12; ++attempt) {
+        if (rng.chance(0.5)) {
+            b.name = data.lastNames[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(data.lastNames.size()) - 1))] + " " + suffix;
+        } else {
+            b.name = data.districts[static_cast<size_t>(b.district)].name + " " + suffix;
+        }
+        if (!nameTaken(b.name)) break;
+    }
+    if (nameTaken(b.name)) {
+        const std::string base = b.name;
+        for (int n = 2; nameTaken(b.name); ++n) b.name = base + " " + std::to_string(n);
     }
 
     initProducts(b);
