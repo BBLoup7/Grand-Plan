@@ -902,7 +902,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 		}
 		int32 FreeSpaces = 0;
 		int32 Ready = 0;
-		for (const gp::Id Sid : W->vacantSpaces(Type.spaceType))
+		for (const gp::Id Sid : W->vacantSpacesFor(PlanType))
 		{
 			if (W->spaces[static_cast<size_t>(Sid)].district != Di)
 			{
@@ -930,7 +930,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 		TSharedRef<SGridPanel> SGrid = SNew(SGridPanel);
 		HeaderRow(SGrid, {TEXT(""), TEXT("Size"), TEXT("Rent a month"), TEXT("Build-out"), TEXT("Landlord")});
 		int32 SRow = 0;
-		for (const gp::Id Sid : W->vacantSpaces(Type.spaceType))
+		for (const gp::Id Sid : W->vacantSpacesFor(PlanType))
 		{
 			const gp::Space& Sp = W->spaces[static_cast<size_t>(Sid)];
 			if (Sp.district != PlanDistrict)
@@ -985,6 +985,10 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 		CostTiles.Add(Tile(TEXT("Deposit"), MS(Cost.deposit), TEXT("two months of rent")));
 		CostTiles.Add(Tile(TEXT("Permits, stock, insurance"), MS(Cost.permits + Cost.firstStock + Cost.insurance)));
 		Add(Kit, TileRow(CostTiles), 12.f);
+		if (!Cost.kitNote.empty())
+		{
+			Add(Kit, Para(S(Cost.kitNote) + (Cost.usedKitCredit > 0 ? FString::Printf(TEXT(" You get %s back."), *MS(Cost.usedKitCredit)) : FString()), ColGood, 10), 8.f);
+		}
 		TSharedRef<SHorizontalBox> NameRow = HBox();
 		AddRow(NameRow, Text(TEXT("Name"), 11, false, ColDim));
 		AddRow(NameRow, Input(TEXT("plan_name"), TEXT("My ") + S(Type.name), 260.f));
@@ -2300,52 +2304,236 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 	gp::World* W = Sim();
 	const gp::GameData& D = W->data;
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("City map"), TEXT("Calder, about a million people in twelve districts. Brighter districts have more residents and jobs.")), 4.f);
+	Add(Box, Heading(TEXT("City plan"), TEXT("Calder, lot by lot. Zoning decides what can go where; more homes nearby means more customers.")), 4.f);
 
-	double MaxPeople = 1.0;
-	for (const gp::DistrictDef& Dist : D.districts)
+	const int32 SelLot = Inputs.Contains(TEXT("city_lot")) ? FCString::Atoi(*Inputs.FindRef(TEXT("city_lot"))) : -1;
+	const int32 Zoom = Inputs.Contains(TEXT("city_zoom")) ? FCString::Atoi(*Inputs.FindRef(TEXT("city_zoom"))) : 2;
+	const float CellPx = Zoom <= 1 ? 12.f : (Zoom == 2 ? 18.f : 28.f);
+
+	double MaxHomes = 1.0;
+	for (const gp::Lot& L : W->lots)
 	{
-		MaxPeople = FMath::Max(MaxPeople, Dist.residents + Dist.jobs);
+		MaxHomes = FMath::Max(MaxHomes, L.households);
 	}
-	TArray<FGrandPlanMapDistrict> Districts;
+	TArray<FGrandPlanLot> MapLots;
+	for (const gp::Lot& L : W->lots)
+	{
+		FGrandPlanLot Ml;
+		Ml.Id = L.id;
+		Ml.GX = L.gx;
+		Ml.GY = L.gy;
+		Ml.Zone = static_cast<int32>(L.zone);
+		Ml.Density = static_cast<float>(L.households / MaxHomes);
+		Ml.bMine = L.owner == gp::kPlayerLandlord;
+		Ml.bForSale = L.forSale && L.owner != gp::kPlayerLandlord;
+		Ml.bSelected = L.id == SelLot;
+		for (const gp::Id Sid : L.units)
+		{
+			const gp::Space& Sp = W->spaces[static_cast<size_t>(Sid)];
+			FLinearColor C(0.30f, 0.32f, 0.36f, 1.f);
+			if (Sp.tenant != gp::kNoId)
+			{
+				const gp::Business& T = W->businesses[static_cast<size_t>(Sp.tenant)];
+				C = GPStyle::TypeColor(T.type);
+				Ml.bMyBusiness = Ml.bMyBusiness || T.playerOwned;
+			}
+			Ml.Units.Add(C);
+			Ml.UnitBuilding.Add(Sp.readyDay > W->today());
+		}
+		MapLots.Add(Ml);
+	}
+	TArray<FGrandPlanMapDistrict> Names;
 	for (const gp::DistrictDef& Dist : D.districts)
 	{
 		FGrandPlanMapDistrict Md;
 		Md.X = static_cast<float>(Dist.x);
 		Md.Y = static_cast<float>(Dist.y);
 		Md.Name = S(Dist.name);
-		Md.Density = static_cast<float>((Dist.residents + Dist.jobs) / MaxPeople);
-		Md.Rent = static_cast<float>(Dist.rentMult);
-		Districts.Add(Md);
+		Names.Add(Md);
 	}
-	TArray<FGrandPlanMapMarker> Markers;
-	TArray<int32> PerDistrict;
-	PerDistrict.Init(0, static_cast<int32>(D.districts.size()));
-	for (const gp::Business& B : W->businesses)
-	{
-		if (B.state == gp::BizState::Bankrupt)
-		{
-			continue;
-		}
-		const gp::DistrictDef& Dist = D.districts[static_cast<size_t>(B.district)];
-		const int32 Slot = PerDistrict[B.district]++;
-		FGrandPlanMapMarker Mk;
-		Mk.X = static_cast<float>(Dist.x) - 0.34f + 0.075f * static_cast<float>(Slot % 10);
-		Mk.Y = static_cast<float>(Dist.y) - 0.02f + 0.08f * static_cast<float>(Slot / 10);
-		Mk.Color = GPStyle::TypeColor(B.type);
-		Mk.bHighlight = B.playerOwned;
-		Markers.Add(Mk);
-	}
+
+	// Legend and zoom
 	TSharedRef<SWrapBox> Legend = SNew(SWrapBox).UseAllottedSize(true);
-	for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
+	auto LegendPill = [&Legend](const FString& Label, const FLinearColor& C)
 	{
-		Legend->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Pill(S(D.types[static_cast<size_t>(T)].name), GPStyle::TypeColor(T))];
+		Legend->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Pill(Label, C)];
+	};
+	LegendPill(TEXT("Homes (brighter = denser)"), FLinearColor(0.75f, 0.55f, 0.38f, 1.f));
+	LegendPill(TEXT("Commercial"), FLinearColor(0.40f, 0.60f, 0.95f, 1.f));
+	LegendPill(TEXT("Mixed-use: shops under apartments"), FLinearColor(0.70f, 0.52f, 0.95f, 1.f));
+	LegendPill(TEXT("Industrial"), FLinearColor(0.85f, 0.80f, 0.40f, 1.f));
+	LegendPill(TEXT("Park"), FLinearColor(0.40f, 0.80f, 0.45f, 1.f));
+	LegendPill(TEXT("Grey unit = vacant, amber = being built"), GPStyle::Muted);
+	LegendPill(TEXT("White edge = yours, green edge = your business, $ = for sale"), FLinearColor::White);
+	TSharedRef<SHorizontalBox> ZoomRow = HBox();
+	AddRow(ZoomRow, Text(TEXT("Zoom"), 10, false, ColDim), 6.f);
+	for (int32 Z = 1; Z <= 3; ++Z)
+	{
+		AddRow(ZoomRow, Btn(Z == 1 ? TEXT("Whole city") : (Z == 2 ? TEXT("Normal") : TEXT("Close")), [this, Z]() { Inputs.Add(TEXT("city_zoom"), FString::FromInt(Z)); bNeedsRebuild = true; },
+			Z == Zoom ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost), 4.f);
 	}
-	Legend->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Pill(TEXT("Yours: large dot with a white edge"), FLinearColor::White)];
+
 	TSharedRef<SVerticalBox> MapBox = Column();
-	Add(MapBox, SNew(SBox).HeightOverride(480.f)[SNew(SGrandPlanCityMap).Districts(Districts).Markers(Markers)], 0.f);
-	Add(MapBox, Legend, 10.f);
-	Add(Box, Panel(MapBox), 10.f);
+	Add(MapBox, ZoomRow, 6.f);
+	Add(MapBox, SNew(SScrollBox).Orientation(Orient_Horizontal)
+		+ SScrollBox::Slot()
+		[
+			SNew(SGrandPlanLotMap).Lots(MapLots).Districts(Names).Cell(CellPx).Columns(W->mapWidth()).Rows(W->mapHeight()).BlockSide(gp::kLotsPerSide)
+			.OnPick([this](int32 LotId) { Inputs.Add(TEXT("city_lot"), FString::FromInt(LotId)); bNeedsRebuild = true; })
+		], 8.f);
+	Add(MapBox, Legend, 4.f);
+
+	// The selected lot
+	TSharedRef<SVerticalBox> Info = Column();
+	if (SelLot < 0 || SelLot >= static_cast<int32>(W->lots.size()))
+	{
+		Add(Info, Para(TEXT("Click a lot on the map to see what is there, who owns it, and what you can do with it."), ColDim, 10));
+	}
+	else
+	{
+		const gp::Lot& L = W->lots[static_cast<size_t>(SelLot)];
+		const gp::DistrictDef& Dist = D.districts[static_cast<size_t>(L.district)];
+		Add(Info, Text(FString::Printf(TEXT("%s lot in %s"), ANSI_TO_TCHAR(gp::zoneName(L.zone)), *S(Dist.name)), 13, true, FLinearColor::White), 2.f);
+		Add(Info, Text(FString::Printf(TEXT("%s sq ft of land, rent level x%.1f"), *Num(L.landSqft), Dist.rentMult), 10, false, ColDim), 8.f);
+		if (L.zone == gp::Zone::Residential)
+		{
+			Add(Info, Para(FString::Printf(TEXT("About %s households live here. Homes are not for sale to you; they are your customers. Districts with more homes send more people to nearby shops."),
+				*Num(L.households)), ColText, 10));
+		}
+		else if (L.zone == gp::Zone::Park)
+		{
+			Add(Info, Para(TEXT("A public park."), ColText, 10));
+		}
+		else
+		{
+			FString Allowed;
+			for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
+			{
+				if (W->typeAllowedIn(T, L.zone))
+				{
+					Allowed += (Allowed.IsEmpty() ? TEXT("") : TEXT(", ")) + S(D.types[static_cast<size_t>(T)].name);
+				}
+			}
+			Add(Info, Para(TEXT("Zoning allows: ") + Allowed + TEXT("."), ColDim, 10), 6.f);
+			const bool bMine = L.owner == gp::kPlayerLandlord;
+			const gp::Money Price = W->lotPrice(L);
+			Add(Info, Text(bMine ? FString(TEXT("Owner: you")) : FString::Printf(TEXT("Owner: %s"), *S(W->landlords[static_cast<size_t>(FMath::Max<int64>(0, L.owner))].name)),
+				10, true), 2.f);
+			Add(Info, Text(FString::Printf(TEXT("Value about %s"), *M(Price)), 10, false, ColDim), 6.f);
+			if (!bMine && L.forSale)
+			{
+				Add(Info, Button(FString::Printf(TEXT("Buy it for %s "), *MS(Price)) + TimeCost("buy_lot"), [this, SelLot]() { Run(Sim()->buyLot(SelLot)); },
+					W->personalCash() >= Price), 6.f);
+				Add(Info, Para(TEXT("Paid from your personal account. You become the landlord: tenants pay you rent on the 1st."), ColDim, 9), 6.f);
+			}
+			else if (!bMine)
+			{
+				Add(Info, Para(TEXT("Not for sale right now. Owners list properties from time to time."), ColDim, 10), 6.f);
+			}
+			if (bMine)
+			{
+				TSharedRef<SWrapBox> BuildRow = SNew(SWrapBox).UseAllottedSize(true);
+				const TArray<FString> Kinds = L.zone == gp::Zone::Industrial ? TArray<FString>{TEXT("industrial")} : TArray<FString>{TEXT("retail"), TEXT("restaurant")};
+				for (const FString& K : Kinds)
+				{
+					const double UnitSqft = K == TEXT("industrial") ? 4000.0 : (K == TEXT("restaurant") ? 1600.0 : 1500.0);
+					const std::string KindStd = Std(K);
+					BuildRow->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(FString::Printf(TEXT("Build a %s unit, %s"), *K, *MS(W->constructionCost(KindStd, UnitSqft))),
+						[this, SelLot, KindStd]() { Run(Sim()->buildOnLot(SelLot, 1, KindStd)); }, GPStyle::EButton::Secondary)];
+				}
+				Add(Info, BuildRow, 4.f);
+				Add(Info, Para(TEXT("Construction takes about 75 days. Buildings may cover 60% of the lot. Property tax is about 1.2% of the value a year."), ColDim, 9), 6.f);
+			}
+			// Units
+			for (const gp::Id Sid : L.units)
+			{
+				const gp::Space& Sp = W->spaces[static_cast<size_t>(Sid)];
+				TSharedRef<SVerticalBox> Unit = Column();
+				FString Head = FString::Printf(TEXT("%s unit, %s sq ft, $%.2f/sq ft a year"), *S(Sp.kind), *Num(Sp.sqft), Sp.rentPerSqftYear);
+				Add(Unit, Text(Head, 10, true), 2.f);
+				if (Sp.readyDay > W->today())
+				{
+					Add(Unit, Text(TEXT("Under construction until ") + S(gp::isoDay(Sp.readyDay)), 10, false, GPStyle::Warn), 2.f);
+				}
+				else if (Sp.tenant != gp::kNoId)
+				{
+					const gp::Business& T = W->businesses[static_cast<size_t>(Sp.tenant)];
+					Add(Unit, Text(FString::Printf(TEXT("%s (%s)%s"), *S(T.name), *S(D.types[static_cast<size_t>(T.type)].name), T.playerOwned ? TEXT(", yours") : TEXT("")), 10, false,
+						T.playerOwned ? ColGood : ColText), 2.f);
+				}
+				else
+				{
+					FString Fitted = TEXT("Vacant.");
+					if (Sp.fittedType >= 0)
+					{
+						Fitted += FString::Printf(TEXT(" Equipment left: %s tier %d at %.0f%%."), *S(D.types[static_cast<size_t>(Sp.fittedType)].name), Sp.fittedTier, Sp.fittedCondition * 100.0);
+					}
+					else if (Sp.lastType >= 0)
+					{
+						Fitted += FString::Printf(TEXT(" Built out for a %s."), *S(D.types[static_cast<size_t>(Sp.lastType)].name));
+					}
+					Add(Unit, Text(Fitted, 10, false, ColDim), 4.f);
+					TSharedRef<SWrapBox> Acts = SNew(SWrapBox).UseAllottedSize(true);
+					// Plan a new business here: pick the first type the space fits.
+					int32 FirstFit = -1;
+					for (int32 T = 0; T < static_cast<int32>(D.types.size()) && FirstFit < 0; ++T)
+					{
+						if (W->spaceFits(T, Sid))
+						{
+							FirstFit = Sp.fittedType >= 0 && W->spaceFits(Sp.fittedType, Sid) ? Sp.fittedType : T;
+						}
+					}
+					if (FirstFit >= 0)
+					{
+						Acts->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(TEXT("Plan a business here"), [this, Sid, FirstFit, LotDistrict = L.district]()
+						{
+							PlanType = FirstFit;
+							PlanDistrict = LotDistrict;
+							PlanSpace = Sid;
+							SelectedBusiness = -2;
+							Screen = EGrandPlanScreen::Business;
+							bNeedsRebuild = true;
+						}, GPStyle::EButton::Secondary)];
+					}
+					for (const gp::Id Mine : W->playerBusinesses())
+					{
+						const gp::Business& Mb = W->businesses[static_cast<size_t>(Mine)];
+						if (!W->spaceFits(Mb.type, Sid) || (Mb.state != gp::BizState::Open && Mb.state != gp::BizState::Setup))
+						{
+							continue;
+						}
+						const FString QuoteKey = FString::Printf(TEXT("move_%d_%d"), Mine, Sid);
+						const bool bOpen = Inputs.Contains(QuoteKey);
+						Acts->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(TEXT("Move ") + S(Mb.name) + TEXT(" here"), [this, QuoteKey, bOpen]()
+						{
+							if (bOpen) { Inputs.Remove(QuoteKey); } else { Inputs.Add(QuoteKey, TEXT("1")); }
+							bNeedsRebuild = true;
+						}, bOpen ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost)];
+						if (bOpen)
+						{
+							const std::vector<gp::MoveQuote> Quotes = W->quoteMoves(Mine, Sid);
+							TSharedRef<SVerticalBox> QBox = Column();
+							Add(QBox, Text(TEXT("Moving quotes"), 10, true), 2.f);
+							for (int32 Qi = 0; Qi < static_cast<int32>(Quotes.size()); ++Qi)
+							{
+								const gp::MoveQuote& Q = Quotes[static_cast<size_t>(Qi)];
+								Add(QBox, Btn(FString::Printf(TEXT("%s: %s, closed %d days, %.0f%% careful"), *S(Q.name), *M(Q.price), Q.days, Q.reliability * 100.0),
+									[this, Mine, Sid, Qi, QuoteKey]() { Run(Sim()->relocate(Mine, Sid, Qi)); Inputs.Remove(QuoteKey); }, GPStyle::EButton::Ghost), 2.f);
+							}
+							Add(Unit, QBox, 4.f);
+						}
+					}
+					Add(Unit, Acts, 0.f);
+				}
+				Add(Info, Panel(Unit), 6.f);
+			}
+		}
+	}
+
+	TSharedRef<SHorizontalBox> Split = HBox();
+	Split->AddSlot().FillWidth(1.f)[Panel(MapBox)];
+	Split->AddSlot().AutoWidth().Padding(FMargin(10.f, 0.f, 0.f, 0.f))[SNew(SBox).WidthOverride(380.f)[Panel(Info, TEXT("Selected lot"))]];
+	Add(Box, Split, 10.f);
 
 	TSharedRef<SVerticalBox> Sale = Column();
 	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);

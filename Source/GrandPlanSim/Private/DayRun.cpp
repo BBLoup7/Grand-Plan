@@ -30,6 +30,7 @@ public:
             if (!b.playerOwned && b.state == BizState::Open) aiDecide(b);
         }
         maybeNewEntrants();
+        settleProperty();
         changeOwners();
         checkSolvency();
         generateCandidates();
@@ -43,6 +44,35 @@ public:
     }
 
 private:
+    // Property: buildings finish, owners pay property tax, and listings come and go.
+    void settleProperty() {
+        for (Lot& lot : world.lots) {
+            if (lot.owner == kPlayerLandlord && lot.buildingReady == today && !lot.units.empty()) {
+                world.addInbox("note", "Your new building is finished",
+                               "The units on your lot in " + d.districts[static_cast<size_t>(lot.district)].name +
+                                   " are ready to lease. Open a business there or wait for a tenant.",
+                               {}, 0, today);
+            }
+        }
+        if (dayOfMonthOf(today) != 1) return;
+        Money tax = 0;
+        for (Lot& lot : world.lots) {
+            if (lot.owner == kPlayerLandlord) {
+                tax += world.lotPrice(lot) * 12 / 10000; // 1.2% a year, paid monthly
+            } else if (lot.zone == Zone::Commercial || lot.zone == Zone::MixedUse || lot.zone == Zone::Industrial) {
+                if (lot.units.empty()) lot.forSale = true;          // empty land is always on the market
+                else if (lot.forSale) lot.forSale = !rng.chance(0.3);
+                else lot.forSale = rng.chance(0.04);
+            }
+        }
+        if (tax > 0) {
+            if (world.personalCash() < tax) world.drawPersonalCredit(tax - world.personalCash());
+            world.player.ledger.post(today, "Property tax", {{Account::OtherExpense, tax}, {Account::Cash, -tax}});
+        }
+        // Vacant player-owned units find tenants over time (handled by new entrants) and
+        // tenants' rent arrives with their rent payments on the 1st.
+    }
+
     World& world;
     const GameData& d;
     Day today;
@@ -378,6 +408,9 @@ private:
 
         if (dom == 1) {
             world.payFromBusiness(b, b.monthlyRent, Account::Rent, "Rent");
+            if (b.space >= 0 && world.spaces[static_cast<size_t>(b.space)].landlord == kPlayerLandlord) {
+                world.player.ledger.post(today, "Rent from " + b.name, {{Account::Cash, b.monthlyRent}, {Account::Revenue, -b.monthlyRent}});
+            }
             world.payFromBusiness(b, toCents(t.insurancePerMonth), Account::Insurance, "Insurance");
         }
         if (dom == 20) {
@@ -1033,7 +1066,7 @@ private:
             const double ratio = total / days / (d.types[t].typicalRevenue / 365.0);
             const double monthly = clampValue(0.22 * ratio * ratio * ratio * conf, 0.0, 1.0);
             if (!rng.chance(monthly / 30.0)) continue;
-            std::vector<Id> free = world.vacantSpaces(d.types[t].spaceType);
+            std::vector<Id> free = world.vacantSpacesFor(static_cast<int>(t));
             if (free.empty()) continue;
             const Id spaceId = free[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(free.size()) - 1))];
             const Id id = world.generateAiBusiness(rng, static_cast<int>(t), spaceId);
@@ -1152,6 +1185,10 @@ private:
         b.staff.clear();
         world.spaces[static_cast<size_t>(b.space)].tenant = kNoId;
         world.spaces[static_cast<size_t>(b.space)].lastType = b.type;
+        // The equipment stays behind; the next tenant can take it over or sell it.
+        world.spaces[static_cast<size_t>(b.space)].fittedType = b.type;
+        world.spaces[static_cast<size_t>(b.space)].fittedTier = b.kitTier;
+        world.spaces[static_cast<size_t>(b.space)].fittedCondition = b.kitCondition;
         for (Loan& l : world.loans) {
             if (l.closed || l.borrowerBusiness != b.id) continue;
             if (b.playerOwned && l.guaranteed && l.balance > 0) {

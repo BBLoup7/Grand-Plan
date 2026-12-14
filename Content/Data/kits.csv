@@ -45,3 +45,6 @@ petstore,3,Premium,90000,0.85,4
 hardware,1,Basic,80000,0.35,3
 hardware,2,Standard,140000,0.60,4
 hardware,3,Premium,220000,0.85,5
+moving,1,Used trucks,90000,0.35,2
+moving,2,Newer fleet,160000,0.60,3
+moving,3,New fleet and storage,260000,0.85,4

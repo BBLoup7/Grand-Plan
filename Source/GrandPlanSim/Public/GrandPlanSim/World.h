@@ -295,15 +295,49 @@ struct JobPosting {
     int role = 0;
 };
 
+// City plan: every district is a block of lots. Each lot has a zone that says what may go there.
+enum class Zone : std::int8_t { Residential = 0, Commercial = 1, MixedUse = 2, Industrial = 3, Park = 4 };
+GP_API const char* zoneName(Zone zone);
+GP_API char zoneCode(Zone zone);   // R, C, M, I, P
+constexpr Id kPlayerLandlord = -2; // a space or lot the player owns
+constexpr int kLotsPerSide = 7;    // each district is a 7 x 7 block of lots
+
+struct Lot {
+    Id id = kNoId;
+    int district = 0;
+    int gx = 0, gy = 0;          // position on the city grid (lots)
+    Zone zone = Zone::Residential;
+    double landSqft = 10000;
+    Id owner = kNoId;            // landlord id, or kPlayerLandlord
+    std::vector<Id> units;       // commercial spaces built on it
+    double households = 0;       // residential lots: homes here (not interactive)
+    bool forSale = false;
+    Day buildingReady = 0;       // construction finishes on this day
+};
+
 struct Space {
     Id id = kNoId;
     int district = 0;
-    std::string kind;            // retail, restaurant
+    std::string kind;            // retail, restaurant, industrial
     double sqft = 1500;
-    Id landlord = kNoId;
+    Id landlord = kNoId;         // landlord id, or kPlayerLandlord
     Id tenant = kNoId;           // business id
     double rentPerSqftYear = 20; // asking base rent, triple net
     int lastType = -1;           // business type of the last tenant; a matching fit-out is quick
+    Id lot = kNoId;
+    int fittedType = -1;         // equipment left behind by the last tenant
+    int fittedTier = 0;
+    double fittedCondition = 0;
+    Day readyDay = 0;            // still under construction before this day
+};
+
+// A moving company's offer to move a business and its equipment.
+struct MoveQuote {
+    Id mover = kNoId;            // kNoId: move it yourself with a rented truck
+    std::string name;
+    Money price = 0;
+    int days = 3;                // closed while moving
+    double reliability = 0.9;
 };
 
 struct Landlord {
@@ -540,7 +574,9 @@ struct LaunchCost {
     Money permits = 0;
     Money firstStock = 0;
     Money insurance = 0;     // first month
-    Money total() const { return deposit + kit + permits + firstStock + insurance; }
+    Money usedKitCredit = 0; // selling equipment a different business left behind
+    std::string kitNote;     // what happens to equipment already in the space
+    Money total() const { return deposit + kit + permits + firstStock + insurance - usedKitCredit; }
 };
 
 // One published requirement of a bank, checked against the borrower.
@@ -603,6 +639,19 @@ public:
                                   std::uint8_t segMask = 0xFF, std::uint8_t ageMask = 7, std::uint8_t genderMask = 3);
     AdReach adReach(const Business& b, int channel, std::uint8_t segMask = 0xFF, std::uint8_t ageMask = 7, std::uint8_t genderMask = 3) const;
     CommandResult buildFixture(Id business, int fixture, bool viaAssistant = false);
+    // City plan
+    Zone spaceZone(Id space) const;
+    bool typeAllowedIn(int type, Zone zone) const;
+    bool spaceFits(int type, Id space) const;          // zoning and kind of space
+    std::vector<Id> vacantSpacesFor(int type) const;
+    Money lotPrice(const Lot& lot) const;              // land, plus buildings at a 7.5% cap rate
+    CommandResult buyLot(Id lot);
+    CommandResult buildOnLot(Id lot, int units, const std::string& kind);
+    Money constructionCost(const std::string& kind, double sqft) const;
+    std::vector<MoveQuote> quoteMoves(Id business, Id space) const;
+    CommandResult relocate(Id business, Id space, int quote);
+    int mapWidth() const;   // lots
+    int mapHeight() const;
     CommandResult repairFixture(Id business, int slot);
     // full = false: repairs (+35% condition, 6% of the kit's cost); true: full renovation (like new, 30%, and a buzz).
     CommandResult renovate(Id business, bool full, bool viaAssistant = false);
@@ -680,6 +729,7 @@ public:
     std::vector<Business> businesses;
     std::vector<Employee> people;
     std::vector<Space> spaces;
+    std::vector<Lot> lots;
     std::vector<Landlord> landlords;
     std::vector<Agent> agents;
     std::vector<Order> orders;
@@ -705,6 +755,7 @@ private:
     void buildDerived();                   // distances, presence; not saved
     void generateAgents(Rng& rng);
     void generateSpaces(Rng& rng);
+    Id addSpace(Lot& lot, const std::string& kind, double sqft, Id landlord, Rng& rng);
     Id generateAiBusiness(Rng& rng, int type, Id spaceId);
     Id generatePerson(Rng& rng, int role, double skillBias);
     void calibrateDemand();

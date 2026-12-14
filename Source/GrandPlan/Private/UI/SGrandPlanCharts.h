@@ -90,6 +90,55 @@ private:
 	FLinearColor Color;
 };
 
+/** One lot on the city plan. */
+struct FGrandPlanLot
+{
+	int32 Id = 0;
+	int32 GX = 0;
+	int32 GY = 0;
+	int32 Zone = 0;          // 0 residential, 1 commercial, 2 mixed-use, 3 industrial, 4 park
+	float Density = 0.f;     // residential: 0..1 households
+	TArray<FLinearColor> Units; // one colour per unit: tenant's type, or grey when vacant
+	TArray<bool> UnitBuilding;  // true while a unit is under construction
+	bool bMine = false;      // you own the lot
+	bool bMyBusiness = false;// one of your businesses is here
+	bool bForSale = false;
+	bool bSelected = false;
+};
+
+/** The city plan: lots coloured by zoning, units by tenant, roads between blocks. Click a lot to pick it. */
+class SGrandPlanLotMap : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanLotMap) : _Cell(18.f), _Columns(28), _Rows(21), _BlockSide(7) {}
+		SLATE_ARGUMENT(TArray<FGrandPlanLot>, Lots)
+		SLATE_ARGUMENT(TArray<FGrandPlanMapDistrict>, Districts) // X, Y in district blocks
+		SLATE_ARGUMENT(float, Cell)
+		SLATE_ARGUMENT(int32, Columns)
+		SLATE_ARGUMENT(int32, Rows)
+		SLATE_ARGUMENT(int32, BlockSide)
+		SLATE_ARGUMENT(TFunction<void(int32)>, OnPick)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+
+private:
+	float PosOf(int32 Grid) const;   // pixel position of a lot index, roads included
+	TArray<FGrandPlanLot> Lots;
+	TArray<FGrandPlanMapDistrict> Districts;
+	TMap<int32, int32> ByCell;        // gy * Columns + gx -> index into Lots
+	float Cell = 18.f;
+	int32 Columns = 28;
+	int32 Rows = 21;
+	int32 BlockSide = 7;
+	TFunction<void(int32)> OnPick;
+};
+
 /** One marker on the city map. */
 struct FGrandPlanMapMarker
 {

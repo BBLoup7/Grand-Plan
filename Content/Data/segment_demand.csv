@@ -75,3 +75,8 @@ families,hardware,1.4
 office,hardware,0.7
 tourists,hardware,0.1
 wealthy,hardware,1.2
+students,moving,1.4
+families,moving,1.0
+office,moving,0.9
+tourists,moving,0.0
+wealthy,moving,1.2

@@ -147,6 +147,7 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         b.spendPerCapita = r.number("spend_per_capita");
         b.sqft = r.number("sqft");
         b.spaceType = r.text("space_type");
+        b.zones = r.text("zones");
         b.staffRole = r.text("staff_role");
         for (const std::string& p : splitText(r.text("permits"), ';')) {
             if (!p.empty()) b.permits.push_back(p);

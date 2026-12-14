@@ -93,8 +93,7 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
     // AI businesses, spread over districts by population and jobs.
     for (size_t t = 0; t < data.types.size(); ++t) {
         for (int n = 0; n < data.types[t].aiCount; ++n) {
-            std::vector<Id> free = vacantSpaces(data.types[t].spaceType);
-            if (free.empty()) free = vacantSpaces("");
+            std::vector<Id> free = vacantSpacesFor(static_cast<int>(t));
             if (free.empty()) break;
             std::vector<double> weights;
             for (Id sid : free) {
@@ -112,9 +111,17 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
         if (s.tenant != kNoId || !rng.chance(0.55)) continue;
         std::vector<int> fits;
         for (size_t t = 0; t < data.types.size(); ++t) {
-            if (data.types[t].spaceType == s.kind) fits.push_back(static_cast<int>(t));
+            if (spaceFits(static_cast<int>(t), s.id)) fits.push_back(static_cast<int>(t));
         }
-        if (!fits.empty()) s.lastType = fits[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(fits.size()) - 1))];
+        if (!fits.empty()) {
+            s.lastType = fits[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(fits.size()) - 1))];
+            // Often the last tenant left their equipment behind.
+            if (rng.chance(0.6)) {
+                s.fittedType = s.lastType;
+                s.fittedTier = rng.rangeInt(1, 3);
+                s.fittedCondition = rng.range(0.35, 0.9);
+            }
+        }
     }
 
     calibrateDemand();
@@ -243,24 +250,6 @@ void World::buildDerived() {
                     cell[d * sc + static_cast<size_t>(touristSeg)] += tourists * data.districts[d].tourism / tourismTotal;
                 }
             }
-        }
-    }
-}
-
-void World::generateSpaces(Rng& rng) {
-    for (size_t d = 0; d < data.districts.size(); ++d) {
-        const DistrictDef& dd = data.districts[d];
-        for (int n = 0; n < dd.spaces; ++n) {
-            Space s;
-            s.id = static_cast<Id>(spaces.size());
-            s.district = static_cast<int>(d);
-            s.kind = rng.chance(0.42) ? "restaurant" : "retail";
-            const bool restaurant = s.kind == "restaurant";
-            s.sqft = std::round(rng.range(0.8, 1.4) * (restaurant ? 1500.0 : 1700.0) / 50.0) * 50.0;
-            const double base = restaurant ? 22.0 : 18.0;
-            s.rentPerSqftYear = std::round(base * dd.rentMult * rng.range(0.9, 1.1) * 4.0) / 4.0;
-            s.landlord = static_cast<Id>(rng.rangeInt(0, static_cast<int>(landlords.size()) - 1));
-            spaces.push_back(s);
         }
     }
 }

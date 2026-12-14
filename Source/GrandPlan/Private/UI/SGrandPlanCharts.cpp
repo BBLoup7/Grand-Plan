@@ -347,6 +347,144 @@ int32 SGrandPlanCityMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	return LayerId + 3;
 }
 
+// ---- Lot map --------------------------------------------------------------------------------
+
+void SGrandPlanLotMap::Construct(const FArguments& InArgs)
+{
+	Lots = InArgs._Lots;
+	Districts = InArgs._Districts;
+	Cell = FMath::Max(6.f, InArgs._Cell);
+	Columns = FMath::Max(1, InArgs._Columns);
+	Rows = FMath::Max(1, InArgs._Rows);
+	BlockSide = FMath::Max(1, InArgs._BlockSide);
+	OnPick = InArgs._OnPick;
+	for (int32 I = 0; I < Lots.Num(); ++I)
+	{
+		ByCell.Add(Lots[I].GY * Columns + Lots[I].GX, I);
+	}
+}
+
+float SGrandPlanLotMap::PosOf(int32 Grid) const
+{
+	// Streets between lots, wider avenues between districts.
+	const float Street = 2.f;
+	const float Avenue = FMath::Max(6.f, Cell * 0.45f);
+	return Grid * (Cell + Street) + (Grid / BlockSide) * Avenue + Avenue;
+}
+
+FVector2D SGrandPlanLotMap::ComputeDesiredSize(float) const
+{
+	return FVector2D(PosOf(Columns) + 4.f, PosOf(Rows) + 4.f);
+}
+
+FReply SGrandPlanLotMap::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	const FVector2f Local = FVector2f(MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition()));
+	for (int32 GX = 0; GX < Columns; ++GX)
+	{
+		if (Local.X < PosOf(GX) || Local.X > PosOf(GX) + Cell)
+		{
+			continue;
+		}
+		for (int32 GY = 0; GY < Rows; ++GY)
+		{
+			if (Local.Y >= PosOf(GY) && Local.Y <= PosOf(GY) + Cell)
+			{
+				if (const int32* Found = ByCell.Find(GY * Columns + GX))
+				{
+					if (OnPick)
+					{
+						OnPick(Lots[*Found].Id);
+					}
+					return FReply::Handled();
+				}
+			}
+		}
+	}
+	return FReply::Unhandled();
+}
+
+int32 SGrandPlanLotMap::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
+	// Asphalt under everything; lots sit on top like city blocks.
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, 0.f, Size.X, Size.Y), ChartPanel(), ESlateDrawEffect::None,
+		FLinearColor(0.10f, 0.11f, 0.13f, 1.f));
+	static const FLinearColor ZoneColors[] = {
+		FLinearColor(0.42f, 0.33f, 0.24f, 1.f), // residential
+		FLinearColor(0.20f, 0.34f, 0.55f, 1.f), // commercial
+		FLinearColor(0.38f, 0.28f, 0.52f, 1.f), // mixed-use
+		FLinearColor(0.42f, 0.40f, 0.22f, 1.f), // industrial
+		FLinearColor(0.18f, 0.42f, 0.22f, 1.f)  // park
+	};
+	const FSlateFontInfo Small = GPStyle::Font(FMath::Clamp(FMath::RoundToInt(Cell * 0.45f), 7, 11), true);
+	for (const FGrandPlanLot& L : Lots)
+	{
+		const float X = PosOf(L.GX);
+		const float Y = PosOf(L.GY);
+		FLinearColor Base = ZoneColors[FMath::Clamp(L.Zone, 0, 4)];
+		if (L.Zone == 0)
+		{
+			// Denser neighbourhoods read brighter: more homes, more customers.
+			Base = FLinearColor::LerpUsingHSV(Base * 0.6f, Base * 1.35f, FMath::Clamp(L.Density, 0.f, 1.f));
+			Base.A = 1.f;
+		}
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, X, Y, Cell, Cell), ChartRounded(), ESlateDrawEffect::None, Base);
+		// Units as small buildings along the lot.
+		const int32 N = L.Units.Num();
+		if (N > 0)
+		{
+			const float Pad = FMath::Max(1.5f, Cell * 0.1f);
+			const int32 PerRow = N <= 2 ? N : 2;
+			const int32 RowsN = (N + PerRow - 1) / PerRow;
+			const float W = (Cell - Pad * (PerRow + 1)) / PerRow;
+			const float H = (Cell - Pad * (RowsN + 1)) / RowsN;
+			for (int32 U = 0; U < N; ++U)
+			{
+				const float UX = X + Pad + (U % PerRow) * (W + Pad);
+				const float UY = Y + Pad + (U / PerRow) * (H + Pad);
+				FLinearColor C = L.Units[U];
+				if (L.UnitBuilding.IsValidIndex(U) && L.UnitBuilding[U])
+				{
+					C = FLinearColor(0.85f, 0.65f, 0.2f, 0.55f);
+				}
+				FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, UX, UY, W, H), ChartRounded(), ESlateDrawEffect::None, C);
+			}
+		}
+		auto Outline = [&](const FLinearColor& C, float Thick, int32 Layer)
+		{
+			TArray<FVector2D> Pts = {FVector2D(X, Y), FVector2D(X + Cell, Y), FVector2D(X + Cell, Y + Cell), FVector2D(X, Y + Cell), FVector2D(X, Y)};
+			FSlateDrawElement::MakeLines(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(), Pts, ESlateDrawEffect::None, C, true, Thick);
+		};
+		if (L.bMine)
+		{
+			Outline(FLinearColor::White, 2.f, LayerId + 3);
+		}
+		if (L.bMyBusiness)
+		{
+			Outline(GPStyle::Good, 2.f, LayerId + 3);
+		}
+		if (L.bSelected)
+		{
+			Outline(GPStyle::Accent, 3.f, LayerId + 4);
+		}
+		if (L.bForSale && Cell >= 14.f)
+		{
+			ChartText(OutDrawElements, LayerId + 4, AllottedGeometry, X + Cell - Cell * 0.42f, Y - 1.f, TEXT("$"), Small, GPStyle::Warn);
+		}
+	}
+	// District names on the avenues.
+	const FSlateFontInfo Label = GPStyle::Font(10, true);
+	for (const FGrandPlanMapDistrict& D : Districts)
+	{
+		const float X = PosOf(FMath::RoundToInt(D.X) * BlockSide);
+		const float Y = PosOf(FMath::RoundToInt(D.Y) * BlockSide);
+		ChartText(OutDrawElements, LayerId + 5, AllottedGeometry, X, Y - 15.f, D.Name, Label, FLinearColor(1.f, 1.f, 1.f, 0.85f));
+	}
+	return LayerId + 5;
+}
+
 // ---- Sparkline ------------------------------------------------------------------------------
 
 void SGrandPlanSparkline::Construct(const FArguments& InArgs)
@@ -580,6 +718,14 @@ int32 SGrandPlanTypeIcon::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 		Circle(0.4f, 0.15f, 0.09f);
 		Circle(0.6f, 0.15f, 0.09f);
 		Circle(0.8f, 0.35f, 0.09f);
+	}
+	else if (T == TEXT("moving"))
+	{
+		// Truck.
+		Line({P(0.f, 0.2f), P(0.62f, 0.2f), P(0.62f, 0.8f), P(0.f, 0.8f), P(0.f, 0.2f)});
+		Line({P(0.62f, 0.4f), P(0.85f, 0.4f), P(1.f, 0.6f), P(1.f, 0.8f), P(0.62f, 0.8f)});
+		Circle(0.2f, 0.9f, 0.09f);
+		Circle(0.8f, 0.9f, 0.09f);
 	}
 	else if (T == TEXT("hardware"))
 	{

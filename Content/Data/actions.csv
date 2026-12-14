@@ -32,3 +32,7 @@ background_check,Order a background check,10,1
 negotiate,Make a job offer,10,0
 build_fixture,Get quotes and order a sign or fit-out,60,1
 renovate,Plan repairs or a renovation,90,1
+buy_lot,Buy a lot or building,120,0
+build_lot,Commission a new building,120,0
+arrange_move,Get moving quotes and book the movers,60,1
+self_move,Move the business yourself,480,0

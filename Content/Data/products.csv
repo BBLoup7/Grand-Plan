@@ -82,3 +82,8 @@ hardware,plumbing,Plumbing parts,8.00,16.99,1,1,1825,1,0.20,0.9,
 hardware,electrical,Electrical supplies,7.00,14.99,1,1,1825,1,0.20,0.9,
 hardware,garden,Garden and soil,9.00,18.99,1,1,120,1,0.20,1.1,
 hardware,key_cutting,Key cutting,0.40,4.99,0,1,0,3,0.10,0.8,
+moving,apartment_move,Apartment move,240.00,950.00,0,1,0,240,0.45,1.0,
+moving,house_move,House move,560.00,2200.00,0,1,0,480,0.30,0.9,
+moving,packing,Packing service,90.00,380.00,0,1,0,180,0.25,1.1,
+moving,boxes,Boxes and supplies,2.10,4.99,1,1,1825,0.5,1.50,1.1,
+moving,storage,Storage unit,30.00,180.00,0,1,0,5,0.20,1.0,membership

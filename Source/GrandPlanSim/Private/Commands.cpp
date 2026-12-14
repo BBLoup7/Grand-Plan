@@ -451,6 +451,23 @@ LaunchCost World::launchCost(int type, Id spaceId, int kitTier) const {
         c.deposit = toCents((s.rentPerSqftYear + data.economy.camPerSqftYear) * s.sqft / 12.0) * 2;
     }
     for (const KitTierDef& k : t.kits) if (k.tier == kitTier) c.kit = toCents(k.cost);
+    // Equipment left in the space by the last tenant: take it over, or sell it off.
+    if (spaceId >= 0 && spaceId < static_cast<Id>(spaces.size())) {
+        const Space& s = spaces[static_cast<size_t>(spaceId)];
+        if (s.fittedType >= 0 && s.fittedTier > 0 && s.fittedType < static_cast<int>(data.types.size())) {
+            const BusinessTypeDef& ft = data.types[static_cast<size_t>(s.fittedType)];
+            double oldCost = 0;
+            for (const KitTierDef& k : ft.kits) if (k.tier == s.fittedTier) oldCost = k.cost;
+            const int pct = static_cast<int>(s.fittedCondition * 100);
+            if (s.fittedType == type && s.fittedTier == kitTier) {
+                c.kit = toCents(oldCost * (0.35 + 0.35 * s.fittedCondition));
+                c.kitNote = "Takes over the " + ft.name + " equipment left here (" + std::to_string(pct) + "% condition) instead of buying new.";
+            } else {
+                c.usedKitCredit = toCents(oldCost * (s.fittedType == type ? 0.2 : 0.15) * s.fittedCondition);
+                c.kitNote = "Sells the old " + ft.name + " equipment left here (" + std::to_string(pct) + "% condition) to a used dealer.";
+            }
+        }
+    }
     for (const std::string& p : t.permits) {
         const int pi = data.permitIndex(p);
         if (pi >= 0) c.permits += toCents(data.permits[static_cast<size_t>(pi)].cost);
@@ -544,7 +561,11 @@ CommandResult World::startBusiness(int type, Id spaceId, int kitTier, const std:
     Space& s = spaces[static_cast<size_t>(spaceId)];
     const BusinessTypeDef& t = data.types[static_cast<size_t>(type)];
     if (s.tenant != kNoId) return CommandResult::fail("That space is already taken.");
-    if (s.kind != t.spaceType) return CommandResult::fail("A " + t.name + " needs a " + t.spaceType + " space.");
+    if (!spaceFits(type, spaceId)) {
+        if (s.readyDay > day) return CommandResult::fail("That building is still under construction.");
+        return CommandResult::fail("A " + t.name + " needs a " + t.spaceType + " space in a zone that allows it (" + t.zones + "); this one is " +
+                                   zoneName(spaceZone(spaceId)) + ".");
+    }
     bool tierOk = false;
     for (const KitTierDef& k : t.kits) tierOk = tierOk || k.tier == kitTier;
     if (!tierOk) return CommandResult::fail("Unknown equipment tier.");
@@ -622,6 +643,17 @@ CommandResult World::launchBusiness(Id id) {
     b->ledger.post(day, "Lease deposit", {{Account::Deposits, cost.deposit}, {Account::Cash, -cost.deposit}});
     b->ledger.post(day, "Equipment kit", {{Account::Equipment, cost.kit}, {Account::Cash, -cost.kit}});
     b->kitCost = cost.kit;
+    {
+        Space& sp = spaces[static_cast<size_t>(b->space)];
+        if (cost.usedKitCredit > 0) {
+            b->ledger.post(day, "Sold equipment left in the space", {{Account::Cash, cost.usedKitCredit}, {Account::Equipment, -cost.usedKitCredit}});
+            b->kitCost -= cost.usedKitCredit;
+        } else if (sp.fittedType == b->type && sp.fittedTier == b->kitTier) {
+            b->kitCondition = sp.fittedCondition;
+        }
+        sp.fittedType = -1;
+        sp.fittedTier = 0;
+    }
     b->ledger.post(day, "Insurance (first month)", {{Account::Insurance, cost.insurance}, {Account::Cash, -cost.insurance}});
     for (const std::string& pid : t.permits) {
         const int pi = data.permitIndex(pid);

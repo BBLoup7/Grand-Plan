@@ -51,7 +51,7 @@ World newWorld(std::uint64_t seed = 7) {
 }
 
 Id firstVacant(const World& w, int type) {
-    const std::vector<Id> free = w.vacantSpaces(w.data.types[static_cast<size_t>(type)].spaceType);
+    const std::vector<Id> free = w.vacantSpacesFor(type);
     return free.empty() ? kNoId : free.front();
 }
 
@@ -426,6 +426,70 @@ void testMarketingAndWear() {
     CHECK(w.businesses[static_cast<size_t>(id)].kitCondition == 1.0);
 }
 
+void testCityPlan() {
+    World w = newWorld(27);
+    CHECK(w.lots.size() == w.data.districts.size() * static_cast<size_t>(kLotsPerSide * kLotsPerSide));
+    CHECK(w.mapWidth() >= kLotsPerSide && w.mapHeight() >= kLotsPerSide);
+    // Zoning: a bar may not open in a mixed-use building; a moving company only in industry.
+    const int pub = w.data.typeIndex("pub");
+    const int moving = w.data.typeIndex("moving");
+    CHECK(!w.typeAllowedIn(pub, Zone::MixedUse));
+    CHECK(w.typeAllowedIn(moving, Zone::Industrial) && !w.typeAllowedIn(moving, Zone::Commercial));
+    for (Id sid : w.vacantSpacesFor(pub)) CHECK(w.spaceZone(sid) == Zone::Commercial);
+    // Homes: residential lots hold the households.
+    double homes = 0;
+    for (const Lot& l : w.lots) if (l.zone == Zone::Residential) homes += l.households;
+    CHECK(homes > 100000);
+    // Buy empty land and build on it.
+    Id land = kNoId;
+    for (const Lot& l : w.lots) {
+        if (l.zone == Zone::Commercial && l.units.empty() && l.forSale) {
+            land = l.id;
+            break;
+        }
+    }
+    CHECK(land != kNoId);
+    const Money price = w.lotPrice(w.lots[static_cast<size_t>(land)]);
+    w.player.ledger.post(w.today(), "test cash", {{Account::Cash, price + toCents(800000)}, {Account::OwnerEquity, -(price + toCents(800000))}});
+    CHECK(w.buyLot(land).ok);
+    CHECK(w.lots[static_cast<size_t>(land)].owner == kPlayerLandlord);
+    CHECK(!w.buildOnLot(land, 2, "industrial").ok);
+    CHECK(w.buildOnLot(land, 2, "retail").ok);
+    const Id unit = w.lots[static_cast<size_t>(land)].units.front();
+    const int salon = w.data.typeIndex("salon");
+    CHECK(!w.spaceFits(salon, unit));   // still under construction
+    // Equipment left behind: a salon taking over a salon's kit pays less.
+    Id fitted = kNoId;
+    for (const Space& sp : w.spaces) {
+        if (sp.tenant == kNoId && sp.fittedType == salon && w.spaceFits(salon, sp.id)) fitted = sp.id;
+    }
+    if (fitted != kNoId) {
+        const int tier = w.spaces[static_cast<size_t>(fitted)].fittedTier;
+        const LaunchCost used = w.launchCost(salon, fitted, tier);
+        const LaunchCost fresh = w.launchCost(salon, kNoId, tier);
+        CHECK(used.kit < fresh.kit);
+        CHECK(!used.kitNote.empty());
+    }
+    // Moving: quotes from the city's moving companies plus doing it yourself.
+    Id open = kNoId;
+    for (const Business& b : w.businesses) if (b.type == salon && b.state == BizState::Open) open = b.id;
+    w.businesses[static_cast<size_t>(open)].playerOwned = true;
+    const std::vector<Id> free = w.vacantSpacesFor(salon);
+    CHECK(!free.empty());
+    const std::vector<MoveQuote> quotes = w.quoteMoves(open, free.front());
+    CHECK(quotes.size() >= 2);
+    CHECK(quotes.back().mover == kNoId);
+    const Id mover = quotes.front().mover;
+    const Money moverRev = mover != kNoId ? w.businesses[static_cast<size_t>(mover)].ledger.balance(Account::Revenue) : 0;
+    CHECK(w.relocate(open, free.front(), 0).ok);
+    CHECK(w.businesses[static_cast<size_t>(open)].space == free.front());
+    CHECK(w.businesses[static_cast<size_t>(open)].state == BizState::Setup);
+    if (mover != kNoId) CHECK(w.businesses[static_cast<size_t>(mover)].ledger.balance(Account::Revenue) > moverRev);
+    for (int i = 0; i < 80; ++i) w.runMidnight();
+    CHECK(w.spaceFits(salon, unit));
+    CHECK(allBooksBalance(w));
+}
+
 void testLoansAndCatchUp() {
     World w = newWorld(12);
     const int salon = w.data.typeIndex("salon");
@@ -750,6 +814,7 @@ int main() {
         {"ordering", testOrdering},
         {"books by hand", testBooksByHand},
         {"marketing and wear", testMarketingAndWear},
+        {"city plan", testCityPlan},
         {"loans and catch-up", testLoansAndCatchUp},
         {"fast start", testFastStart},
         {"market and economy", testMarketAndEconomy},

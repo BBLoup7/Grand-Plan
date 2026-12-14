@@ -60,7 +60,8 @@ struct BusinessTypeDef {
     double startupCost = 0;      // typical first unit, leasing premises
     double spendPerCapita = 0;   // city-wide annual spend per resident on this kind of business
     double sqft = 1500;
-    std::string spaceType;       // which commercial spaces fit (retail, restaurant)
+    std::string spaceType;       // which commercial spaces fit (retail, restaurant, industrial)
+    std::string zones = "C;M";   // zones it may operate in: C commercial, M mixed-use, I industrial
     std::array<double, 3> audAge{{1.0 / 3, 1.0 / 3, 1.0 / 3}};  // customers by age band
     std::array<double, 2> audGender{{0.5, 0.5}};                // customers by gender
     std::string staffRole;       // core role that serves customers
