@@ -108,6 +108,7 @@ struct BankDef {
     double approvalBonus = 0;   // percentage points added to approval odds
     double rateOffset = 0;      // added to the product rate
     double maxLoan = 500000;
+    double quickLimit = 0;      // applications up to this amount are decided on the spot
 };
 
 struct PermitDef {

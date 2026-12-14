@@ -98,7 +98,10 @@ void testLedger() {
 
 void testWorldCreation() {
     World w = newWorld();
-    CHECK(w.businesses.size() == 90);
+    size_t expected = 0;
+    for (const BusinessTypeDef& t : w.data.types) expected += static_cast<size_t>(t.aiCount);
+    CHECK(w.businesses.size() == expected);
+    CHECK(w.data.types.size() >= 10);
     CHECK(w.agents.size() == static_cast<size_t>(gameData().economy.agentCount));
     CHECK(w.minutesLeft() == 960);
     CHECK(w.personalCash() == 0);
@@ -216,7 +219,7 @@ void testLaunchStaffAndTrade() {
     CHECK(w.businesses[static_cast<size_t>(id)].state == BizState::Setup);
 
     // Run until the business opens; nobody is on shift, so it sells nothing.
-    for (int i = 0; i < 10 && w.businesses[static_cast<size_t>(id)].state != BizState::Open; ++i) w.runMidnight();
+    for (int i = 0; i < 30 && w.businesses[static_cast<size_t>(id)].state != BizState::Open; ++i) w.runMidnight();
     CHECK(w.businesses[static_cast<size_t>(id)].state == BizState::Open);
     w.runMidnight();
     CHECK(w.businesses[static_cast<size_t>(id)].history.back().served < 0.01);
@@ -307,11 +310,15 @@ void testLoansAndCatchUp() {
     CHECK(q.approvalChance > 0.3 && q.approvalChance < 0.95);
     CHECK(q.monthlyPayment > 0);
     bool approved = false;
-    for (int attempt = 0; attempt < 6 && !approved; ++attempt) {
-        CommandResult r = w.applyForLoan(attempt % 3, id, toCents(90000), 84, false);
-        CHECK(r.ok);
-        w.runMidnight();
-        approved = w.businesses[static_cast<size_t>(id)].ledger.cash() == toCents(90000);
+    for (int round = 0; round < 3 && !approved; ++round) {
+        for (int bank = 0; bank < 3 && !approved; ++bank) {
+            CommandResult r = w.applyForLoan(bank, id, toCents(90000), 84, false);
+            CHECK(r.ok);
+            if (!w.quickDecision(bank, toCents(90000), false)) w.runMidnight();
+            approved = w.businesses[static_cast<size_t>(id)].ledger.cash() == toCents(90000);
+            if (!approved) CHECK(!w.applyForLoan(bank, id, toCents(90000), 84, false).ok); // declined: the bank waits 30 days
+        }
+        if (!approved) w.catchUpTo(w.today() + 31);
     }
     CHECK(approved);
     CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) == toCents(90000));
@@ -323,6 +330,42 @@ void testLoansAndCatchUp() {
     // A monthly payment came due and was paid from the business account.
     CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) < toCents(90000));
     CHECK(w.catchUpTo(before) == 0);
+    CHECK(allBooksBalance(w));
+}
+
+void testFastStart() {
+    // A small loan is decided while the player waits, and a space left by a business of the
+    // same kind opens within days instead of weeks.
+    World w = newWorld(21);
+    const int salon = w.data.typeIndex("salon");
+    Id turnkey = kNoId;
+    for (Id sid : w.vacantSpaces("retail")) {
+        if (w.spaces[static_cast<size_t>(sid)].lastType == salon) {
+            turnkey = sid;
+            break;
+        }
+    }
+    CHECK(turnkey != kNoId);
+    CHECK(w.fitoutDays(salon, turnkey) <= 3);
+    CHECK(w.fitoutDays(salon, kNoId) > 3);
+    const Id id = w.startBusiness(salon, turnkey, 2, "Quick Salon").createdId;
+    CHECK(w.quickDecision(0, toCents(90000), false));
+    CHECK(!w.quickDecision(2, toCents(90000), false));
+    const Money before = w.businesses[static_cast<size_t>(id)].ledger.cash();
+    const CommandResult r = w.applyForLoan(0, id, toCents(90000), 84, false);
+    CHECK(r.ok);
+    CHECK(w.applications.empty()); // decided on the spot, approved or not
+    std::printf("    %s\n", r.message.c_str());
+    if (w.businesses[static_cast<size_t>(id)].ledger.cash() > before) {
+        CHECK(w.launchBusiness(id).ok);
+        int days = 0;
+        while (w.businesses[static_cast<size_t>(id)].state != BizState::Open && days < 10) {
+            w.runMidnight();
+            ++days;
+        }
+        std::printf("    the salon opened after %d nights\n", days);
+        CHECK(days <= 4);
+    }
     CHECK(allBooksBalance(w));
 }
 
@@ -373,6 +416,7 @@ int main() {
         {"price elasticity", testPriceElasticity},
         {"stockouts", testStockoutsAreTracked},
         {"loans and catch-up", testLoansAndCatchUp},
+        {"fast start", testFastStart},
         {"permit lapse", testPermitLapseClosesBusiness},
         {"one-year stability", testLongRunStability},
     };

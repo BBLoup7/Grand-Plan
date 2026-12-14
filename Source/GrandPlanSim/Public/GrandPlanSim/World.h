@@ -152,6 +152,13 @@ struct LoanApplication {
     Day submitted = 0;
 };
 
+// A bank that declined a borrower will not look at a new application until this day.
+struct BankCooldown {
+    int bank = 0;
+    Id borrowerBusiness = kNoId;
+    Day until = 0;
+};
+
 struct JobPosting {
     Id business = kNoId;
     int role = 0;
@@ -165,6 +172,7 @@ struct Space {
     Id landlord = kNoId;
     Id tenant = kNoId;           // business id
     double rentPerSqftYear = 20; // asking base rent, triple net
+    int lastType = -1;           // business type of the last tenant; a matching fit-out is quick
 };
 
 struct Landlord {
@@ -347,6 +355,9 @@ public:
     int actionMinutes(const std::string& actionId, bool viaAssistant) const;
     int unreadInbox() const;
     int shiftsNeeded(const Business& b) const; // staff shifts per week to cover expected demand
+    int fitoutDays(int type, Id space) const;  // days from signing the lease to the kit being installed
+    bool quickDecision(int bank, Money amount, bool creditLine) const; // decided on the spot?
+    Day bankCooldownUntil(int bank, Id borrowerBusiness) const;        // -1 when free to apply
 
     // ---- Save and load -----------------------------------------------------------------
     std::vector<std::uint8_t> saveToBytes() const;
@@ -368,6 +379,7 @@ public:
     std::vector<Order> orders;
     std::vector<Loan> loans;
     std::vector<LoanApplication> applications;
+    std::vector<BankCooldown> bankCooldowns;
     std::vector<JobPosting> postings;
     std::vector<NewsItem> news;
     std::vector<InboxItem> inbox;
@@ -409,6 +421,7 @@ private:
     void setupAiOperations(Business& b, Rng& rng);
     void drawCredit(Business& b, Money needed);
     void drawPersonalCredit(Money needed);
+    bool decideApplication(const LoanApplication& a, std::string& outcome); // true when approved
 
 public:
     // Derived data rebuilt after create/load (not saved).

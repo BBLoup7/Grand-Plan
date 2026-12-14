@@ -1,5 +1,13 @@
 # Starter business types for the first playable build. Permits are separated by ';'.
 id,name,sector,risk_tier,season,weekday_curve,hour_curve,typical_revenue,startup_cost,spend_per_capita,sqft,space_type,staff_role,permits,utilities_per_sqft_year,insurance_per_month,fitout_days,ai_count,visit_minutes,default_open,default_close,min_staff
-salon,Hair salon,Personal and consumer services,B,FLAT,SALON,SALON,300000,120000,180,1400,retail,stylist,business_licence;cosmetology,3.5,220,3,30,5,9,19,1
-cafe,Cafe,Food and beverage,C,FLAT,CAFE,CAFE,450000,250000,150,1500,restaurant,barista,business_licence;food_service,5.0,260,3,30,0.5,6,18,2
-store,Corner store,Retail and commerce,B,SUM,RETAIL,STORE,1500000,300000,900,2500,retail,clerk,business_licence;tobacco_retail,4.5,240,3,30,1.0,7,23,2
+salon,Hair salon,Personal and consumer services,B,FLAT,SALON,SALON,300000,120000,180,1400,retail,stylist,business_licence;cosmetology,3.5,220,14,24,5,9,19,1
+cafe,Cafe,Food and beverage,C,FLAT,CAFE,CAFE,450000,250000,150,1500,restaurant,barista,business_licence;food_service,5.0,260,21,24,0.5,6,18,2
+store,Corner store,Retail and commerce,B,SUM,RETAIL,STORE,1500000,300000,900,2500,retail,clerk,business_licence;tobacco_retail,4.5,240,10,22,1.0,7,23,2
+barber,Barbershop,Personal and consumer services,B,FLAT,SALON,BARBER,220000,70000,70,900,retail,barber,business_licence;barbering,3.5,180,10,18,3,9,19,1
+nails,Nail salon,Personal and consumer services,B,FLAT,SALON,SALON,320000,90000,50,1100,retail,nail_tech,business_licence;cosmetology,3.5,200,10,16,3,10,19,1
+bakery,Bakery,Food and beverage,C,FLAT,RETAIL,BAKERY,480000,220000,60,1400,restaurant,baker,business_licence;food_service,5.5,260,21,14,1.0,6,16,3
+pizzeria,Pizzeria,Food and beverage,C,FLAT,FOOD,PIZZA,650000,280000,160,1600,restaurant,cook,business_licence;food_service,5.5,320,21,18,3,11,23,3
+pub,Bar and pub,Food and beverage,C,TOUR,BAR,BAR,750000,350000,190,2200,restaurant,bartender,business_licence;food_service;liquor,8.0,900,28,14,5,16,24,4
+drycleaner,Dry cleaner,Personal and consumer services,B,FLAT,RETAIL,DRYCLEAN,300000,180000,30,1600,retail,presser,business_licence;drycleaning,9.0,260,14,12,1.0,7,19,2
+florist,Florist,Retail and commerce,B,FLOWER,RETAIL,FLORIST,350000,90000,30,1200,retail,florist,business_licence,3.5,200,10,10,2,9,18,1
+gym,Fitness studio,Personal and consumer services,B,FIT,FITNESS,GYM,420000,200000,110,2400,retail,trainer,business_licence,7.0,600,21,12,1,6,21,1

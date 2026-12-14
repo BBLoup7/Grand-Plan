@@ -94,6 +94,17 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
         }
     }
 
+    // Many vacant spaces were left by an earlier tenant, so a business of the same kind can
+    // move in after a short refresh instead of a full build-out.
+    for (Space& s : spaces) {
+        if (s.tenant != kNoId || !rng.chance(0.55)) continue;
+        std::vector<int> fits;
+        for (size_t t = 0; t < data.types.size(); ++t) {
+            if (data.types[t].spaceType == s.kind) fits.push_back(static_cast<int>(t));
+        }
+        if (!fits.empty()) s.lastType = fits[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(fits.size()) - 1))];
+    }
+
     calibrateDemand();
 
     // Staff every AI business for the demand it should expect, then stock it.
@@ -311,6 +322,7 @@ Id World::generateAiBusiness(Rng& rng, int type, Id spaceId) {
     b.openedDay = day - rng.rangeInt(120, 3650);
 
     space.tenant = b.id;
+    space.lastType = type;
     b.monthlyRent = toCents((space.rentPerSqftYear + data.economy.camPerSqftYear) * space.sqft / 12.0);
 
     // Opening balance sheet: a partly depreciated kit, a lease deposit and working cash.
@@ -441,6 +453,7 @@ void World::calibrateDemand() {
 
 void World::initAchievements() {
     achievements = {
+        {"first_loan", "The bank says yes", -1},
         {"first_launch", "Open for business", -1},
         {"first_sale", "First customer served", -1},
         {"first_hire", "First hire", -1},

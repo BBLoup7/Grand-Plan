@@ -104,6 +104,37 @@ store,Market
 store,Mini Mart
 store,Convenience
 store,General Store
+barber,Barbershop
+barber,Barbers
+barber,Cut and Shave
+barber,Grooming Co
+nails,Nail Bar
+nails,Nails
+nails,Nail Spa
+nails,Polish Studio
+bakery,Bakery
+bakery,Bread Co
+bakery,Bakehouse
+bakery,Patisserie
+pizzeria,Pizza
+pizzeria,Pizzeria
+pizzeria,Slice Shop
+pizzeria,Pizza Kitchen
+pub,Tavern
+pub,Pub
+pub,Taphouse
+pub,Bar and Grill
+drycleaner,Cleaners
+drycleaner,Dry Cleaning
+drycleaner,Laundry and Press
+florist,Flowers
+florist,Florist
+florist,Blooms
+florist,Flower Shop
+gym,Fitness
+gym,Strength Studio
+gym,Gym
+gym,Athletic Club
 landlord,Calder Property Group
 landlord,Harbourline Realty
 landlord,Northbridge Holdings

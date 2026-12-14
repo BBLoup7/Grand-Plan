@@ -1,14 +1,14 @@
 # The fictional city of Calder (about 1 million people). x,y are grid cells.
 id,name,x,y,residents,jobs,rent_mult,wealth,students,tourism,spaces
-northgate,Northgate,0,0,110000,15000,0.8,0.30,0.05,0.00,12
-riverside,Riverside,1,0,90000,25000,1.0,0.40,0.10,0.05,12
-university,University Hill,2,0,70000,30000,0.9,0.20,0.50,0.00,14
-maple,Maple Park,3,0,85000,10000,1.1,0.70,0.05,0.00,10
-harbour,Old Harbour,0,1,55000,40000,1.3,0.50,0.05,0.30,14
-downtown,Downtown,1,1,40000,180000,1.6,0.50,0.05,0.40,20
-midtown,Midtown,2,1,90000,80000,1.2,0.50,0.10,0.10,16
-eastfield,Eastfield,3,1,120000,30000,0.7,0.20,0.08,0.00,12
-lakeshore,Lakeshore,0,2,60000,15000,1.5,0.90,0.02,0.10,10
-southmarket,Southmarket,1,2,100000,35000,0.8,0.30,0.10,0.05,12
-brickworks,Brickworks,2,2,80000,60000,0.6,0.20,0.05,0.00,10
-pinecrest,Pinecrest,3,2,100000,10000,0.7,0.30,0.05,0.00,10
+northgate,Northgate,0,0,110000,15000,0.8,0.30,0.05,0.00,24
+riverside,Riverside,1,0,90000,25000,1.0,0.40,0.10,0.05,24
+university,University Hill,2,0,70000,30000,0.9,0.20,0.50,0.00,28
+maple,Maple Park,3,0,85000,10000,1.1,0.70,0.05,0.00,20
+harbour,Old Harbour,0,1,55000,40000,1.3,0.50,0.05,0.30,28
+downtown,Downtown,1,1,40000,180000,1.6,0.50,0.05,0.40,40
+midtown,Midtown,2,1,90000,80000,1.2,0.50,0.10,0.10,32
+eastfield,Eastfield,3,1,120000,30000,0.7,0.20,0.08,0.00,24
+lakeshore,Lakeshore,0,2,60000,15000,1.5,0.90,0.02,0.10,20
+southmarket,Southmarket,1,2,100000,35000,0.8,0.30,0.10,0.05,24
+brickworks,Brickworks,2,2,80000,60000,0.6,0.20,0.05,0.00,20
+pinecrest,Pinecrest,3,2,100000,10000,0.7,0.30,0.05,0.00,20

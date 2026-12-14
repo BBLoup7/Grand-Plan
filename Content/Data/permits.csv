@@ -1,5 +1,8 @@
 id,name,cost,valid_days,wait_days
 business_licence,Business licence,150,365,1
-cosmetology,Salon establishment licence,250,365,5
-food_service,Food service permit,600,365,7
-tobacco_retail,Tobacco retail licence,300,365,3
+cosmetology,Salon establishment licence,250,365,3
+food_service,Food service permit,600,365,5
+tobacco_retail,Tobacco retail licence,300,365,2
+barbering,Barbershop licence,200,365,2
+liquor,Liquor licence,1800,365,10
+drycleaning,Dry cleaning environmental permit,400,365,4

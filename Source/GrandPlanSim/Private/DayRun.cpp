@@ -508,48 +508,15 @@ private:
                 pending.push_back(a);
                 continue;
             }
-            const BankDef& bank = d.banks[static_cast<size_t>(a.bank)];
-            const LoanQuote q = world.quoteLoan(a.bank, a.borrowerBusiness, a.amount, a.termMonths, a.creditLine, a.riskType);
-            Rng appRng(mixSeed(world.seed, static_cast<std::uint64_t>(a.id), 0xBA4C));
-            const bool approved = appRng.chance(q.approvalChance);
-            world.player.creditScore = std::max(300, world.player.creditScore - 2); // hard inquiry
-            if (!approved) {
-                world.addInbox("note", bank.name + " declined your application",
-                               "The bank declined " + formatMoneyShort(a.amount) + ". Its odds were about " +
-                                   std::to_string(static_cast<int>(q.approvalChance * 100)) +
-                                   "%. Try a smaller amount, another bank, or improve your credit first.",
-                               {}, 0, today);
-                continue;
-            }
-            Loan l;
-            l.id = static_cast<Id>(world.loans.size());
-            l.bank = a.bank;
-            l.borrowerBusiness = a.borrowerBusiness;
-            l.creditLine = a.creditLine;
-            l.rate = q.rate;
-            l.purpose = a.creditLine ? "Credit line" : "Term loan";
-            l.guaranteed = a.borrowerBusiness != kNoId;
-            if (a.creditLine) {
-                l.limit = a.amount;
-            } else {
-                l.balance = a.amount;
-                l.original = a.amount;
-                l.termMonths = a.termMonths;
-                l.payment = q.monthlyPayment;
-                l.nextDue = today + 30;
-                Ledger& ledger = ledgerFor(l);
-                ledger.post(today, "Loan from " + bank.name, {{Account::Cash, a.amount}, {Account::LoansPayable, -a.amount}});
-            }
-            world.loans.push_back(l);
-            if (a.creditLine && a.borrowerBusiness != kNoId) world.businesses[static_cast<size_t>(a.borrowerBusiness)].creditLine = l.id;
-            world.addInbox("note", bank.name + " approved your application",
-                           a.creditLine ? "A credit line of " + formatMoneyShort(a.amount) + " is open at " + std::to_string(q.rate * 100).substr(0, 5) + "%."
-                                        : formatMoneyShort(a.amount) + " is in your account. " + std::to_string(a.termMonths) + " monthly payments of " +
-                                              formatMoney(q.monthlyPayment) + " at " + std::to_string(q.rate * 100).substr(0, 5) + "%" +
-                                              (l.guaranteed ? ", personally guaranteed." : "."),
-                           {}, 0, today);
+            std::string outcome;
+            world.decideApplication(a, outcome);
         }
         world.applications = pending;
+        std::vector<BankCooldown> live;
+        for (const BankCooldown& c : world.bankCooldowns) {
+            if (c.until > today) live.push_back(c);
+        }
+        world.bankCooldowns = live;
     }
 
     // ---- Staff --------------------------------------------------------------------------
@@ -878,6 +845,7 @@ private:
         }
         b.staff.clear();
         world.spaces[static_cast<size_t>(b.space)].tenant = kNoId;
+        world.spaces[static_cast<size_t>(b.space)].lastType = b.type;
         world.addNews("Closures", b.name + " in " + d.districts[static_cast<size_t>(b.district)].name + " has gone bankrupt.");
         for (Loan& l : world.loans) {
             if (l.closed || l.borrowerBusiness != b.id) continue;

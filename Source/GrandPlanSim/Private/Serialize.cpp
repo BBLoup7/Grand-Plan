@@ -12,7 +12,7 @@ namespace gp {
 
 namespace {
 constexpr std::uint32_t kMagic = 0x47504C4Eu; // "GPLN"
-constexpr std::uint32_t kVersion = 1;
+constexpr std::uint32_t kVersion = 2;
 } // namespace
 
 class Archive {
@@ -133,7 +133,8 @@ public:
         io(a.id); io(a.bank); io(a.borrowerBusiness); io(a.amount); io(a.termMonths); io(a.creditLine); io(a.riskType); io(a.submitted);
     }
     void io(JobPosting& p) { io(p.business); io(p.role); }
-    void io(Space& s) { io(s.id); io(s.district); io(s.kind); io(s.sqft); io(s.landlord); io(s.tenant); io(s.rentPerSqftYear); }
+    void io(BankCooldown& c) { io(c.bank); io(c.borrowerBusiness); io(c.until); }
+    void io(Space& s) { io(s.id); io(s.district); io(s.kind); io(s.sqft); io(s.landlord); io(s.tenant); io(s.rentPerSqftYear); io(s.lastType); }
     void io(Landlord& l) { io(l.id); io(l.name); }
     void io(NewsItem& n) { io(n.day); io(n.category); io(n.text); }
     void io(InboxItem& i) {
@@ -165,7 +166,7 @@ public:
             return;
         }
         io(w.seed); io(w.day); io(w.startDay); io(w.player); io(w.businesses); io(w.people); io(w.spaces);
-        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.postings); io(w.news);
+        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.bankCooldowns); io(w.postings); io(w.news);
         io(w.inbox); io(w.achievements); io(w.briefing); io(w.demandScale); io(w.nextId);
         if (loading && ok) ok = pos_ == size_;
     }

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace gp {
 
@@ -536,7 +537,7 @@ CommandResult World::launchBusiness(Id id) {
         if (t.products[p].stocked) placeOrder(*b, static_cast<int>(p), b->products[p].orderUpTo);
     }
     b->state = BizState::Setup;
-    b->readyDay = day + t.fitoutDays;
+    b->readyDay = day + fitoutDays(b->type, b->space);
     Day openDay = b->readyDay;
     for (const PermitState& ps : b->permits) openDay = std::max(openDay, ps.readyDay);
     r.message = "Lease signed and kit ordered. " + b->name + " can open on " + formatDay(openDay) +
@@ -558,6 +559,11 @@ CommandResult World::applyForLoan(int bank, Id borrowerBusiness, Money amount, i
     for (const LoanApplication& a : applications) {
         if (a.bank == bank && a.borrowerBusiness == borrowerBusiness) return CommandResult::fail("You already have an application pending at this bank.");
     }
+    const Day cooldown = bankCooldownUntil(bank, borrowerBusiness);
+    if (cooldown >= 0) {
+        return CommandResult::fail(data.banks[static_cast<size_t>(bank)].name + " declined this borrower recently and will look again from " +
+                                   formatDay(cooldown) + ". Try another bank.");
+    }
     if (!creditLine && (termMonths < 6 || termMonths > 120)) return CommandResult::fail("Terms run from 6 to 120 months.");
     CommandResult r;
     if (!spendTime("apply_loan", false, r)) return r;
@@ -574,10 +580,84 @@ CommandResult World::applyForLoan(int bank, Id borrowerBusiness, Money amount, i
     }
     a.riskType = riskType;
     a.submitted = day;
-    applications.push_back(a);
     r.createdId = a.id;
-    r.message = "Application sent to " + data.banks[static_cast<size_t>(bank)].name + ". The bank decides tonight.";
+    if (quickDecision(bank, amount, creditLine)) {
+        std::string outcome;
+        decideApplication(a, outcome);
+        r.message = outcome;
+        return r;
+    }
+    applications.push_back(a);
+    r.message = "Application sent to the credit committee at " + data.banks[static_cast<size_t>(bank)].name + ". It decides tonight.";
     return r;
+}
+
+bool World::quickDecision(int bank, Money amount, bool creditLine) const {
+    if (bank < 0 || bank >= static_cast<int>(data.banks.size())) return false;
+    const BankDef& b = data.banks[static_cast<size_t>(bank)];
+    return !creditLine && b.quickLimit > 0 && toDollars(amount) <= b.quickLimit + 0.5;
+}
+
+Day World::bankCooldownUntil(int bank, Id borrowerBusiness) const {
+    for (const BankCooldown& c : bankCooldowns) {
+        if (c.bank == bank && c.borrowerBusiness == borrowerBusiness && c.until > day) return c.until;
+    }
+    return -1;
+}
+
+int World::fitoutDays(int type, Id spaceId) const {
+    if (type < 0 || type >= static_cast<int>(data.types.size())) return 0;
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(type)];
+    if (spaceId >= 0 && spaceId < static_cast<Id>(spaces.size()) && spaces[static_cast<size_t>(spaceId)].lastType == type) {
+        return std::min(t.fitoutDays, 3); // second-generation space: the build-out is already there
+    }
+    return t.fitoutDays;
+}
+
+bool World::decideApplication(const LoanApplication& a, std::string& outcome) {
+    const BankDef& bank = data.banks[static_cast<size_t>(a.bank)];
+    const LoanQuote q = quoteLoan(a.bank, a.borrowerBusiness, a.amount, a.termMonths, a.creditLine, a.riskType);
+    Rng appRng(mixSeed(seed, static_cast<std::uint64_t>(a.id), 0xBA4C));
+    const bool approved = appRng.chance(q.approvalChance);
+    player.creditScore = std::max(300, player.creditScore - 2); // hard inquiry
+    if (!approved) {
+        bankCooldowns.push_back(BankCooldown{a.bank, a.borrowerBusiness, day + 30});
+        outcome = bank.name + " declined " + formatMoneyShort(a.amount) + ". Its odds were about " +
+                  std::to_string(static_cast<int>(q.approvalChance * 100)) +
+                  "%. It will not look at a new application for 30 days. Try a smaller amount, another bank, or improve your credit first.";
+        addInbox("note", bank.name + " declined your application", outcome, {}, 0, day);
+        return false;
+    }
+    Loan l;
+    l.id = static_cast<Id>(loans.size());
+    l.bank = a.bank;
+    l.borrowerBusiness = a.borrowerBusiness;
+    l.creditLine = a.creditLine;
+    l.rate = q.rate;
+    l.purpose = a.creditLine ? "Credit line" : "Term loan";
+    l.guaranteed = a.borrowerBusiness != kNoId;
+    char rateText[16];
+    std::snprintf(rateText, sizeof(rateText), "%.2f%%", q.rate * 100.0);
+    if (a.creditLine) {
+        l.limit = a.amount;
+    } else {
+        l.balance = a.amount;
+        l.original = a.amount;
+        l.termMonths = a.termMonths;
+        l.payment = q.monthlyPayment;
+        l.nextDue = day + 30;
+        Ledger& ledger = a.borrowerBusiness == kNoId ? player.ledger : businesses[static_cast<size_t>(a.borrowerBusiness)].ledger;
+        ledger.post(day, "Loan from " + bank.name, {{Account::Cash, a.amount}, {Account::LoansPayable, -a.amount}});
+    }
+    loans.push_back(l);
+    if (a.creditLine && a.borrowerBusiness != kNoId) businesses[static_cast<size_t>(a.borrowerBusiness)].creditLine = l.id;
+    outcome = a.creditLine ? bank.name + " approved a credit line of " + formatMoneyShort(a.amount) + " at " + rateText + "."
+                           : bank.name + " approved: " + formatMoneyShort(a.amount) + " is in the account. " + std::to_string(a.termMonths) +
+                                 " monthly payments of " + formatMoney(q.monthlyPayment) + " at " + rateText +
+                                 (l.guaranteed ? ", personally guaranteed." : ".");
+    addInbox("note", bank.name + " approved your application", outcome, {}, 0, day);
+    unlock("first_loan");
+    return true;
 }
 
 CommandResult World::repayLoan(Id loanId, Money amount) {

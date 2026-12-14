@@ -1,4 +1,5 @@
-id,name,approval_bonus,rate_offset,max_loan
-firstcalder,First Calder Bank,0,0.000,500000
-harbourcu,Harbour Credit Union,5,-0.0025,150000
-northstar,Northstar Commercial,-5,0.005,2000000
+# quick_limit: a loan officer decides applications up to this amount on the spot; larger ones go to the credit committee at midnight.
+id,name,approval_bonus,rate_offset,max_loan,quick_limit
+firstcalder,First Calder Bank,0,0.000,500000,150000
+harbourcu,Harbour Credit Union,5,-0.0025,150000,100000
+northstar,Northstar Commercial,-5,0.005,2000000,0

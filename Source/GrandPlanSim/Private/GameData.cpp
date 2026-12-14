@@ -273,7 +273,7 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
     if (!loadTable(directory, "banks.csv", t, error)) return false;
     for (const auto& row : t.rows) {
         RowView r{t, row};
-        banks.push_back(BankDef{r.text("id"), r.text("name"), r.number("approval_bonus"), r.number("rate_offset"), r.number("max_loan")});
+        banks.push_back(BankDef{r.text("id"), r.text("name"), r.number("approval_bonus"), r.number("rate_offset"), r.number("max_loan"), r.number("quick_limit")});
     }
 
     if (!loadTable(directory, "permits.csv", t, error)) return false;
