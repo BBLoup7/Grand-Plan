@@ -1219,7 +1219,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 		TSharedRef<SVerticalBox> Books = Column();
 		TSharedRef<SHorizontalBox> Modes = HBox();
 		const bool bQuick = !B->accountingService && !B->booksByHand;
-		AddRow(Modes, Btn(TEXT("Quick (") + TimeCost("do_books") + TEXT(")"), [this, Id]()
+		AddRow(Modes, Btn(TEXT("Quick ") + TimeCost("do_books"), [this, Id]()
 		{
 			if (Sim()->findBusiness(Id)->accountingService) { Run(Sim()->setAccountingService(Id, false)); }
 			Run(Sim()->setBooksByHand(Id, false));
@@ -1282,11 +1282,12 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	if (B->books.open)
 	{
 		const gp::BookWorksheet& WS = B->books;
-		static const TCHAR* Short[] = {TEXT("Sales"), TEXT("Stock"), TEXT("Wages"), TEXT("Rent"), TEXT("Utilities"), TEXT("Marketing"), TEXT("Insurance"), TEXT("Fees/tax"), TEXT("Loans"), TEXT("Owner")};
+		static const TCHAR* Short[] = {TEXT("Sales"), TEXT("Stock"), TEXT("Wages"), TEXT("Rent"), TEXT("Utilities"), TEXT("Marketing"), TEXT("Insurance"), TEXT("Fees/tax"), TEXT("Loans"), TEXT("Owner"), TEXT("Equipment")};
+		static_assert(UE_ARRAY_COUNT(Short) == gp::kBookCategoryCount, "One short name per books category");
 		TSharedRef<SVerticalBox> Sheet = Column();
 		Add(Sheet, Para(FString::Printf(TEXT("Bank lines from %s to %s. Sort each one, then fill in the two boxes and file. Categories: %s."),
 			*S(gp::isoDay(WS.from)), *S(gp::isoDay(WS.to)),
-			TEXT("Sales, Stock and supplies, Wages and payroll, Rent, Utilities, Marketing, Insurance, Fees permits and taxes, Loans and interest, Owner money in or out")), ColDim, 10), 6.f);
+			TEXT("Sales, Stock and supplies, Wages and payroll, Rent, Utilities, Marketing, Insurance, Fees permits and taxes, Loans and interest, Owner money in or out, Equipment and fit-out")), ColDim, 10), 6.f);
 		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
 		HeaderRow(Grid, {TEXT("Date"), TEXT("Bank line"), TEXT("Amount"), TEXT("Category")});
 		int32 Sorted = 0;
@@ -1636,7 +1637,22 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		[this, Id, CoreRole]() { Run(Sim()->postJob(Id, CoreRole, bUseAssistant)); }));
 	AddRow(Actions, Button(TEXT("Post a job: assistant ") + TimeCost("post_job", bUseAssistant),
 		[this, Id, AssistantRole]() { Run(Sim()->postJob(Id, AssistantRole, bUseAssistant)); }));
-	AddRow(Actions, Button(TEXT("Build the schedule for me ") + TimeCost("auto_schedule", bUseAssistant), [this, Id]() { Run(Sim()->autoSchedule(Id, bUseAssistant)); }));
+	AddRow(Actions, Button(TEXT("Build the schedule for me ") + TimeCost("auto_schedule", bUseAssistant), [this, Id]() {
+		Run(Sim()->autoSchedule(Id, bUseAssistant));
+		// Put the new schedule into the shift boxes, so they show it and Save cannot write the old one back.
+		// (Removing the keys does not work: a box still on screen writes its empty text straight back.)
+		if (const gp::World* W = Sim())
+		{
+			for (const gp::Id Pid : W->businesses[static_cast<size_t>(Id)].staff)
+			{
+				const gp::Employee& E = W->people[static_cast<size_t>(Pid)];
+				for (int32 Wd = 0; Wd < gp::kDaysPerWeek; ++Wd)
+				{
+					Inputs.Add(FString::Printf(TEXT("shift_%d_%d"), Pid, Wd), ShiftText(E.shifts[static_cast<size_t>(Wd)]));
+				}
+			}
+		}
+	}));
 	Add(Box, Actions);
 
 	// Team
@@ -1677,7 +1693,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 			}
 			else
 			{
-				Cell(Team, 8 + Wd, Row, Input(Key, ShiftText(E.shifts[static_cast<size_t>(Wd)]), 48.f));
+				Cell(Team, 8 + Wd, Row, Input(Key, ShiftText(E.shifts[static_cast<size_t>(Wd)]), 56.f));
 			}
 		}
 		if (E.role != AssistantRole)
@@ -2373,6 +2389,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarketing()
 			{
 				AddRow(RowBox, SNew(SBox).WidthOverride(300.f)[Text(TEXT("none"), 10, false, ColDim)], 6.f);
 			}
+			// The tiers wrap onto a second line rather than running off the panel.
+			TSharedRef<SWrapBox> Tiers = SNew(SWrapBox).UseAllottedSize(true);
 			for (int32 F = 0; F < static_cast<int32>(D.fixtures.size()); ++F)
 			{
 				const gp::FixtureDef& FD = D.fixtures[static_cast<size_t>(F)];
@@ -2385,9 +2403,13 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarketing()
 				{
 					Effect += (Effect.IsEmpty() ? TEXT("") : TEXT(", ")) + FString::Printf(TEXT("+%.1f awareness/wk"), FD.awareness * 700.0);
 				}
-				AddRow(RowBox, Btn(FString::Printf(TEXT("Tier %d %s: %s"), FD.tier, *MS(gp::toCents(FD.cost)), *Effect), [this, Id, F]() { Run(Sim()->buildFixture(Id, F, bUseAssistant)); },
-					GPStyle::EButton::Secondary), 4.f);
+				Tiers->AddSlot().Padding(FMargin(0.f, 2.f, 4.f, 2.f))
+				[
+					Btn(FString::Printf(TEXT("Tier %d %s: %s"), FD.tier, *MS(gp::toCents(FD.cost)), *Effect), [this, Id, F]() { Run(Sim()->buildFixture(Id, F, bUseAssistant)); },
+						GPStyle::EButton::Secondary)
+				];
 			}
+			RowBox->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Tiers];
 			Add(Build, RowBox, 6.f);
 		}
 		Add(Build, Para(TEXT("Road signs and storefronts keep people aware of you; displays and accessibility bring in people who would walk past. "
@@ -2655,7 +2677,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 							for (int32 Qi = 0; Qi < static_cast<int32>(Quotes.size()); ++Qi)
 							{
 								const gp::MoveQuote& Q = Quotes[static_cast<size_t>(Qi)];
-								Add(QBox, Btn(FString::Printf(TEXT("%s: %s, closed %d days, %.0f%% careful"), *S(Q.name), *M(Q.price), Q.days, Q.reliability * 100.0),
+								Add(QBox, Btn(FString::Printf(TEXT("%s\n%s, closed %d days, %.0f%% careful") /* two lines: the side panel is only 380 px wide */, *S(Q.name), *M(Q.price), Q.days, Q.reliability * 100.0),
 									[this, Mine, Sid, Qi, QuoteKey]() { Run(Sim()->relocate(Mine, Sid, Qi)); Inputs.Remove(QuoteKey); }, GPStyle::EButton::Ghost), 2.f);
 							}
 							Add(Unit, QBox, 4.f);

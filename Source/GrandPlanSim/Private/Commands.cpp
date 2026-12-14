@@ -1333,6 +1333,7 @@ const char* bookCategoryName(int category) {
         case BookFees: return "Fees, permits and taxes";
         case BookLoan: return "Loans and interest";
         case BookOwner: return "Owner money in or out";
+        case BookEquipment: return "Equipment and fit-out";
         default: return "?";
     }
 }
@@ -1349,6 +1350,7 @@ int bookCategoryFor(Account a) {
         case Account::Insurance: return BookInsurance;
         case Account::LoansPayable: case Account::Interest: return BookLoan;
         case Account::OwnerEquity: case Account::Investments: return BookOwner;
+        case Account::Equipment: case Account::AccumulatedDepreciation: return BookEquipment;
         default: return BookFees;
     }
 }

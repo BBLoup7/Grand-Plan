@@ -608,8 +608,14 @@ private:
             if (r.stars == 1 || r.stars == 5) {
                 Rng pr(mixSeed(world.seed, static_cast<std::uint64_t>(today), static_cast<std::uint64_t>(b.id) * 31u + static_cast<std::uint64_t>(b.reviewCount)));
                 if (pr.chance(b.playerOwned ? 0.4 : 0.03)) {
-                    world.addPost(b.playerOwned ? "Your business" : "Reviews",
-                                  (r.stars == 5 ? "Shout-out to " : "Avoid ") + b.name + " in " + d.districts[static_cast<size_t>(b.district)].name + ". " + r.text,
+                    // Vary the opener so the feed does not read like one post repeated.
+                    const std::string place = b.name + " in " + d.districts[static_cast<size_t>(b.district)].name;
+                    static const char* const kLove[] = {"Shout-out to ", "New favourite spot: ", "Can't say enough about ", "If you're nearby, go to ", "Five stars for "};
+                    static const char* const kHate[] = {"Avoid ", "Not going back to ", "Save your money and skip ", "One star for "};
+                    const bool love = r.stars == 5;
+                    const int n = love ? 5 : 4;
+                    const int pick = clampValue(static_cast<int>(pr.range(0.0, static_cast<double>(n))), 0, n - 1);
+                    world.addPost(b.playerOwned ? "Your business" : "Reviews", std::string(love ? kLove[pick] : kHate[pick]) + place + ". " + r.text,
                                   r.stars == 1 ? 3 : 2);
                 }
             }

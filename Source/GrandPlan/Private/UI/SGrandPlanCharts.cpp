@@ -368,7 +368,8 @@ float SGrandPlanLotMap::PosOf(int32 Grid) const
 {
 	// Streets between lots, wider avenues between districts.
 	const float Street = 2.f;
-	const float Avenue = FMath::Max(6.f, Cell * 0.45f);
+	// At least 16 px so the district name (drawn 15 px above its first row) fits at every zoom.
+	const float Avenue = FMath::Max(16.f, Cell * 0.45f);
 	return Grid * (Cell + Street) + (Grid / BlockSide) * Avenue + Avenue;
 }
 

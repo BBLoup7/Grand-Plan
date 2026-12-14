@@ -62,7 +62,7 @@ struct GP_API ProductState {
 
 // The weekly books, done by hand: sort each bank line, then reconcile cash and sales tax.
 enum BookCategory : int {
-    BookSales = 0, BookSupplies, BookWages, BookRent, BookUtilities, BookMarketing, BookInsurance, BookFees, BookLoan, BookOwner,
+    BookSales = 0, BookSupplies, BookWages, BookRent, BookUtilities, BookMarketing, BookInsurance, BookFees, BookLoan, BookOwner, BookEquipment,
     kBookCategoryCount
 };
 GP_API const char* bookCategoryName(int category);
