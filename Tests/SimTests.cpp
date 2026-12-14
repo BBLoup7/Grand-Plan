@@ -101,7 +101,7 @@ void testWorldCreation() {
     World w = newWorld();
     size_t expected = 0;
     for (const BusinessTypeDef& t : w.data.types) expected += static_cast<size_t>(t.aiCount);
-    CHECK(w.businesses.size() == expected);
+    CHECK(w.businesses.size() >= expected);  // the warm-up can add new entrants
     CHECK(w.data.types.size() >= 10);
     CHECK(w.agents.size() == static_cast<size_t>(gameData().economy.agentCount));
     CHECK(w.minutesLeft() == 960);
