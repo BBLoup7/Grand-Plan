@@ -2178,7 +2178,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 		}
 		// Header: title, hint and move buttons.
 		TSharedRef<SHorizontalBox> Head = HBox();
-		Head->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(Title, 13, true, FLinearColor::White)];
+		const FString FinGlyph = IconForCaption(Title);
+		Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))[Icon(FinGlyph.IsEmpty() ? FString(TEXT("ui_target")) : FinGlyph, 22.f, GPStyle::Accent)];
+		Head->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(Title, 14, true, FLinearColor::White)];
 		if (!Hint.IsEmpty())
 		{
 			Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))[TextLabel(Hint, 10, false, GPStyle::Faint)];
