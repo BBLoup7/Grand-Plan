@@ -64,6 +64,8 @@ namespace GPUI
 			{TEXT("staff"), TEXT("ui_people")}, {TEXT("employ"), TEXT("ui_people")}, {TEXT("customer"), TEXT("ui_people")}, {TEXT("people"), TEXT("ui_people")}, {TEXT("visit"), TEXT("ui_people")},
 			{TEXT("morale"), TEXT("ui_heart")}, {TEXT("loyal"), TEXT("ui_heart")}, {TEXT("rating"), TEXT("ui_star")}, {TEXT("review"), TEXT("ui_star")}, {TEXT("reputation"), TEXT("ui_star")},
 			{TEXT("quality"), TEXT("ui_star")}, {TEXT("stock"), TEXT("ui_box")}, {TEXT("order"), TEXT("ui_box")}, {TEXT("awareness"), TEXT("ui_megaphone")}, {TEXT("advert"), TEXT("ui_megaphone")}, {TEXT("campaign"), TEXT("ui_megaphone")},
+			{TEXT("budget"), TEXT("ui_target")}, {TEXT("figures"), TEXT("ui_chart")}, {TEXT("statement"), TEXT("ui_list")}, {TEXT("ledger"), TEXT("ui_list")},
+			{TEXT("forecast"), TEXT("ui_trend")}, {TEXT("balance"), TEXT("ui_bank")}, {TEXT("news"), TEXT("ui_news")}, {TEXT("calendar"), TEXT("ui_clock")}, {TEXT("map"), TEXT("ui_map")},
 			{TEXT("confidence"), TEXT("ui_globe")}, {TEXT("economy"), TEXT("ui_globe")}, {TEXT("unemploy"), TEXT("ui_globe")}, {TEXT("business"), TEXT("ui_store")}, {TEXT("share"), TEXT("ui_target")},
 		};
 		for (const FPair& P : Pairs)
@@ -123,19 +125,13 @@ namespace GPUI
 		if (!Title.IsEmpty())
 		{
 			TSharedRef<SHorizontalBox> Head = SNew(SHorizontalBox);
-			// A short accent bar marks every card title.
-			Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
-			[
-				SNew(SBox).WidthOverride(4.f).HeightOverride(16.f)
-				[
-					SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(GPStyle::Accent)
-				]
-			];
-			const FString TitleGlyph = IconForCaption(Title);
-			if (!TitleGlyph.IsEmpty())
+			// Every card title gets an icon: a matching one, or a plain bullet glyph.
+			FString TitleGlyph = IconForCaption(Title);
+			if (TitleGlyph.IsEmpty())
 			{
-				Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))[Icon(TitleGlyph, 20.f, GPStyle::Muted)];
+				TitleGlyph = TEXT("ui_target");
 			}
+			Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))[Icon(TitleGlyph, 22.f, GPStyle::Accent)];
 			Head->AddSlot().AutoWidth().VAlign(VAlign_Center)[TextLabel(Title, 14, true, FLinearColor::White)];
 			if (!Hint.IsEmpty())
 			{
@@ -171,6 +167,11 @@ namespace GPUI
 		if (Glyph == TEXT("ui_trend") && Value.TrimStart().StartsWith(TEXT("-")))
 		{
 			Glyph = TEXT("ui_trend_down");
+		}
+		else if (Glyph == TEXT("ui_trend") && !Value.Contains(TEXT("1")) && !Value.Contains(TEXT("2")) && !Value.Contains(TEXT("3")) && !Value.Contains(TEXT("4"))
+			&& !Value.Contains(TEXT("5")) && !Value.Contains(TEXT("6")) && !Value.Contains(TEXT("7")) && !Value.Contains(TEXT("8")) && !Value.Contains(TEXT("9")))
+		{
+			Glyph = TEXT("ui_chart"); // exactly zero: no arrow either way
 		}
 		if (!Glyph.IsEmpty())
 		{

@@ -723,12 +723,23 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
 
 	TSharedRef<SVerticalBox> NewsBox = Column();
 	int32 NewsShown = 0;
-	for (auto It = W->news.rbegin(); It != W->news.rend() && NewsShown < 7; ++It, ++NewsShown)
+	// The sidebar keeps it short: the last five press headlines, one or two lines each.
+	for (auto It = W->news.rbegin(); It != W->news.rend() && NewsShown < 5; ++It)
 	{
-		TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox);
-		Line->AddSlot().AutoWidth().VAlign(VAlign_Top).Padding(FMargin(0.f, 1.f, 8.f, 0.f))[Pill(S(It->category), NewsTone(S(It->category)))];
-		Line->AddSlot().FillWidth(1.f)[Para((It->social ? TEXT("@") + S(It->handle) + TEXT(": ") : (It->outlet.empty() ? FString() : S(It->outlet) + TEXT(": "))) + S(It->text), ColDim, 10)];
-		Add(NewsBox, Line, 6.f);
+		if (It->social)
+		{
+			continue;
+		}
+		++NewsShown;
+		FString Headline = S(It->headline.empty() ? It->text : It->headline);
+		if (Headline.Len() > 90)
+		{
+			Headline = Headline.Left(87).TrimEnd() + TEXT("...");
+		}
+		TSharedRef<SVerticalBox> Item = Column();
+		Add(Item, Pill(S(It->category), NewsTone(S(It->category))), 0.f);
+		Add(Item, Para(Headline, GPStyle::Text, 10), 2.f);
+		Add(NewsBox, Item, 6.f);
 	}
 	Add(NewsBox, Btn(TEXT("All news"), [this]() { Go(EGrandPlanScreen::News); }, GPStyle::EButton::Ghost), 6.f);
 	Add(Box, Panel(NewsBox, TEXT("Latest news")), 10.f);
@@ -1948,7 +1959,6 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 			gp::splitDay(Today, Year, Month, Dom);
 			const int32 DaysIn = gp::daysInMonth(Year, Month);
 			const double MonthShare = static_cast<double>(Dom) / static_cast<double>(DaysIn);
-			const std::array<gp::Money, gp::kBudgetCount> Suggest = W->suggestedBudget(*B);
 			gp::Money TotBudget = 0;
 			gp::Money TotSpent = 0;
 			for (int32 C = 0; C < gp::kBudgetCount; ++C)
@@ -1977,7 +1987,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 					: FString::Printf(TEXT("%s of %s (%.0f%%)"), *MS(Spent), *MS(Cap), Used * 100.0);
 				Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(200.f)[Text(Status, 10, false, Used > 1.0 ? ColBad : ColText)]];
 				const FString Key = FString::Printf(TEXT("bud_%d"), C);
-				const FString Default = FString::Printf(TEXT("%.0f"), gp::toDollars(Cap > 0 ? Cap : Suggest[Ci]));
+				const FString Default = FString::Printf(TEXT("%.0f"), gp::toDollars(Cap)); // "Suggest" fills every line at once
 				Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[Text(TEXT("$"), 10, false, ColDim)];
 				Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(2.f, 0.f, 6.f, 0.f))[Input(Key, Default, 80.f)];
 				Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[Btn(TEXT("Set"), [this, BizId, C, Key]()
@@ -2045,9 +2055,10 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 				const bool bBold = L.Style == 1 || L.Style == 2;
 				const FLinearColor Val = L.Style == 3 ? ColText : (L.Cur >= 0 ? (L.Style == 2 ? ColGood : FLinearColor::White) : ColBad);
 				Cell(G, 0, R, Text((L.Style == 3 ? TEXT("    ") : TEXT("")) + FString(L.Name), L.Style == 2 ? 12 : 11, bBold, L.Style == 3 ? ColDim : FLinearColor::White));
-				Cell(G, 1, R, Text(M(L.Cur), L.Style == 2 ? 12 : 11, bBold, Val));
+				// Nothing on a line reads as a dash, not "$0.00".
+				Cell(G, 1, R, Text(L.Cur == 0 ? FString(TEXT("-")) : M(L.Cur), L.Style == 2 ? 12 : 11, bBold, L.Cur == 0 ? ColDim : Val));
 				Cell(G, 2, R, Text(Now.revenue != 0 ? FString::Printf(TEXT("%.1f%%"), ShareOf(L.Cur, Now.revenue) * 100.0) : FString(TEXT("-")), 10, false, ColDim));
-				Cell(G, 3, R, Text(M(L.Old), 10, false, ColDim));
+				Cell(G, 3, R, Text(L.Old == 0 ? FString(TEXT("-")) : M(L.Old), 10, false, ColDim));
 				const bool bBetter = L.Cur >= L.Old;
 				Cell(G, 4, R, Text(Change(L.Cur, L.Old), 10, false, L.Old == 0 ? ColDim : (bBetter ? ColGood : ColBad)));
 			}
@@ -2199,7 +2210,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMoneyPanel()
 		TSharedRef<SHorizontalBox> RowBox = HBox();
 		const FLinearColor KindColor = bCash ? GPStyle::Good : (A.kind == "line" ? GPStyle::Accent : (A.kind == "card" ? GPStyle::Warn : GPStyle::Bad));
 		const FString KindName = bCash ? FString(TEXT("Cash")) : (A.kind == "line" ? FString(TEXT("Credit line")) : (A.kind == "card" ? FString(TEXT("Card")) : FString(TEXT("Loan"))));
-		RowBox->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(92.f)[Pill(KindName, KindColor)]];
+		RowBox->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 12.f, 0.f))[SNew(SBox).WidthOverride(96.f).HAlign(HAlign_Left)[Pill(KindName, KindColor)]];
 		RowBox->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Text(S(A.name) + (A.frozen ? TEXT("  (FROZEN)") : TEXT("")), 11, bCash, A.frozen ? ColBad : ColText)];
 		FString Main;
 		FString Sub;
