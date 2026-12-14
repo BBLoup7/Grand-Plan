@@ -154,6 +154,7 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         b.insurancePerMonth = r.number("insurance_per_month");
         b.fitoutDays = r.integer("fitout_days");
         b.cyclicality = r.number("cyclicality");
+        b.billingDays = std::max(1, r.integer("billing_days"));
         b.aiCount = r.integer("ai_count");
         b.visitMinutes = r.number("visit_minutes");
         b.defaultOpen = r.integer("default_open");
@@ -310,6 +311,12 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         else if (kind == "last") lastNames.push_back(value);
         else if (kind == "landlord") landlordNames.push_back(value);
         else businessNameSuffixes[kind].push_back(value);
+    }
+
+    if (!loadTable(directory, "interview_questions.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        interviewQuestions.push_back(InterviewQuestion{r.text("id"), r.text("topic"), std::max(1, r.integer("minutes")), r.text("text"), r.text("low"), r.text("mid"), r.text("high")});
     }
 
     if (!loadTable(directory, "season.csv", t, error)) return false;

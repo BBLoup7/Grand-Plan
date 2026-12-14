@@ -400,11 +400,60 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildTopBar()
 			return W->player.creditScore >= 700 ? GPStyle::Good : (W->player.creditScore >= 620 ? GPStyle::Text : GPStyle::Bad);
 		}), false);
 
+	// The empire strip: the headline money numbers in small type, always in view.
+	TSharedRef<SHorizontalBox> Strip = SNew(SHorizontalBox);
+	auto Mini = [this, &Strip](const FString& Label, TFunction<gp::Money(const gp::EmpireSummary&)> Getter, bool bSigned)
+	{
+		Strip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 6.f, 0.f))[TextLabel(Label, 9, false, GPStyle::Faint)];
+		Strip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 22.f, 0.f))
+		[
+			SNew(STextBlock)
+			.Font(GPStyle::Font(10, true))
+			.Text_Lambda([this, Getter, bSigned]()
+			{
+				gp::World* W = Sim();
+				if (!W) return FText::GetEmpty();
+				const gp::Money V = Getter(W->empireSummary());
+				return FText::FromString((bSigned && V > 0 ? TEXT("+") : TEXT("")) + M(V));
+			})
+			.ColorAndOpacity_Lambda([this, Getter, bSigned]()
+			{
+				gp::World* W = Sim();
+				if (!W || !bSigned) return FSlateColor(GPStyle::Text);
+				const gp::Money V = Getter(W->empireSummary());
+				return FSlateColor(V > 0 ? GPStyle::Good : (V < 0 ? GPStyle::Bad : GPStyle::Muted));
+			})
+		];
+	};
+	Mini(TEXT("Net worth"), [](const gp::EmpireSummary& E) { return E.netWorth; }, true);
+	Mini(TEXT("Business cash"), [](const gp::EmpireSummary& E) { return E.businessCash; }, false);
+	Mini(TEXT("Debt"), [](const gp::EmpireSummary& E) { return E.debt; }, false);
+	Mini(TEXT("Profit yesterday"), [](const gp::EmpireSummary& E) { return E.profitYesterday; }, true);
+	Mini(TEXT("Profit, 30 days"), [](const gp::EmpireSummary& E) { return E.profit30; }, true);
+	Strip->AddSlot().AutoWidth().VAlign(VAlign_Center)
+	[
+		SNew(SGrandPlanSparkline).Width(110.f).Height(20.f).Values_Lambda([this]()
+		{
+			TArray<float> Out;
+			if (gp::World* W = Sim())
+			{
+				for (const gp::Money V : W->empireSummary().dailyProfit)
+				{
+					Out.Add(static_cast<float>(V) / 100.f);
+				}
+			}
+			return Out;
+		})
+	];
+	Strip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(6.f, 0.f, 0.f, 0.f))[TextLabel(TEXT("daily profit"), 9, false, GPStyle::Faint)];
+
 	return SNew(SBorder)
 		.BorderImage(GPStyle::Brush(GPStyle::EBrush::Bar))
-		.Padding(FMargin(22.f, 12.f, 4.f, 12.f))
+		.Padding(FMargin(22.f, 12.f, 4.f, 8.f))
 		[
-			Bar
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[Bar]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 8.f, 0.f, 0.f))[Strip]
 		];
 }
 
@@ -1396,6 +1445,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 		{TEXT("Cash"), Lg.balance(gp::Account::Cash)},
 		{TEXT("Inventory"), Lg.balance(gp::Account::Inventory)},
 		{TEXT("Equipment, net"), Lg.balance(gp::Account::Equipment) - Lg.balance(gp::Account::AccumulatedDepreciation)},
+		{TEXT("Dues to collect"), Lg.balance(gp::Account::Receivables)},
 		{TEXT("Deposits"), Lg.balance(gp::Account::Deposits)},
 		{TEXT("Loans"), Lg.balance(gp::Account::LoansPayable)},
 		{TEXT("Wages owed"), Lg.balance(gp::Account::WagesPayable)},

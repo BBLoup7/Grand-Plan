@@ -91,6 +91,30 @@ struct AdCampaign {
     Day endDay = 0;        // last day the campaign runs (inclusive)
 };
 
+// Personality traits, 0..1. Hidden; interviews, checks and working together reveal them.
+enum Trait : int { TraitReliability = 0, TraitFriendliness, TraitTeamwork, TraitFlexibility, TraitHonesty, kTraitCount };
+GP_API const char* traitName(int trait);
+
+// What a person cares about in a job, beyond the hourly rate.
+enum Want : int { WantPay = 0, WantRetirement, WantInsurance, WantBonus, WantProfitShare, WantOvertime, WantTimeOff, WantSchedule, kWantCount };
+GP_API const char* wantName(int want);
+
+// The terms of employment: an offer to a candidate, a current contract, or a union agreement.
+struct GP_API JobTerms {
+    double wage = 15;            // $ per hour
+    double retirementMatch = 0;  // employer match, share of wages (0..0.06)
+    bool healthInsurance = false;
+    double bonusPct = 0;         // yearly bonus as a share of wages, accrued daily (0..0.15)
+    double profitShare = 0;      // share of the business's monthly profit (0..0.10)
+    double overtimeMult = 1.5;   // pay multiplier for hours past 40 a week (1.5..2.5)
+    int paidDaysOff = 0;         // per year (0..30)
+    int maxHoursWeek = 40;       // most hours they will be scheduled (20..50)
+    bool fixedSchedule = false;  // the same shifts every week
+    bool weekendsOff = false;
+    // Extra cost per day on top of wages, in dollars, for someone working this many hours a week.
+    double benefitsPerDay(double weeklyHours) const;
+};
+
 struct Employee {
     Id id = kNoId;
     std::string name;
@@ -113,6 +137,26 @@ struct Employee {
     int streak = 0;            // consecutive days worked
     int assistantMinutesUsed = 0;
     bool active = true;        // false once they leave the city's labour market
+    // ---- Personality and what they want --------------------------------------------------
+    std::array<double, kTraitCount> trait{};      // true values
+    std::array<double, kTraitCount> traitLo{};    // what the player knows (range)
+    std::array<double, kTraitCount> traitHi{};
+    std::array<double, kWantCount> wants{};       // weights, sum to 1
+    std::uint32_t wantsKnown = 0;                 // bit per want the player has learned
+    bool ambitionKnown = false;
+    bool wageKnown = false;                       // their real minimum is known (else only the asking rate)
+    std::uint64_t asked = 0;                      // interview questions already asked (bit per question)
+    std::vector<std::string> notes;               // what the player learned, in plain words
+    bool referencesChecked = false;
+    bool backgroundChecked = false;
+    Day backgroundReady = -1;                     // the check comes back on this day
+    bool redFlag = false;                         // a past problem a background check would find
+    int patience = 3;                             // negotiation rounds left before they walk away
+    std::string lastAnswer;                       // their reply to the latest offer
+    JobTerms terms;                               // current contract (wage mirrors terms.wage)
+    Day lastAsk = -100;                           // last time they asked for better terms
+    int absences = 0;                             // no-shows while employed
+    Day absentDay = -1;                           // day they did not show up
 };
 
 struct Order {
@@ -223,21 +267,21 @@ struct MacroPoint {
     double spending = 1.0;
 };
 
-// What the player learned by scouting a business, as of the day they looked.
+// What the player saw on a visit to another business: only what a customer could notice.
 struct ScoutReport {
     Id business = kNoId;
     Day day = 0;
-    Money revenue30 = 0;
-    Money profit30 = 0;
-    Money cash = 0;
-    Money debt = 0;
-    int staff = 0;
-    double avgWage = 0;
-    double quality = 0;
-    double service = 0;
-    double lostRatio = 0;        // share of customers turned away by queues
-    int style = 0;               // AiStyle
-    int kitTier = 0;
+    int visitHour = 12;
+    std::vector<double> prices;  // shelf or menu prices, per product
+    int staffSeen = 0;           // working during the visit
+    double customersPerHour = 0; // counted at the door
+    double gaveUp = 0;           // share of customers seen leaving a queue
+    double serviceSeen = 0;      // 0..1, impression of the service
+    double qualitySeen = 0;      // 0..1, impression of the place and products
+    int kitTier = 0;             // how the equipment looks (1 basic .. 3 premium)
+    std::array<std::int8_t, kDaysPerWeek> openHour{};
+    std::array<std::int8_t, kDaysPerWeek> closeHour{};
+    bool hiring = false;         // a help-wanted sign in the window
 };
 
 // Public market figures for one industry.
@@ -265,6 +309,20 @@ struct PublicCard {
     int staff = 0;
     double priceIndex = 1.0;
     int ageDays = 0;
+};
+
+// The headline numbers of the player's whole empire, for the top bar.
+struct EmpireSummary {
+    Money personalCash = 0;
+    Money businessCash = 0;      // all owned businesses
+    Money debt = 0;              // personal and business loans
+    Money netWorth = 0;          // what everything is worth minus what is owed
+    Money profitYesterday = 0;   // all owned businesses
+    Money profit30 = 0;
+    Money revenue30 = 0;
+    int businesses = 0;
+    int employees = 0;
+    std::vector<Money> dailyProfit; // last 30 days, oldest first, for the sparkline
 };
 
 struct Achievement {
@@ -323,10 +381,30 @@ struct Business {
     Day closedDay = -1;          // when it went bankrupt or closed
     int reviewCount = 0;         // all reviews ever, including ones older than the kept list
     Day listedDay = -1;          // when it was put up for sale
+    std::int8_t ownerRole = 0;   // what the player does on their shift (OwnerRole)
+    bool unionized = false;
+    JobTerms unionTerms;         // the collective agreement, a floor for every member
+    Day unionRenewal = -1;       // when the agreement comes up for renewal
+    Day strikeUntil = -1;        // staff stay out through this day
     bool openToday(int weekday, int hour) const {
         return hour >= openHour[static_cast<size_t>(weekday)] && hour < closeHour[static_cast<size_t>(weekday)];
     }
 };
+
+// What the owner does on a shift they work.
+enum OwnerRole : int { RoleServe = 0, RoleCoach = 1, RoleBackOffice = 2, RoleObserve = 3, kOwnerRoleCount };
+GP_API const char* ownerRoleName(int role);
+
+// A preview of a shift the owner might work, so the choice is informed.
+struct ShiftPreview {
+    double customers = 0;        // expected visits in the window
+    double lostWithout = 0;      // expected visits turned away without the owner
+    double lostWith = 0;         // ...with the owner serving
+    int staffOnShift = 0;        // staff scheduled in the window (most at once)
+    int minutes = 0;             // owner time it costs
+    std::string note;            // what the chosen role achieves
+};
+
 
 struct Player {
     std::string name = "You";
@@ -403,6 +481,13 @@ public:
     CommandResult buyBusiness(Id business);
     CommandResult answerInbox(Id item, int option);
     CommandResult scoutBusiness(Id business, bool viaAssistant = false);
+    // Hiring and people (People.cpp)
+    CommandResult askQuestion(Id candidate, int question);
+    CommandResult checkReferences(Id candidate);
+    CommandResult backgroundCheck(Id candidate);
+    CommandResult makeOffer(Id business, Id candidate, const JobTerms& offer);
+    CommandResult changeTerms(Id employee, const JobTerms& terms);
+    CommandResult workShiftAs(Id business, int startHour, int endHour, int role);
 
     // ---- Queries -----------------------------------------------------------------------
     Business* findBusiness(Id id);
@@ -432,6 +517,14 @@ public:
     const ScoutReport* scoutReport(Id business) const;
     double typeDemandMult(int type) const;     // today's economic effect on this industry
     std::string economyOutlook() const;        // one line, read from the leading indicators
+    EmpireSummary empireSummary() const;
+    // People (People.cpp)
+    double offerScore(const Employee& e, const JobTerms& offer) const; // > 0 means they would accept
+    JobTerms suggestedOffer(const Employee& e, Id business) const;    // a fair starting offer
+    JobTerms minimumTerms(Id business) const;                        // union floor or legal minimum
+    double weeklyHours(const Employee& e) const;
+    ShiftPreview previewShift(Id business, int startHour, int endHour, int role) const;
+
 
     // ---- Save and load -----------------------------------------------------------------
     std::vector<std::uint8_t> saveToBytes() const;
@@ -504,6 +597,11 @@ private:
     double cycleAt(Day when) const;
     void stepEconomy(Day today, Rng& rng);
     void publishMonthlyReports(Day today);
+    // People (People.cpp)
+    void initPersonality(Employee& e, Rng& rng) const;
+    void employ(Business& b, Employee& e, const JobTerms& terms);
+    void morningPeople(Day today, Rng& rng);   // absences, background results
+    void eveningPeople(Day today, Rng& rng);   // owner shifts, asks, unions, strikes, profit share
 
 public:
     // Derived data rebuilt after create/load (not saved).

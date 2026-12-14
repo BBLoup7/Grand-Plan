@@ -827,30 +827,10 @@ CommandResult World::hire(Id id, Id candidate, double wage) {
     if (wage < e->expectedWage * 0.95) return CommandResult::fail(e->name + " wants at least $" + std::to_string(static_cast<int>(std::ceil(e->expectedWage * 0.95))) + "/h.");
     CommandResult r;
     if (!spendTime("hire", false, r)) return r;
-    e->employer = id;
-    e->candidateFor = kNoId;
-    e->wage = std::round(wage * 100.0) / 100.0;
-    e->hiredDay = day;
-    e->morale = clampValue(0.65 + (wage / e->expectedWage - 1.0), 0.4, 0.95);
-    e->loyalty = 0.25;
-    e->shifts.fill(Shift());
-    b->staff.push_back(candidate);
-    b->candidates.erase(std::remove(b->candidates.begin(), b->candidates.end(), candidate), b->candidates.end());
-
-    const int coreRole = data.roleIndex(data.types[static_cast<size_t>(b->type)].staffRole);
-    if (e->role == coreRole) {
-        // Give the new hire a default five-day shift from opening, up to eight hours.
-        int assigned = 0;
-        for (int wd = 0; wd < kDaysPerWeek && assigned < 5; ++wd) {
-            const int open = b->openHour[static_cast<size_t>(wd)];
-            const int close = b->closeHour[static_cast<size_t>(wd)];
-            if (close <= open) continue;
-            e->shifts[static_cast<size_t>(wd)] = Shift{static_cast<std::int8_t>(open), static_cast<std::int8_t>(std::min(close, open + 8))};
-            ++assigned;
-        }
-    }
-    unlock("first_hire");
-    r.message = e->name + " joins " + b->name + " at $" + std::to_string(static_cast<int>(std::round(wage))) + "/h.";
+    JobTerms terms = minimumTerms(id);
+    terms.wage = std::max(terms.wage, wage);
+    employ(*b, *e, terms);
+    r.message = e->name + " joins " + b->name + " at $" + std::to_string(static_cast<int>(std::round(e->wage))) + "/h.";
     return r;
 }
 
@@ -907,6 +887,7 @@ CommandResult World::setWage(Id employee, double wage) {
     if (wage < e->wage) e->morale = std::max(0.0, e->morale - 0.15);
     else e->morale = std::min(1.0, e->morale + 0.4 * (wage / e->wage - 1.0));
     e->wage = std::round(wage * 100.0) / 100.0;
+    e->terms.wage = e->wage;
     r.message = e->name + " now earns $" + std::to_string(static_cast<int>(std::round(wage))) + "/h.";
     return r;
 }
@@ -1038,12 +1019,14 @@ void World::applyInboxChoice(InboxItem& item) {
         Business* current = findBusiness(e->employer);
         if (choice == 0) {
             e->wage = item.value;
+            e->terms.wage = e->wage;
             e->loyalty = std::min(1.0, e->loyalty + 0.1);
             e->morale = std::min(1.0, e->morale + 0.1);
         } else if (current) {
             current->staff.erase(std::remove(current->staff.begin(), current->staff.end(), e->id), current->staff.end());
             e->employer = rival->id;
             e->wage = item.value;
+            e->terms.wage = e->wage;
             e->loyalty = 0.25;
             rival->staff.push_back(e->id);
             scheduleStaff(*rival);
@@ -1055,8 +1038,96 @@ void World::applyInboxChoice(InboxItem& item) {
         if (choice == 0) {
             e->wage = item.value;
             e->morale = std::min(1.0, e->morale + 0.15);
+            e->loyalty = std::min(1.0, e->loyalty + 0.05);
+        } else if (choice == 1 && item.options.size() > 2) {
+            e->wage = std::round((e->wage + item.value) * 0.5 * 4.0) / 4.0;
+            e->morale = std::min(1.0, e->morale + 0.04);
         } else {
             e->morale = std::max(0.0, e->morale - 0.2);
+        }
+        e->terms.wage = e->wage;
+    } else if (item.kind == "benefit") {
+        Employee* e = findEmployee(item.refA);
+        if (!e) return;
+        if (choice == 0) {
+            switch (static_cast<int>(item.refB)) {
+            case WantRetirement: e->terms.retirementMatch = std::max(e->terms.retirementMatch, 0.04); break;
+            case WantInsurance: e->terms.healthInsurance = true; break;
+            case WantBonus: e->terms.bonusPct = std::max(e->terms.bonusPct, 0.06); break;
+            case WantProfitShare: e->terms.profitShare = std::max(e->terms.profitShare, 0.03); break;
+            case WantOvertime: e->terms.overtimeMult = std::max(e->terms.overtimeMult, 2.0); break;
+            case WantTimeOff: e->terms.paidDaysOff = std::max(e->terms.paidDaysOff, 15); break;
+            case WantSchedule: e->terms.fixedSchedule = true; break;
+            default: break;
+            }
+            e->morale = std::min(1.0, e->morale + 0.12);
+            e->loyalty = std::min(1.0, e->loyalty + 0.05);
+        } else {
+            e->morale = std::max(0.0, e->morale - 0.15);
+        }
+    } else if (item.kind == "union_drive") {
+        Business* b = findBusiness(item.refA);
+        if (!b) return;
+        Rng rng(mixSeed(seed, static_cast<std::uint64_t>(day), static_cast<std::uint64_t>(item.id) * 31u));
+        bool formed = choice == 0;
+        if (choice == 1) {
+            payFromBusiness(*b, toCents(2500.0), Account::OtherExpense, "Labour consultant");
+            formed = rng.chance(0.5);
+            for (Id pid : b->staff) people[static_cast<size_t>(pid)].morale = std::max(0.0, people[static_cast<size_t>(pid)].morale - 0.1);
+        }
+        if (formed) {
+            b->unionized = true;
+            JobTerms u;
+            double avg = 0;
+            for (Id pid : b->staff) avg += people[static_cast<size_t>(pid)].wage;
+            avg /= static_cast<double>(std::max<size_t>(1, b->staff.size()));
+            u.wage = std::round(avg * 1.03 * 4.0) / 4.0;
+            u.retirementMatch = 0.03;
+            u.healthInsurance = true;
+            u.paidDaysOff = 10;
+            u.overtimeMult = 1.5;
+            b->unionTerms = u;
+            b->unionRenewal = day + 365;
+            for (Id pid : b->staff) {
+                Employee& e = people[static_cast<size_t>(pid)];
+                e.wage = std::max(e.wage, u.wage);
+                e.terms.wage = e.wage;
+                e.terms.retirementMatch = std::max(e.terms.retirementMatch, u.retirementMatch);
+                e.terms.healthInsurance = true;
+                e.terms.paidDaysOff = std::max(e.terms.paidDaysOff, u.paidDaysOff);
+                e.morale = std::min(1.0, e.morale + (choice == 0 ? 0.12 : 0.03));
+            }
+            addNews("People", "Staff at " + b->name + " formed a union.");
+        } else {
+            addInbox("note", "The union vote failed at " + b->name, "The drive fell short this time. Morale took a hit during the campaign.", {}, 0, day);
+        }
+    } else if (item.kind == "union_contract") {
+        Business* b = findBusiness(item.refA);
+        if (!b) return;
+        Rng rng(mixSeed(seed, static_cast<std::uint64_t>(day), static_cast<std::uint64_t>(item.id) * 37u));
+        double floor = item.value;
+        bool strike = false;
+        if (choice == 1) {
+            floor = std::round((b->unionTerms.wage + item.value) * 0.5 * 4.0) / 4.0;
+            strike = rng.chance(0.4);
+        } else if (choice == 2) {
+            floor = b->unionTerms.wage;
+            strike = true;
+        }
+        if (strike) {
+            const int days = choice == 2 ? 7 : 3;
+            b->strikeUntil = day + days;
+            addNews("People", "Staff at " + b->name + " are on strike for " + std::to_string(days) + " days.");
+            if (choice == 2) floor = item.value; // the strike ends on the union's terms
+        }
+        b->unionTerms.wage = floor;
+        if (choice == 0 || strike) b->unionTerms.paidDaysOff += 2;
+        for (Id pid : b->staff) {
+            Employee& e = people[static_cast<size_t>(pid)];
+            e.wage = std::max(e.wage, floor);
+            e.terms.wage = e.wage;
+            e.terms.paidDaysOff = std::max(e.terms.paidDaysOff, b->unionTerms.paidDaysOff);
+            e.morale = clampValue(e.morale + (strike ? -0.05 : 0.08), 0.0, 1.0);
         }
     } else if (item.kind == "exclusive") {
         Business* b = findBusiness(item.refA);

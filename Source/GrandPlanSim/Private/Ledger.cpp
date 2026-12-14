@@ -10,6 +10,7 @@ const char* accountName(Account account) {
     case Account::AccumulatedDepreciation: return "Accumulated depreciation";
     case Account::Deposits: return "Deposits";
     case Account::Investments: return "Investments";
+    case Account::Receivables: return "Receivables";
     case Account::LoansPayable: return "Loans payable";
     case Account::WagesPayable: return "Wages payable";
     case Account::SalesTaxPayable: return "Sales tax payable";

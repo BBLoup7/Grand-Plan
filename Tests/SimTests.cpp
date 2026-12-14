@@ -399,7 +399,7 @@ void testMarketAndEconomy() {
     CHECK(w.scoutBusiness(rival).ok);
     CHECK(w.minutesLeft() == before - 30);
     const ScoutReport* rep = w.scoutReport(rival);
-    CHECK(rep != nullptr && rep->revenue30 > 0);
+    CHECK(rep != nullptr && !rep->prices.empty());
     // Economy news appears over a few months.
     for (int i = 0; i < 70; ++i) w.runMidnight();
     int economy = 0;
@@ -445,11 +445,119 @@ void testLongRunStability() {
     int bankrupt = 0;
     for (const Business& b : w.businesses) bankrupt += b.state == BizState::Bankrupt ? 1 : 0;
     std::printf("    after a year: %d of %zu businesses bankrupt, %zu news items\n", bankrupt, w.businesses.size(), w.news.size());
+    std::printf("    closed by type:");
+    for (size_t t = 0; t < w.data.types.size(); ++t) {
+        int n = 0;
+        for (const Business& b : w.businesses) n += (b.type == static_cast<int>(t) && b.state == BizState::Bankrupt) ? 1 : 0;
+        std::printf(" %s %d", w.data.types[t].id.c_str(), n);
+    }
+    std::printf("\n");
     CHECK(bankrupt < static_cast<int>(w.businesses.size() / 4));
     CHECK(allBooksBalance(w));
 }
 
 } // namespace
+
+
+// Interviews, checks, negotiation, benefits, morale asks and unions.
+void testHiringAndPeople() {
+    World w = newWorld(5);
+    const int cafe = w.data.typeIndex("cafe");
+    CommandResult r = w.startBusiness(cafe, firstVacant(w, cafe), 2, "People Cafe");
+    const Id id = r.createdId;
+    fund(w, id, w.launchCost(cafe, w.businesses[static_cast<size_t>(id)].space, 2).total() + toCents(60000));
+    CHECK(w.launchBusiness(id).ok);
+    for (int i = 0; i < 30 && w.businesses[static_cast<size_t>(id)].state != BizState::Open; ++i) w.runMidnight();
+    CHECK(w.postJob(id).ok);
+    w.runMidnight();
+    std::vector<Id> applicants = w.businesses[static_cast<size_t>(id)].candidates;
+    CHECK(applicants.size() >= 3);
+    CHECK(w.data.interviewQuestions.size() >= 20);
+    const Id a = applicants[0];
+    Employee& e = w.people[static_cast<size_t>(a)];
+    const double widthBefore = e.traitHi[TraitReliability] - e.traitLo[TraitReliability];
+    int rel = -1;
+    for (size_t q = 0; q < w.data.interviewQuestions.size(); ++q) {
+        if (w.data.interviewQuestions[q].topic == "reliability") rel = static_cast<int>(q);
+    }
+    const int before = w.minutesLeft();
+    CHECK(w.askQuestion(a, rel).ok);
+    CHECK(w.minutesLeft() < before);
+    CHECK(!w.askQuestion(a, rel).ok);  // asked already
+    CHECK(e.traitHi[TraitReliability] - e.traitLo[TraitReliability] < widthBefore);
+    CHECK(!e.notes.empty());
+    CHECK(w.checkReferences(a).ok);
+    CHECK(w.backgroundCheck(a).ok);
+    CHECK(!e.backgroundChecked);
+
+    // A lowball offer gets a counter; a generous one is accepted.
+    JobTerms low = w.suggestedOffer(e, id);
+    low.wage = std::max(w.data.economy.minWage, e.expectedWage * 0.8);
+    r = w.makeOffer(id, a, low);
+    CHECK(r.ok && e.employer == kNoId);
+    JobTerms good = w.suggestedOffer(e, id);
+    good.wage = e.expectedWage * 1.12;
+    good.healthInsurance = true;
+    good.retirementMatch = 0.04;
+    good.paidDaysOff = 15;
+    r = w.makeOffer(id, a, good);
+    CHECK(e.employer == id);
+    CHECK(e.terms.healthInsurance);
+    // Benefits cost money every day.
+    CHECK(e.terms.benefitsPerDay(40) > good.benefitsPerDay(40) * 0.99 && good.benefitsPerDay(40) > 20.0);
+
+    // Hire the rest at their asking terms and let time pass.
+    for (size_t i = 1; i < applicants.size(); ++i) w.makeOffer(id, applicants[i], w.suggestedOffer(w.people[static_cast<size_t>(applicants[i])], id));
+    CHECK(w.autoSchedule(id).ok);
+    for (int i = 0; i < 90; ++i) w.runMidnight();
+    CHECK(e.backgroundChecked);
+    int asks = 0;
+    for (const InboxItem& item : w.inbox) asks += (item.kind == "raise" || item.kind == "benefit") ? 1 : 0;
+    std::printf("    %d raise or benefit requests in 90 days\n", asks);
+    CHECK(allBooksBalance(w));
+
+    // Owner shift preview and roles.
+    const ShiftPreview p = w.previewShift(id, 9, 13, RoleServe);
+    CHECK(p.minutes == 240);
+    CHECK(p.lostWith <= p.lostWithout);
+    CHECK(w.workShiftAs(id, 9, 13, RoleCoach).ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].ownerRole == RoleCoach);
+    w.runMidnight();
+
+    // Save and load keep the new fields.
+    World loaded;
+    std::string error;
+    CHECK(loaded.loadFromBytes(w.data, w.saveToBytes(), error));
+    CHECK(loaded.people[static_cast<size_t>(a)].terms.healthInsurance);
+    CHECK(loaded.people[static_cast<size_t>(a)].notes.size() == e.notes.size());
+}
+
+// Gyms bill monthly dues on the 1st instead of taking cash every day.
+void testMonthlyBilling() {
+    World w = newWorld(6);
+    const int gym = w.data.typeIndex("gym");
+    CHECK(w.data.types[static_cast<size_t>(gym)].billingDays == 30);
+    // Revenue is earned daily (accrual) but cash only jumps on the 1st.
+    int checked = 0;
+    for (const Business& b : w.businesses) {
+        if (b.type != gym || b.state != BizState::Open || b.history.size() < 40) continue;
+        Money bestJump = 0;
+        Day bestDay = 0;
+        for (size_t i = b.history.size() - 39; i < b.history.size(); ++i) {
+            const Money jump = b.history[i].cashEnd - b.history[i - 1].cashEnd;
+            if (jump > bestJump) {
+                bestJump = jump;
+                bestDay = b.history[i].day;
+            }
+            CHECK(b.history[i].revenue > 0);
+        }
+        CHECK(dayOfMonthOf(bestDay) == 1);
+        CHECK(b.ledger.raw(Account::Receivables) >= 0);
+        ++checked;
+        break;
+    }
+    CHECK(checked == 1);
+}
 
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
@@ -467,6 +575,8 @@ int main() {
         {"fast start", testFastStart},
         {"market and economy", testMarketAndEconomy},
         {"permit lapse", testPermitLapseClosesBusiness},
+        {"hiring and people", testHiringAndPeople},
+        {"monthly billing", testMonthlyBilling},
         {"one-year stability", testLongRunStability},
     };
     for (const auto& t : tests) {

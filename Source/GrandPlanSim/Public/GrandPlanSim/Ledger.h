@@ -18,6 +18,7 @@ enum class Account : int {
     AccumulatedDepreciation, // contra-asset, credit balance
     Deposits,
     Investments,             // the player's stakes in their businesses
+    Receivables,             // earned but not yet collected (monthly dues, invoices)
     // Liabilities (credit balances)
     LoansPayable,
     WagesPayable,

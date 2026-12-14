@@ -12,7 +12,7 @@ namespace gp {
 
 namespace {
 constexpr std::uint32_t kMagic = 0x47504C4Eu; // "GPLN"
-constexpr std::uint32_t kVersion = 2;
+constexpr std::uint32_t kVersion = 3;
 } // namespace
 
 class Archive {
@@ -123,6 +123,9 @@ public:
         io(e.id); io(e.name); io(e.role); io(e.skill); io(e.finance); io(e.shownLo); io(e.shownHi); io(e.specialist);
         io(e.wage); io(e.expectedWage); io(e.morale); io(e.fatigue); io(e.loyalty); io(e.ambition); io(e.employer);
         io(e.candidateFor); io(e.shifts); io(e.hiredDay); io(e.streak); io(e.assistantMinutesUsed); io(e.active);
+        io(e.trait); io(e.traitLo); io(e.traitHi); io(e.wants); io(e.wantsKnown); io(e.ambitionKnown); io(e.wageKnown); io(e.asked);
+        io(e.notes); io(e.referencesChecked); io(e.backgroundChecked); io(e.backgroundReady); io(e.redFlag); io(e.patience);
+        io(e.lastAnswer); io(e.terms); io(e.lastAsk); io(e.absences); io(e.absentDay);
     }
     void io(Order& o) { io(o.business); io(o.product); io(o.qty); io(o.unitCost); io(o.arrives); }
     void io(Loan& l) {
@@ -138,8 +141,12 @@ public:
     }
     void io(MacroPoint& m) { io(m.day); io(m.confidence); io(m.unemployment); io(m.primeRate); io(m.spending); }
     void io(ScoutReport& s) {
-        io(s.business); io(s.day); io(s.revenue30); io(s.profit30); io(s.cash); io(s.debt); io(s.staff); io(s.avgWage);
-        io(s.quality); io(s.service); io(s.lostRatio); io(s.style); io(s.kitTier);
+        io(s.business); io(s.day); io(s.visitHour); io(s.prices); io(s.staffSeen); io(s.customersPerHour); io(s.gaveUp);
+        io(s.serviceSeen); io(s.qualitySeen); io(s.kitTier); io(s.openHour); io(s.closeHour); io(s.hiring);
+    }
+    void io(JobTerms& t) {
+        io(t.wage); io(t.retirementMatch); io(t.healthInsurance); io(t.bonusPct); io(t.profitShare); io(t.overtimeMult);
+        io(t.paidDaysOff); io(t.maxHoursWeek); io(t.fixedSchedule); io(t.weekendsOff);
     }
     void io(BankCooldown& c) { io(c.bank); io(c.borrowerBusiness); io(c.until); }
     void io(Space& s) { io(s.id); io(s.district); io(s.kind); io(s.sqft); io(s.landlord); io(s.tenant); io(s.rentPerSqftYear); io(s.lastType); }
@@ -158,6 +165,7 @@ public:
         io(b.ads); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
         io(b.booksDone); io(b.accountingService); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
         io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
+        io(b.ownerRole); io(b.unionized); io(b.unionTerms); io(b.unionRenewal); io(b.strikeUntil);
     }
     void io(Player& p) {
         io(p.name); io(p.ledger); io(p.creditScore); io(p.reputation); io(p.minutesLeft); io(p.creditLine);

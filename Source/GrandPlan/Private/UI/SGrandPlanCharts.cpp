@@ -343,3 +343,286 @@ int32 SGrandPlanCityMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	}
 	return LayerId + 3;
 }
+
+// ---- Sparkline ------------------------------------------------------------------------------
+
+void SGrandPlanSparkline::Construct(const FArguments& InArgs)
+{
+	Values = InArgs._Values;
+	Width = InArgs._Width;
+	Height = InArgs._Height;
+}
+
+FVector2D SGrandPlanSparkline::ComputeDesiredSize(float) const
+{
+	return FVector2D(Width, Height);
+}
+
+int32 SGrandPlanSparkline::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const TArray<float> V = Values.Get(TArray<float>());
+	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
+	if (V.Num() < 2)
+	{
+		return LayerId;
+	}
+	float MinV = 0.f;
+	float MaxV = 0.f;
+	for (const float X : V)
+	{
+		MinV = FMath::Min(MinV, X);
+		MaxV = FMath::Max(MaxV, X);
+	}
+	const float Range = FMath::Max(MaxV - MinV, 1.f);
+	auto YOf = [&](float X) { return 2.f + (Size.Y - 4.f) * (1.f - (X - MinV) / Range); };
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, YOf(0.f), Size.X, 1.f), ChartFill(), ESlateDrawEffect::None,
+		FLinearColor(1.f, 1.f, 1.f, 0.15f));
+	TArray<FVector2D> Points;
+	for (int32 I = 0; I < V.Num(); ++I)
+	{
+		Points.Add(FVector2D(Size.X * I / (V.Num() - 1), YOf(V[I])));
+	}
+	const FLinearColor Color = V.Last() >= 0.f ? GPStyle::Good : GPStyle::Bad;
+	FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Color, true, 1.5f);
+	const FVector2D& End = Points.Last();
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, static_cast<float>(End.X) - 2.5f, static_cast<float>(End.Y) - 2.5f, 5.f, 5.f),
+		ChartRounded(), ESlateDrawEffect::None, Color);
+	return LayerId + 2;
+}
+
+// ---- Donut ----------------------------------------------------------------------------------
+
+void SGrandPlanDonut::Construct(const FArguments& InArgs)
+{
+	Fraction = InArgs._Fraction;
+	Center = InArgs._Center;
+	Size = InArgs._Size;
+	Color = InArgs._Color;
+}
+
+FVector2D SGrandPlanDonut::ComputeDesiredSize(float) const
+{
+	return FVector2D(Size, Size);
+}
+
+int32 SGrandPlanDonut::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const float F = FMath::Clamp(Fraction.Get(0.f), 0.f, 1.f);
+	const FVector2D C(Size * 0.5f, Size * 0.5f);
+	const float R = Size * 0.5f - 5.f;
+	auto Arc = [&](float From, float To, const FLinearColor& Tint, int32 Layer)
+	{
+		TArray<FVector2D> Points;
+		const int32 Steps = FMath::Max(2, FMath::CeilToInt((To - From) * 48.f));
+		for (int32 I = 0; I <= Steps; ++I)
+		{
+			const float A = (From + (To - From) * I / Steps) * 2.f * PI - PI * 0.5f;
+			Points.Add(C + FVector2D(FMath::Cos(A), FMath::Sin(A)) * R);
+		}
+		FSlateDrawElement::MakeLines(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Tint, true, 6.f);
+	};
+	Arc(0.f, 1.f, FLinearColor(1.f, 1.f, 1.f, 0.08f), LayerId);
+	if (F > 0.005f)
+	{
+		Arc(0.f, F, Color, LayerId + 1);
+	}
+	const FSlateFontInfo Font = GPStyle::Font(FMath::Max(8, FMath::RoundToInt(Size / 5.f)), true);
+	const float TextW = Center.Len() * Size / 9.5f;
+	ChartText(OutDrawElements, LayerId + 2, AllottedGeometry, static_cast<float>(C.X) - TextW * 0.5f, static_cast<float>(C.Y) - Size / 7.f, Center, Font, GPStyle::Text);
+	return LayerId + 2;
+}
+
+// ---- Type icon ------------------------------------------------------------------------------
+
+void SGrandPlanTypeIcon::Construct(const FArguments& InArgs)
+{
+	TypeId = InArgs._TypeId;
+	Size = InArgs._Size;
+	Color = InArgs._Color;
+}
+
+FVector2D SGrandPlanTypeIcon::ComputeDesiredSize(float) const
+{
+	return FVector2D(Size, Size);
+}
+
+int32 SGrandPlanTypeIcon::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const float S = Size;
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, 0.f, S, S), ChartPanel(), ESlateDrawEffect::None,
+		Color.CopyWithNewOpacity(0.18f));
+	const float Thick = FMath::Max(1.5f, S / 16.f);
+	// Glyphs are drawn in a 0..1 box inset inside the tile.
+	auto P = [S](float X, float Y) { return FVector2D(S * (0.2f + 0.6f * X), S * (0.2f + 0.6f * Y)); };
+	auto Line = [&](std::initializer_list<FVector2D> Pts)
+	{
+		TArray<FVector2D> Points(Pts);
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Color, true, Thick);
+	};
+	auto Circle = [&](float X, float Y, float R, float From = 0.f, float To = 1.f)
+	{
+		TArray<FVector2D> Points;
+		for (int32 I = 0; I <= 20; ++I)
+		{
+			const float A = (From + (To - From) * I / 20.f) * 2.f * PI;
+			Points.Add(P(X + R * FMath::Cos(A), Y + R * FMath::Sin(A)));
+		}
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Color, true, Thick);
+	};
+
+	const FString& T = TypeId;
+	if (T == TEXT("salon") || T == TEXT("barber"))
+	{
+		// Scissors.
+		Circle(0.2f, 0.8f, 0.15f);
+		Circle(0.8f, 0.8f, 0.15f);
+		Line({P(0.3f, 0.68f), P(0.85f, 0.0f)});
+		Line({P(0.7f, 0.68f), P(0.15f, 0.0f)});
+		if (T == TEXT("barber"))
+		{
+			Line({P(0.5f, 0.0f), P(0.5f, 0.15f)});
+		}
+	}
+	else if (T == TEXT("cafe"))
+	{
+		// Cup with steam.
+		Line({P(0.1f, 0.4f), P(0.2f, 1.f), P(0.7f, 1.f), P(0.8f, 0.4f), P(0.1f, 0.4f)});
+		Circle(0.85f, 0.6f, 0.13f, -0.25f, 0.25f);
+		Line({P(0.35f, 0.25f), P(0.3f, 0.1f), P(0.35f, 0.f)});
+		Line({P(0.55f, 0.25f), P(0.5f, 0.1f), P(0.55f, 0.f)});
+	}
+	else if (T == TEXT("store"))
+	{
+		// Shopping basket.
+		Line({P(0.f, 0.4f), P(1.f, 0.4f), P(0.85f, 1.f), P(0.15f, 1.f), P(0.f, 0.4f)});
+		Line({P(0.25f, 0.4f), P(0.45f, 0.f)});
+		Line({P(0.75f, 0.4f), P(0.55f, 0.f)});
+		Line({P(0.5f, 0.55f), P(0.5f, 0.85f)});
+	}
+	else if (T == TEXT("nails"))
+	{
+		// Polish bottle.
+		Line({P(0.2f, 0.45f), P(0.8f, 0.45f), P(0.8f, 1.f), P(0.2f, 1.f), P(0.2f, 0.45f)});
+		Line({P(0.38f, 0.45f), P(0.38f, 0.f), P(0.62f, 0.f), P(0.62f, 0.45f)});
+	}
+	else if (T == TEXT("bakery"))
+	{
+		// Loaf with score marks.
+		Circle(0.5f, 0.75f, 0.5f, 0.5f, 1.f);
+		Line({P(0.f, 0.75f), P(1.f, 0.75f)});
+		Line({P(0.3f, 0.45f), P(0.4f, 0.6f)});
+		Line({P(0.55f, 0.4f), P(0.65f, 0.55f)});
+	}
+	else if (T == TEXT("pizzeria"))
+	{
+		// Slice.
+		Line({P(0.5f, 1.f), P(0.f, 0.1f), P(1.f, 0.1f), P(0.5f, 1.f)});
+		Circle(0.45f, 0.35f, 0.07f);
+		Circle(0.6f, 0.6f, 0.06f);
+	}
+	else if (T == TEXT("pub"))
+	{
+		// Beer mug.
+		Line({P(0.1f, 0.15f), P(0.7f, 0.15f), P(0.7f, 1.f), P(0.1f, 1.f), P(0.1f, 0.15f)});
+		Line({P(0.7f, 0.35f), P(0.95f, 0.35f), P(0.95f, 0.75f), P(0.7f, 0.75f)});
+		Line({P(0.3f, 0.35f), P(0.3f, 0.85f)});
+		Line({P(0.5f, 0.35f), P(0.5f, 0.85f)});
+	}
+	else if (T == TEXT("drycleaner"))
+	{
+		// Hanger.
+		Circle(0.5f, 0.12f, 0.1f, 0.5f, 1.25f);
+		Line({P(0.5f, 0.22f), P(0.5f, 0.35f), P(1.f, 0.85f), P(0.f, 0.85f), P(0.5f, 0.35f)});
+	}
+	else if (T == TEXT("florist"))
+	{
+		// Flower.
+		Circle(0.5f, 0.3f, 0.1f);
+		Circle(0.5f, 0.08f, 0.1f);
+		Circle(0.72f, 0.3f, 0.1f);
+		Circle(0.28f, 0.3f, 0.1f);
+		Line({P(0.5f, 0.42f), P(0.5f, 1.f)});
+		Line({P(0.5f, 0.75f), P(0.75f, 0.6f)});
+	}
+	else if (T == TEXT("gym"))
+	{
+		// Dumbbell.
+		Line({P(0.2f, 0.5f), P(0.8f, 0.5f)});
+		Line({P(0.15f, 0.2f), P(0.15f, 0.8f)});
+		Line({P(0.03f, 0.32f), P(0.03f, 0.68f)});
+		Line({P(0.85f, 0.2f), P(0.85f, 0.8f)});
+		Line({P(0.97f, 0.32f), P(0.97f, 0.68f)});
+	}
+	else
+	{
+		// Storefront.
+		Line({P(0.f, 0.35f), P(1.f, 0.35f), P(1.f, 1.f), P(0.f, 1.f), P(0.f, 0.35f)});
+		Line({P(0.f, 0.35f), P(0.15f, 0.f), P(0.85f, 0.f), P(1.f, 0.35f)});
+		Line({P(0.4f, 1.f), P(0.4f, 0.6f), P(0.6f, 0.6f), P(0.6f, 1.f)});
+	}
+	return LayerId + 1;
+}
+
+// ---- Heatmap --------------------------------------------------------------------------------
+
+void SGrandPlanHeatmap::Construct(const FArguments& InArgs)
+{
+	Values = InArgs._Values;
+	RowLabels = InArgs._RowLabels;
+	ColumnLabels = InArgs._ColumnLabels;
+	Title = InArgs._Title;
+	Rows = FMath::Max(1, InArgs._Rows);
+	Columns = FMath::Max(1, InArgs._Columns);
+	Color = InArgs._Color;
+}
+
+FVector2D SGrandPlanHeatmap::ComputeDesiredSize(float) const
+{
+	return FVector2D(480.0, 40.0 + Rows * 20.0 + 18.0);
+}
+
+int32 SGrandPlanHeatmap::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
+	const FSlateFontInfo Small = GPStyle::Font(8);
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, 0.f, Size.X, Size.Y), ChartPanel(), ESlateDrawEffect::None, GPStyle::Surface);
+	ChartText(OutDrawElements, LayerId + 1, AllottedGeometry, 14.f, 10.f, Title, GPStyle::Font(11, true), GPStyle::Text);
+	const float Left = 50.f;
+	const float Top = 36.f;
+	const float CellW = (Size.X - Left - 14.f) / Columns;
+	const float CellH = (Size.Y - Top - 20.f) / Rows;
+	float MaxV = 0.f;
+	for (const float V : Values)
+	{
+		MaxV = FMath::Max(MaxV, V);
+	}
+	for (int32 R = 0; R < Rows; ++R)
+	{
+		if (RowLabels.IsValidIndex(R))
+		{
+			ChartText(OutDrawElements, LayerId + 1, AllottedGeometry, 14.f, Top + R * CellH + CellH * 0.5f - 7.f, RowLabels[R], Small, GPStyle::Faint);
+		}
+		for (int32 C = 0; C < Columns; ++C)
+		{
+			const int32 Index = R * Columns + C;
+			const float V = Values.IsValidIndex(Index) ? Values[Index] : 0.f;
+			const float A = MaxV > 0.f ? 0.06f + 0.94f * (V / MaxV) : 0.06f;
+			const FLinearColor Tint = V > 0.f ? Color.CopyWithNewOpacity(A) : FLinearColor(1.f, 1.f, 1.f, 0.03f);
+			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, Left + C * CellW + 1.f, Top + R * CellH + 1.f, CellW - 2.f, CellH - 2.f),
+				ChartRounded(), ESlateDrawEffect::None, Tint);
+		}
+	}
+	const int32 Every = Columns > 12 ? 3 : 1;
+	for (int32 C = 0; C < Columns; C += Every)
+	{
+		if (ColumnLabels.IsValidIndex(C))
+		{
+			ChartText(OutDrawElements, LayerId + 1, AllottedGeometry, Left + C * CellW, Size.Y - 18.f, ColumnLabels[C], Small, GPStyle::Faint);
+		}
+	}
+	return LayerId + 1;
+}

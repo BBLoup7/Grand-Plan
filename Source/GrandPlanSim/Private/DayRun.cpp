@@ -16,6 +16,7 @@ public:
         resolveInboxDeadlines();
         receiveDeliveries();
         openReadyBusinesses();
+        world.morningPeople(today, rng);
         snapshots.clear();
         for (const Business& b : world.businesses) snapshots.push_back(IncomeSnapshot::take(b.ledger));
         stats.assign(world.businesses.size(), DayStats());
@@ -37,6 +38,7 @@ public:
         world.publishMonthlyReports(today);
         updatePlayer();
         buildBriefing();
+        world.eveningPeople(today, rng);
         advance();
     }
 
@@ -109,13 +111,18 @@ private:
         const BusinessTypeDef& t = d.types[static_cast<size_t>(b.type)];
         const int role = d.roleIndex(t.staffRole);
         double minutes = 0;
+        const bool strike = b.strikeUntil >= today;
         for (Id pid : b.staff) {
+            if (strike) break;
             const Employee& e = world.people[static_cast<size_t>(pid)];
-            if (e.role != role || !e.shifts[static_cast<size_t>(weekday)].covers(hour)) continue;
-            minutes += 60.0 * clampValue(0.7 + 0.5 * e.skill - 0.3 * e.fatigue, 0.3, 1.3);
+            if (e.role != role || !e.shifts[static_cast<size_t>(weekday)].covers(hour) || e.absentDay == today) continue;
+            // Friendly people keep customers moving; morale shows in the pace too.
+            const double pace = 0.92 + 0.12 * e.trait[TraitFriendliness] + 0.1 * (e.morale - 0.5);
+            minutes += 60.0 * clampValue((0.7 + 0.5 * e.skill - 0.3 * e.fatigue) * pace, 0.3, 1.4);
         }
         if (b.ownerShiftStart >= 0 && hour >= b.ownerShiftStart && hour < b.ownerShiftEnd) {
-            minutes += 60.0 * (0.7 + 0.5 * world.player.ownerSkill);
+            const double share = b.ownerRole == RoleServe ? 1.0 : (b.ownerRole == RoleCoach ? 0.5 : 0.0);
+            minutes += 60.0 * (0.7 + 0.5 * world.player.ownerSkill) * share;
         }
         return minutes;
     }
@@ -223,7 +230,20 @@ private:
             Business& b = world.businesses[static_cast<size_t>(members[i])];
             const Money rev = toCents(revenue[i]);
             const Money tx = toCents(tax[i]);
-            if (rev > 0) {
+            if (t.billingDays > 1) {
+                // Memberships and accounts: revenue is earned every day, the cash arrives on the billing day.
+                if (rev > 0) {
+                    b.ledger.post(today, "Dues earned", {{Account::Receivables, rev + tx}, {Account::Revenue, -rev}, {Account::SalesTaxPayable, -tx}});
+                    if (b.playerOwned) world.unlock("first_sale");
+                }
+                const bool billingDay = t.billingDays >= 28 ? dayOfMonthOf(today) == 1 : weekday == 0;
+                const Money due = b.ledger.raw(Account::Receivables);
+                if (billingDay && due > 0) {
+                    b.ledger.post(today, t.billingDays >= 28 ? "Monthly dues collected" : "Weekly invoices collected", {{Account::Cash, due}, {Account::Receivables, -due}});
+                    const Money fees = toCents(toDollars(due) * d.economy.cardShare * d.economy.cardFee);
+                    b.ledger.post(today, "Card fees", {{Account::Fees, fees}, {Account::Cash, -fees}});
+                }
+            } else if (rev > 0) {
                 b.ledger.post(today, "Sales", {{Account::Cash, rev + tx}, {Account::Revenue, -rev}, {Account::SalesTaxPayable, -tx}});
                 const Money fees = toCents(toDollars(rev + tx) * d.economy.cardShare * d.economy.cardFee);
                 b.ledger.post(today, "Card fees", {{Account::Fees, fees}, {Account::Cash, -fees}});
@@ -247,11 +267,14 @@ private:
 
         // Wages accrue for scheduled hours; cash goes out every other Friday.
         Money wages = 0;
+        const bool strike = b.strikeUntil >= today;
         for (Id pid : b.staff) {
             const Employee& e = world.people[static_cast<size_t>(pid)];
             int hours = e.shifts[static_cast<size_t>(weekday)].hours();
             if (e.role == assistantRole) hours = weekday < 5 ? 8 : 0;
+            if (strike || e.absentDay == today) hours = 0;
             wages += toCents(hours * e.wage * (1.0 + d.economy.payrollLoad));
+            if (!strike) wages += toCents(e.terms.benefitsPerDay(world.weeklyHours(e)));
         }
         b.ledger.post(today, "Wages earned", {{Account::Wages, wages}, {Account::WagesPayable, -wages}});
         if (weekday == 4 && ((today - world.startDay) / 7) % 2 == 0) {
@@ -549,8 +572,16 @@ private:
             double rep = 0;
             for (size_t s = 0; s < d.segments.size(); ++s) rep += b.reputation[s];
             rep /= static_cast<double>(d.segments.size());
-            const double payRatio = e.expectedWage > 0 ? e.wage / e.expectedWage : 1.0;
-            const double target = 0.55 + 0.6 * clampValue(payRatio - 1.0, -0.5, 0.5) - 0.35 * e.fatigue + 0.1 * (rep - 0.5);
+            JobTerms current = e.terms;
+            current.wage = e.wage;
+            const double deal = world.offerScore(e, current);
+            const double weekly = world.weeklyHours(e);
+            double target = 0.55 + 0.3 * clampValue(deal, -1.0, 1.0) - 0.35 * e.fatigue + 0.1 * (rep - 0.5);
+            if (weekly > current.maxHoursWeek) target -= 0.02 * (weekly - current.maxHoursWeek);
+            if (current.weekendsOff && (e.shifts[5].works() || e.shifts[6].works())) target -= 0.15;
+            if (b.unionized) target += 0.04;
+            if (b.strikeUntil >= today) target -= 0.1;
+            target += 0.06 * (e.trait[TraitTeamwork] - 0.5);
             e.morale = clampValue(e.morale + 0.08 * (target - e.morale), 0.0, 1.0);
             if (e.morale > 0.6) e.loyalty = std::min(1.0, e.loyalty + 0.0015);
             else if (e.morale < 0.4) e.loyalty = std::max(0.0, e.loyalty - 0.004);
@@ -568,17 +599,6 @@ private:
                 e.morale = 0.5;
                 if (!b.playerOwned) world.scheduleStaff(b);
                 continue;
-            }
-            if (b.playerOwned && e.ambition >= 1 && e.morale > 0.5 && payRatio < 0.97 && rng.chance(0.01)) {
-                bool alreadyAsked = false;
-                for (const InboxItem& item : world.inbox) alreadyAsked = alreadyAsked || (!item.resolved && item.kind == "raise" && item.refA == e.id);
-                if (!alreadyAsked) {
-                    const double ask = std::round(e.expectedWage * 4.0) / 4.0;
-                    world.addInbox("raise", e.name + " asks for a raise",
-                                   e.name + " would like $" + std::to_string(static_cast<int>(std::round(ask))) + "/h instead of $" +
-                                       std::to_string(static_cast<int>(std::round(e.wage))) + "/h.",
-                                   {"Give the raise", "Refuse"}, 1, today + 2, e.id, b.id, ask);
-                }
             }
         }
     }
@@ -613,6 +633,8 @@ private:
                 if (found >= d.economy.candidatesPerPosting / 2) break;
                 if (e.active && e.employer == kNoId && e.candidateFor == kNoId && e.role == post.role && rng.chance(0.3)) {
                     e.candidateFor = b->id;
+                    e.patience = 2 + static_cast<int>(std::round(e.trait[TraitFlexibility] * 2.0));
+                    e.lastAnswer.clear();
                     b->candidates.push_back(e.id);
                     ++found;
                 }
@@ -894,14 +916,16 @@ private:
         for (Business& b : world.businesses) {
             if (!isActive(b) && b.state != BizState::Planning) continue;
             if (b.ledger.cash() < 0) world.drawCredit(b, -b.ledger.cash());
-            if (b.ledger.cash() >= 0) {
+            // Dues already earned but billed on the 1st count as money coming in.
+            if (b.ledger.cash() + b.ledger.raw(Account::Receivables) >= 0) {
                 b.overdrawnDays = 0;
-                continue;
+                if (b.ledger.cash() >= 0) continue;
+            } else {
+                ++b.overdrawnDays;
             }
-            ++b.overdrawnDays;
             const Money fee = toCents(toDollars(-b.ledger.cash()) * 0.0005);
             b.ledger.post(today, "Overdraft fee", {{Account::Fees, fee}, {Account::Cash, -fee}});
-            if (b.playerOwned && b.overdrawnDays == 1) {
+            if (b.playerOwned && b.overdrawnDays == 1 && b.ledger.cash() + b.ledger.raw(Account::Receivables) < 0) {
                 world.addInbox("note", b.name + " is overdrawn",
                                "The account is below zero. After 30 days the bank calls in your guarantee and the business goes bankrupt. "
                                "Invest personal money, cut costs or raise sales.",

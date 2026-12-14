@@ -31,6 +31,15 @@ struct KitTierDef {
     int points = 1;       // service points (stations, registers): caps customers per hour
 };
 
+// One interview question, loaded from interview_questions.csv.
+struct InterviewQuestion {
+    std::string id;
+    std::string topic;           // skill, reliability, friendliness, teamwork, flexibility, honesty, ambition, wage, wants
+    int minutes = 3;
+    std::string text;
+    std::string low, mid, high;  // answers by trait level
+};
+
 struct BusinessTypeDef {
     std::string id;
     std::string name;
@@ -57,6 +66,7 @@ struct BusinessTypeDef {
     std::vector<ProductDef> products;
     std::vector<KitTierDef> kits;
     double cyclicality = 1.0;    // how strongly sales follow the economic cycle
+    int billingDays = 1;         // 1 = paid at the till; 7 = weekly invoices; 30 = monthly dues on the 1st
 };
 
 struct SegmentDef {
@@ -193,6 +203,7 @@ public:
     std::vector<std::string> firstNames;
     std::vector<std::string> lastNames;
     std::map<std::string, std::vector<std::string>> businessNameSuffixes; // per type id
+    std::vector<InterviewQuestion> interviewQuestions;
     std::vector<std::string> landlordNames;
 
     std::map<std::string, std::array<double, 12>> seasonCurves;

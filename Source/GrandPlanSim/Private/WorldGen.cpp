@@ -280,6 +280,7 @@ Id World::generatePerson(Rng& rng, int role, double skillBias) {
     const double centre = clampValue(e.skill + rng.range(-0.1, 0.1), 0.0, 1.0);
     e.shownLo = std::max(0.0, centre - width);
     e.shownHi = std::min(1.0, centre + width);
+    initPersonality(e, rng);
     people.push_back(e);
     return e.id;
 }

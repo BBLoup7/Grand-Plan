@@ -130,3 +130,97 @@ private:
 	float Columns = 1.f;
 	float Rows = 1.f;
 };
+
+/** A tiny line of recent values with a zero line, for headline numbers. */
+class SGrandPlanSparkline : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanSparkline) : _Width(90.f), _Height(22.f) {}
+		SLATE_ATTRIBUTE(TArray<float>, Values)
+		SLATE_ARGUMENT(float, Width)
+		SLATE_ARGUMENT(float, Height)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	TAttribute<TArray<float>> Values;
+	float Width = 90.f;
+	float Height = 22.f;
+};
+
+/** A ring gauge with a value in the middle (morale, coverage, share...). */
+class SGrandPlanDonut : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanDonut) : _Size(64.f), _Color(FLinearColor(0.36f, 0.55f, 1.f)) {}
+		SLATE_ATTRIBUTE(float, Fraction)
+		SLATE_ARGUMENT(FString, Center)
+		SLATE_ARGUMENT(float, Size)
+		SLATE_ARGUMENT(FLinearColor, Color)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	TAttribute<float> Fraction;
+	FString Center;
+	float Size = 64.f;
+	FLinearColor Color;
+};
+
+/** A drawn icon for a business type: a tinted tile with a simple line glyph. */
+class SGrandPlanTypeIcon : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanTypeIcon) : _Size(28.f), _Color(FLinearColor::White) {}
+		SLATE_ARGUMENT(FString, TypeId)
+		SLATE_ARGUMENT(float, Size)
+		SLATE_ARGUMENT(FLinearColor, Color)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	FString TypeId;
+	float Size = 28.f;
+	FLinearColor Color;
+};
+
+/** A grid of cells shaded by value: rows (e.g. weekdays) by columns (e.g. hours). */
+class SGrandPlanHeatmap : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanHeatmap) : _Rows(7), _Columns(24), _Color(FLinearColor(0.36f, 0.55f, 1.f)) {}
+		SLATE_ARGUMENT(TArray<float>, Values) // Rows * Columns, row-major
+		SLATE_ARGUMENT(TArray<FString>, RowLabels)
+		SLATE_ARGUMENT(TArray<FString>, ColumnLabels)
+		SLATE_ARGUMENT(FString, Title)
+		SLATE_ARGUMENT(int32, Rows)
+		SLATE_ARGUMENT(int32, Columns)
+		SLATE_ARGUMENT(FLinearColor, Color)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	TArray<float> Values;
+	TArray<FString> RowLabels;
+	TArray<FString> ColumnLabels;
+	FString Title;
+	int32 Rows = 7;
+	int32 Columns = 24;
+	FLinearColor Color;
+};

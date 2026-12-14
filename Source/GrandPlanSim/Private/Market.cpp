@@ -221,35 +221,49 @@ CommandResult World::scoutBusiness(Id id, bool viaAssistant) {
     if (b->playerOwned) return CommandResult::fail("You already know your own business.");
     CommandResult r;
     if (!spendTime("scout_business", viaAssistant, r)) return r;
+    // A visit shows only what a customer would notice, and a single visit is a noisy sample.
+    Rng rng(mixSeed(seed, static_cast<std::uint64_t>(day), static_cast<std::uint64_t>(id) * 2654435761u));
     ScoutReport rep;
     rep.business = id;
     rep.day = day;
-    rep.revenue30 = revenueBetween(*b, 0, 30);
-    Money profit = 0;
-    double demand = 0;
-    double lost = 0;
-    const size_t n = b->history.size();
-    for (size_t k = 0; k < 30 && k < n; ++k) {
-        profit += b->history[n - 1 - k].profit;
-        demand += b->history[n - 1 - k].demand;
-        lost += b->history[n - 1 - k].lostCapacity;
-    }
-    rep.profit30 = profit;
-    rep.cash = b->ledger.cash();
-    rep.debt = b->ledger.balance(Account::LoansPayable);
-    rep.staff = static_cast<int>(b->staff.size());
-    double wages = 0;
-    for (Id pid : b->staff) wages += people[static_cast<size_t>(pid)].wage;
-    rep.avgWage = rep.staff > 0 ? wages / rep.staff : 0;
-    rep.quality = storeQuality(*b);
-    rep.service = b->service;
-    rep.lostRatio = demand > 0 ? lost / demand : 0;
-    rep.style = static_cast<int>(b->style);
+    rep.openHour = b->openHour;
+    rep.closeHour = b->closeHour;
     rep.kitTier = b->kitTier;
+    for (const ProductState& p : b->products) rep.prices.push_back(p.price);
+    // Visit at the busiest hour of yesterday, when the place shows how it copes.
+    int bestHour = 12;
+    float best = -1.f;
+    const DayStats* last = b->history.empty() ? nullptr : &b->history.back();
+    if (last) {
+        for (int h = 0; h < kHoursPerDay; ++h) {
+            const float v = last->servedByHour[static_cast<size_t>(h)] + last->lostByHour[static_cast<size_t>(h)];
+            if (v > best) {
+                best = v;
+                bestHour = h;
+            }
+        }
+    }
+    rep.visitHour = bestHour;
+    if (last) {
+        const double seen = last->servedByHour[static_cast<size_t>(bestHour)] + last->lostByHour[static_cast<size_t>(bestHour)];
+        rep.customersPerHour = std::max(0.0, seen * rng.range(0.8, 1.2));
+        rep.gaveUp = seen > 0 ? clampValue(last->lostByHour[static_cast<size_t>(bestHour)] / seen + rng.range(-0.05, 0.05), 0.0, 1.0) : 0.0;
+    }
+    const int weekday = weekdayOf(day);
+    const int coreRole = data.roleIndex(data.types[static_cast<size_t>(b->type)].staffRole);
+    for (Id pid : b->staff) {
+        const Employee& e = people[static_cast<size_t>(pid)];
+        if (e.role == coreRole && e.shifts[static_cast<size_t>(weekday)].covers(bestHour)) ++rep.staffSeen;
+    }
+    rep.serviceSeen = clampValue(b->service + rng.range(-0.12, 0.12), 0.0, 1.0);
+    rep.qualitySeen = clampValue(storeQuality(*b) + rng.range(-0.1, 0.1), 0.0, 1.0);
+    // A help-wanted sign goes up when the crew is short for the demand.
+    rep.hiring = static_cast<int>(b->staff.size()) < shiftsNeeded(*b) / 5;
     scouts.erase(std::remove_if(scouts.begin(), scouts.end(), [id](const ScoutReport& s) { return s.business == id; }), scouts.end());
     scouts.push_back(rep);
-    r.message = (viaAssistant ? "Your assistant scouted " : "You scouted ") + b->name + ": about " + formatMoneyShort(rep.revenue30) +
-                " in sales over 30 days, " + std::to_string(rep.staff) + " staff, run by a " + aiStyleName(b->style) + " owner.";
+    r.message = (viaAssistant ? "Your assistant visited " : "You visited ") + b->name + " at " + std::to_string(bestHour) + ":00: about " +
+                std::to_string(static_cast<int>(std::round(rep.customersPerHour))) + " customers that hour and " + std::to_string(rep.staffSeen) +
+                " staff on the floor.";
     return r;
 }
 
@@ -291,6 +305,47 @@ void World::publishMonthlyReports(Day today) {
         if (m.closed > 0) line += ", " + std::to_string(m.closed) + " closed";
         addNews("Market", line + ".");
     }
+}
+
+// ---- Empire summary ------------------------------------------------------------------------
+
+namespace {
+Money bookAssets(const Ledger& l, bool includeInvestments) {
+    Money a = l.raw(Account::Cash) + l.raw(Account::Inventory) + l.raw(Account::Equipment) + l.raw(Account::AccumulatedDepreciation) +
+              l.raw(Account::Deposits) + l.raw(Account::Receivables);
+    if (includeInvestments) a += l.raw(Account::Investments);
+    return a;
+}
+Money bookLiabilities(const Ledger& l) {
+    return l.balance(Account::LoansPayable) + l.balance(Account::WagesPayable) + l.balance(Account::SalesTaxPayable) +
+           l.balance(Account::IncomeTaxPayable);
+}
+} // namespace
+
+EmpireSummary World::empireSummary() const {
+    EmpireSummary e;
+    e.personalCash = player.ledger.cash();
+    e.debt = player.ledger.balance(Account::LoansPayable);
+    // The player's stakes are replaced by what the businesses are actually worth.
+    e.netWorth = bookAssets(player.ledger, false) - bookLiabilities(player.ledger);
+    e.dailyProfit.assign(30, 0);
+    for (const Business& b : businesses) {
+        if (!b.playerOwned || b.state == BizState::Bankrupt || b.state == BizState::Planning) continue;
+        ++e.businesses;
+        e.employees += static_cast<int>(b.staff.size());
+        e.businessCash += b.ledger.cash();
+        e.debt += b.ledger.balance(Account::LoansPayable);
+        e.netWorth += bookAssets(b.ledger, true) - bookLiabilities(b.ledger);
+        const size_t n = b.history.size();
+        if (n > 0) e.profitYesterday += b.history[n - 1].profit;
+        for (size_t k = 0; k < 30 && k < n; ++k) {
+            const DayStats& d = b.history[n - 1 - k];
+            e.profit30 += d.profit;
+            e.revenue30 += d.revenue;
+            e.dailyProfit[29 - k] += d.profit;
+        }
+    }
+    return e;
 }
 
 } // namespace gp
