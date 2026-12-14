@@ -1,0 +1,27 @@
+# Cost of each action in minutes of the 16-hour daily budget. assistant=1 means an assistant can take it for 5 minutes.
+id,name,minutes,assistant
+start_first_business,Set up your first business,0,0
+start_business,Plan a new business,120,0
+launch_business,Sign the lease and order the kit,60,0
+apply_loan,Apply for a loan,60,1
+repay_loan,Repay a loan,10,0
+transfer_cash,Move cash,5,0
+set_price,Change a price,5,0
+set_hours,Change opening hours,10,0
+set_reorder,Change a reorder rule,10,0
+order_stock,Place a manual order,15,1
+choose_supplier,Review supplier offers and switch,45,1
+post_job,Post a job,15,1
+interview,Interview a candidate,30,1
+hire,Hire someone,15,0
+fire,Let someone go,30,0
+set_shift,Change a shift,5,0
+auto_schedule,Build the weekly schedule,20,1
+set_wage,Change a wage,10,0
+ad_campaign,Launch an ad campaign,30,1
+renew_permit,Renew a permit,60,1
+do_books,Do the weekly books and payroll,180,1
+accounting_service,Sign up for an accounting service,30,0
+buy_business,Buy an existing business,120,0
+answer_inbox,Answer an inbox item,5,0
+assistant_brief,Brief an assistant,5,0

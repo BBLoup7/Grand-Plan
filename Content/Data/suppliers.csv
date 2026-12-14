@@ -1,0 +1,10 @@
+id,name,type,price_mult,quality,lead_days,reliability,exclusive_discount
+beautypro,Beauty Pro Supply,salon,1.00,0.60,2,0.97,0.08
+salondirect,Salon Direct,salon,0.92,0.45,3,0.90,0.12
+luxehair,Luxe Hair Co,salon,1.15,0.85,2,0.98,0.05
+valleyfoods,Valley Foods,cafe,1.00,0.55,1,0.97,0.07
+beancrumb,Bean and Crumb Wholesale,cafe,0.93,0.45,1,0.92,0.10
+artisankitchen,Artisan Kitchen Supply,cafe,1.18,0.85,1,0.98,0.05
+metrowholesale,Metro Wholesale,store,1.00,0.50,2,0.97,0.06
+discountdist,Discount Distributors,store,0.90,0.40,3,0.90,0.10
+primeretail,Prime Retail Supply,store,1.10,0.70,1,0.99,0.04

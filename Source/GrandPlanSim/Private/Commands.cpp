@@ -1,0 +1,991 @@
+// Player commands. Every command validates first, then spends time from the daily budget,
+// then changes the world. Nothing here simulates customers; that happens at midnight.
+#include "SimInternal.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace gp {
+
+namespace {
+
+const char* kAssistantRole = "assistant";
+
+Money amortizedPayment(Money principal, double annualRate, int months) {
+    if (months <= 0) return principal;
+    const double r = annualRate / 12.0;
+    const double p = toDollars(principal);
+    if (r <= 0) return toCents(p / months);
+    return toCents(p * r / (1.0 - std::pow(1.0 + r, -months)));
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------------------
+
+int World::actionMinutes(const std::string& actionId, bool viaAssistant) const {
+    const ActionDef* a = data.action(actionId);
+    if (!a) return 0;
+    if (viaAssistant && a->assistantCanDo) {
+        const ActionDef* brief = data.action("assistant_brief");
+        return brief ? brief->minutes : 5;
+    }
+    return a->minutes;
+}
+
+Id World::assistantId() const {
+    const int role = data.roleIndex(kAssistantRole);
+    for (const Business& b : businesses) {
+        if (!b.playerOwned) continue;
+        for (Id pid : b.staff) {
+            const Employee& e = people[static_cast<size_t>(pid)];
+            if (e.role == role && e.employer == b.id) return pid;
+        }
+    }
+    return kNoId;
+}
+
+int World::assistantMinutesFree() const {
+    const Id a = assistantId();
+    if (a == kNoId) return 0;
+    return std::max(0, 480 - people[static_cast<size_t>(a)].assistantMinutesUsed);
+}
+
+bool World::spendTime(const std::string& actionId, bool viaAssistant, CommandResult& result) {
+    const ActionDef* a = data.action(actionId);
+    const int fullMinutes = a ? a->minutes : 0;
+    int cost = fullMinutes;
+    Id assistant = kNoId;
+    if (viaAssistant) {
+        if (!a || !a->assistantCanDo) {
+            result = CommandResult::fail("An assistant cannot do this task.");
+            return false;
+        }
+        assistant = assistantId();
+        if (assistant == kNoId) {
+            result = CommandResult::fail("You have no assistant. Post a job for an assistant first.");
+            return false;
+        }
+        if (assistantMinutesFree() < fullMinutes) {
+            result = CommandResult::fail("Your assistant has no time left today.");
+            return false;
+        }
+        cost = actionMinutes(actionId, true);
+    }
+    if (player.minutesLeft < cost) {
+        result = CommandResult::fail("Not enough time left today: this takes " + std::to_string(cost) + " minutes and you have " +
+                                     std::to_string(player.minutesLeft) + ".");
+        return false;
+    }
+    player.minutesLeft -= cost;
+    if (assistant != kNoId) people[static_cast<size_t>(assistant)].assistantMinutesUsed += fullMinutes;
+    result.ok = true;
+    result.minutesSpent = cost;
+    return true;
+}
+
+Business* World::findBusiness(Id id) {
+    return (id >= 0 && id < static_cast<Id>(businesses.size())) ? &businesses[static_cast<size_t>(id)] : nullptr;
+}
+
+const Business* World::findBusiness(Id id) const {
+    return (id >= 0 && id < static_cast<Id>(businesses.size())) ? &businesses[static_cast<size_t>(id)] : nullptr;
+}
+
+Employee* World::findEmployee(Id id) {
+    return (id >= 0 && id < static_cast<Id>(people.size())) ? &people[static_cast<size_t>(id)] : nullptr;
+}
+
+const Employee* World::findEmployee(Id id) const {
+    return (id >= 0 && id < static_cast<Id>(people.size())) ? &people[static_cast<size_t>(id)] : nullptr;
+}
+
+std::vector<Id> World::playerBusinesses() const {
+    std::vector<Id> out;
+    for (const Business& b : businesses) {
+        if (b.playerOwned && b.state != BizState::Bankrupt) out.push_back(b.id);
+    }
+    return out;
+}
+
+std::vector<Id> World::vacantSpaces(const std::string& kind) const {
+    std::vector<Id> out;
+    for (const Space& s : spaces) {
+        if (s.tenant == kNoId && (kind.empty() || s.kind == kind)) out.push_back(s.id);
+    }
+    return out;
+}
+
+std::vector<Id> World::businessesForSale() const {
+    std::vector<Id> out;
+    for (const Business& b : businesses) {
+        if (!b.playerOwned && b.askingPrice > 0 && b.state == BizState::Open) out.push_back(b.id);
+    }
+    return out;
+}
+
+double World::distanceKm(int districtA, int districtB) const {
+    const size_t n = data.districts.size();
+    if (districtA < 0 || districtB < 0 || distanceTable.empty()) return 0;
+    return distanceTable[static_cast<size_t>(districtA) * n + static_cast<size_t>(districtB)];
+}
+
+double World::storeQuality(const Business& b) const {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    double kit = 0.5;
+    for (const KitTierDef& k : t.kits) if (k.tier == b.kitTier) kit = k.quality;
+    const SupplierDef& s = data.suppliers[static_cast<size_t>(b.supplier)];
+    const int role = data.roleIndex(t.staffRole);
+    double skillSum = 0;
+    int count = 0;
+    for (Id pid : b.staff) {
+        const Employee& e = people[static_cast<size_t>(pid)];
+        if (e.role != role) continue;
+        skillSum += e.skill;
+        ++count;
+    }
+    const double staffSkill = count > 0 ? skillSum / count : player.ownerSkill;
+    const double variety = b.exclusive ? -0.04 : 0.0; // an exclusive supplier means fewer choices
+    return clampValue(0.5 * kit + 0.3 * staffSkill + 0.2 * s.quality + variety, 0.0, 1.0);
+}
+
+double World::marketPrice(int type, int product) const {
+    double sum = 0;
+    int count = 0;
+    for (const Business& b : businesses) {
+        if (b.type != type || b.state != BizState::Open) continue;
+        sum += b.products[static_cast<size_t>(product)].price;
+        ++count;
+    }
+    if (count == 0) return data.types[static_cast<size_t>(type)].products[static_cast<size_t>(product)].basePrice;
+    return sum / count;
+}
+
+Money World::creditAvailable(Id loanId) const {
+    if (loanId < 0 || loanId >= static_cast<Id>(loans.size())) return 0;
+    const Loan& l = loans[static_cast<size_t>(loanId)];
+    if (!l.creditLine || l.closed) return 0;
+    return std::max<Money>(0, l.limit - l.balance);
+}
+
+bool World::permitValid(const Business& b, Day onDay) const {
+    for (const PermitState& p : b.permits) {
+        if (p.pending || onDay >= p.expires) return false;
+    }
+    return true;
+}
+
+int World::unreadInbox() const {
+    int n = 0;
+    for (const InboxItem& i : inbox) if (!i.resolved && !i.options.empty()) ++n;
+    return n;
+}
+
+double World::expectedDailyVisits(const Business& b) const {
+    double total = 0;
+    for (double v : b.expectedDemand) total += v;
+    return total;
+}
+
+void World::initProducts(Business& b) const {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    b.products.assign(t.products.size(), ProductState());
+    for (size_t p = 0; p < t.products.size(); ++p) b.products[p].price = t.products[p].basePrice;
+}
+
+void World::defaultHours(Business& b) const {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    for (int wd = 0; wd < kDaysPerWeek; ++wd) {
+        b.openHour[static_cast<size_t>(wd)] = static_cast<std::int8_t>(t.defaultOpen);
+        b.closeHour[static_cast<size_t>(wd)] = static_cast<std::int8_t>(t.defaultClose);
+    }
+}
+
+void World::scheduleStaff(Business& b) {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    const int role = data.roleIndex(t.staffRole);
+    std::vector<Id> crew;
+    for (Id pid : b.staff) {
+        Employee& e = people[static_cast<size_t>(pid)];
+        if (e.role != role) continue;
+        e.shifts.fill(Shift());
+        crew.push_back(pid);
+    }
+    if (crew.empty()) return;
+    const double mpv = sim::minutesPerVisit(*this, b);
+    // Work out the shift blocks and headcount each day needs, then fill them in two passes:
+    // first one person per block on every day, then the extra people for busy blocks.
+    struct Slot { int weekday; int start; int end; int need; };
+    std::vector<Slot> slots;
+    for (int wd = 0; wd < kDaysPerWeek; ++wd) {
+        const int open = b.openHour[static_cast<size_t>(wd)];
+        const int close = b.closeHour[static_cast<size_t>(wd)];
+        if (close <= open) continue;
+        const int span = close - open;
+        const double dayMult = data.weekdayMult(t.weekdayCurve, wd);
+        const int blocks = span <= 9 ? 1 : 2;
+        const int half = (span + 1) / 2;
+        for (int k = 0; k < blocks; ++k) {
+            const int from = (blocks == 1 || k == 0) ? open : open + half;
+            const int to = (blocks == 1 || k == 1) ? close : open + half;
+            slots.push_back(Slot{wd, from, to, staffForBlock(b, from, to, dayMult, mpv)});
+        }
+    }
+    std::vector<int> daysAssigned(crew.size(), 0);
+    std::vector<std::array<bool, kDaysPerWeek>> busy(crew.size());
+    for (auto& row : busy) row.fill(false);
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const Slot& slot : slots) {
+            const int want = pass == 0 ? 1 : slot.need - 1;
+            for (int n = 0; n < want; ++n) {
+                int best = -1;
+                for (int limit = 5; limit <= 6 && best < 0; ++limit) {
+                    for (size_t c = 0; c < crew.size(); ++c) {
+                        if (busy[c][static_cast<size_t>(slot.weekday)] || daysAssigned[c] >= limit) continue;
+                        if (best < 0 || daysAssigned[c] < daysAssigned[static_cast<size_t>(best)]) best = static_cast<int>(c);
+                    }
+                }
+                if (best < 0) break;
+                Employee& e = people[static_cast<size_t>(crew[static_cast<size_t>(best)])];
+                e.shifts[static_cast<size_t>(slot.weekday)] = Shift{static_cast<std::int8_t>(slot.start), static_cast<std::int8_t>(slot.end)};
+                busy[static_cast<size_t>(best)][static_cast<size_t>(slot.weekday)] = true;
+                ++daysAssigned[static_cast<size_t>(best)];
+            }
+        }
+    }
+}
+
+int World::staffForBlock(const Business& b, int from, int to, double dayMult, double mpv) const {
+    // Staff for the average hour of the block plus some headroom; the busiest hour may queue.
+    double sum = 0;
+    for (int h = from; h < to; ++h) sum += b.expectedDemand[static_cast<size_t>(h)] * dayMult;
+    const double avg = to > from ? sum / (to - from) : 0.0;
+    const int minStaff = data.types[static_cast<size_t>(b.type)].minStaff;
+    return std::max(minStaff, static_cast<int>(std::lround(avg * mpv / 60.0 * 1.1)));
+}
+
+int World::shiftsNeeded(const Business& b) const {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    const double mpv = sim::minutesPerVisit(*this, b);
+    int total = 0;
+    for (int wd = 0; wd < kDaysPerWeek; ++wd) {
+        const int open = b.openHour[static_cast<size_t>(wd)];
+        const int close = b.closeHour[static_cast<size_t>(wd)];
+        if (close <= open) continue;
+        const int span = close - open;
+        const int blocks = span <= 9 ? 1 : 2;
+        const int half = (span + 1) / 2;
+        const double dayMult = data.weekdayMult(t.weekdayCurve, wd);
+        for (int k = 0; k < blocks; ++k) {
+            const int from = (blocks == 1 || k == 0) ? open : open + half;
+            const int to = (blocks == 1 || k == 1) ? close : open + half;
+            total += staffForBlock(b, from, to, dayMult, mpv);
+        }
+    }
+    return total;
+}
+
+void World::placeOrder(Business& b, int product, double qty) {
+    if (qty <= 0) return;
+    const ProductDef& def = data.types[static_cast<size_t>(b.type)].products[static_cast<size_t>(product)];
+    const SupplierDef& s = data.suppliers[static_cast<size_t>(b.supplier)];
+    Rng rng(mixSeed(seed, static_cast<std::uint64_t>(day) * 131u + static_cast<std::uint64_t>(product), static_cast<std::uint64_t>(b.id) + 977u + orders.size()));
+    Order o;
+    o.business = b.id;
+    o.product = product;
+    o.qty = std::ceil(qty);
+    o.unitCost = def.unitCost * s.priceMult * (b.exclusive ? 1.0 - s.exclusiveDiscount : 1.0);
+    o.arrives = day + std::max(1, s.leadDays) + (rng.chance(s.reliability) ? 0 : 1);
+    b.products[static_cast<size_t>(product)].onOrder += o.qty;
+    orders.push_back(o);
+}
+
+void World::drawCredit(Business& b, Money needed) {
+    if (needed <= 0 || b.creditLine == kNoId) return;
+    Loan& line = loans[static_cast<size_t>(b.creditLine)];
+    const Money draw = std::min(needed, creditAvailable(b.creditLine));
+    if (draw <= 0) return;
+    line.balance += draw;
+    b.ledger.post(day, "Credit line draw", {{Account::Cash, draw}, {Account::LoansPayable, -draw}});
+}
+
+void World::drawPersonalCredit(Money needed) {
+    if (needed <= 0 || player.creditLine == kNoId) return;
+    Loan& line = loans[static_cast<size_t>(player.creditLine)];
+    const Money draw = std::min(needed, creditAvailable(player.creditLine));
+    if (draw <= 0) return;
+    line.balance += draw;
+    player.ledger.post(day, "Personal credit line draw", {{Account::Cash, draw}, {Account::LoansPayable, -draw}});
+}
+
+Money World::payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo) {
+    if (amount <= 0) return 0;
+    if (b.ledger.cash() < amount) drawCredit(b, amount - b.ledger.cash());
+    b.ledger.post(day, memo, {{expense, amount}, {Account::Cash, -amount}});
+    return amount;
+}
+
+void World::addNews(const std::string& category, const std::string& text) {
+    news.push_back(NewsItem{day, category, text});
+    if (news.size() > 400) news.erase(news.begin(), news.begin() + 100);
+}
+
+Id World::addInbox(const std::string& kind, const std::string& title, const std::string& body,
+                   const std::vector<std::string>& options, int defaultOption, Day deadline,
+                   Id refA, Id refB, double value) {
+    InboxItem item;
+    item.id = nextId++;
+    item.day = day;
+    item.kind = kind;
+    item.title = title;
+    item.body = body;
+    item.options = options;
+    item.defaultOption = defaultOption;
+    item.deadline = deadline;
+    item.refA = refA;
+    item.refB = refB;
+    item.value = value;
+    item.resolved = options.empty();
+    inbox.push_back(item);
+    if (inbox.size() > 300) inbox.erase(inbox.begin(), inbox.begin() + 100);
+    return item.id;
+}
+
+void World::unlock(const std::string& achievementId) {
+    for (Achievement& a : achievements) {
+        if (a.id == achievementId && a.unlocked < 0) {
+            a.unlocked = day;
+            addNews("Milestone", "Achievement: " + a.name + ".");
+        }
+    }
+}
+
+LaunchCost World::launchCost(int type, Id spaceId, int kitTier) const {
+    LaunchCost c;
+    if (type < 0 || type >= static_cast<int>(data.types.size())) return c;
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(type)];
+    if (spaceId >= 0 && spaceId < static_cast<Id>(spaces.size())) {
+        const Space& s = spaces[static_cast<size_t>(spaceId)];
+        c.deposit = toCents((s.rentPerSqftYear + data.economy.camPerSqftYear) * s.sqft / 12.0) * 2;
+    }
+    for (const KitTierDef& k : t.kits) if (k.tier == kitTier) c.kit = toCents(k.cost);
+    for (const std::string& p : t.permits) {
+        const int pi = data.permitIndex(p);
+        if (pi >= 0) c.permits += toCents(data.permits[static_cast<size_t>(pi)].cost);
+    }
+    // Starting stock: about a week of goods at typical volume.
+    double ticket = 0;
+    for (const ProductDef& p : t.products) ticket += p.basketShare * p.basePrice;
+    const double visits = ticket > 0 ? t.typicalRevenue / 365.0 / ticket * 0.6 : 0;
+    double stock = 0;
+    for (const ProductDef& p : t.products) {
+        if (p.stocked) stock += visits * p.basketShare * std::min(7.0, static_cast<double>(p.shelfLifeDays)) * p.unitCost;
+    }
+    c.firstStock = toCents(stock);
+    c.insurance = toCents(t.insurancePerMonth);
+    return c;
+}
+
+LoanQuote World::quoteLoan(int bank, Id borrowerBusiness, Money amount, int termMonths, bool creditLine, int riskType) const {
+    LoanQuote q;
+    if (bank < 0 || bank >= static_cast<int>(data.banks.size())) return q;
+    const BankDef& bd = data.banks[static_cast<size_t>(bank)];
+    const Business* b = findBusiness(borrowerBusiness);
+    if (riskType < 0) riskType = b ? b->type : 0;
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(clampValue(riskType, 0, static_cast<int>(data.types.size()) - 1))];
+
+    double odds = 55.0 + bd.approvalBonus;
+    double tierPremium = 1.5;
+    switch (t.riskTier) {
+    case 'A': odds += 15; tierPremium = 0.0; break;
+    case 'B': odds += 8; tierPremium = 0.5; break;
+    case 'C': tierPremium = 1.5; break;
+    case 'D': odds -= 10; tierPremium = 3.0; break;
+    default: odds -= 25; tierPremium = 5.0; break;
+    }
+    const int score = player.creditScore;
+    odds += score >= 680 ? (score - 680) / 170.0 * 15.0 : (score - 680) / 380.0 * 25.0;
+    if (toDollars(amount) > t.startupCost * 1.2) odds -= 15;
+    odds -= std::min(40, player.latePayments * 15);
+
+    // A first business with a plan behind it is a normal small-business loan.
+    bool hasOpenBusiness = false;
+    for (const Business& pb : businesses) {
+        if (pb.playerOwned && pb.state == BizState::Open) hasOpenBusiness = true;
+    }
+    if (!hasOpenBusiness) odds += 10;
+
+    const double rate = data.economy.primeRate + (creditLine ? 0.04 : 0.0275) + tierPremium / 100.0 + bd.rateOffset;
+    const Money payment = creditLine ? 0 : amortizedPayment(amount, rate, termMonths);
+    if (b && b->state == BizState::Open && b->history.size() >= 30) {
+        Money profit30 = 0;
+        for (size_t i = b->history.size() - 30; i < b->history.size(); ++i) profit30 += b->history[i].profit;
+        if (payment > 0 && toDollars(profit30) < 1.25 * toDollars(payment)) odds -= 20;
+        if (b->ledger.balance(Account::Equipment) + b->ledger.balance(Account::Inventory) >= amount) odds += 10;
+        const Day age = day - b->openedDay;
+        if (age > 730) odds += 10;
+    }
+    q.approvalChance = clampValue(odds, 5.0, 95.0) / 100.0;
+    q.rate = rate;
+    q.monthlyPayment = payment;
+    return q;
+}
+
+// ---------------------------------------------------------------------------------------
+// Commands
+// ---------------------------------------------------------------------------------------
+
+CommandResult World::startBusiness(int type, Id spaceId, int kitTier, const std::string& name) {
+    if (type < 0 || type >= static_cast<int>(data.types.size())) return CommandResult::fail("Unknown business type.");
+    if (spaceId < 0 || spaceId >= static_cast<Id>(spaces.size())) return CommandResult::fail("Unknown space.");
+    Space& s = spaces[static_cast<size_t>(spaceId)];
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(type)];
+    if (s.tenant != kNoId) return CommandResult::fail("That space is already taken.");
+    if (s.kind != t.spaceType) return CommandResult::fail("A " + t.name + " needs a " + t.spaceType + " space.");
+    bool tierOk = false;
+    for (const KitTierDef& k : t.kits) tierOk = tierOk || k.tier == kitTier;
+    if (!tierOk) return CommandResult::fail("Unknown equipment tier.");
+
+    CommandResult r;
+    if (!spendTime(player.firstBusinessUsed ? "start_business" : "start_first_business", false, r)) return r;
+    player.firstBusinessUsed = true;
+
+    Business b;
+    b.id = static_cast<Id>(businesses.size());
+    b.type = type;
+    b.playerOwned = true;
+    b.state = BizState::Planning;
+    b.space = spaceId;
+    b.district = s.district;
+    b.kitTier = kitTier;
+    b.name = name.empty() ? "My " + t.name : name;
+    for (size_t i = 0; i < data.suppliers.size(); ++i) {
+        if (data.suppliers[i].typeId == t.id) {
+            b.supplier = static_cast<int>(i);
+            break;
+        }
+    }
+    initProducts(b);
+    defaultHours(b);
+    for (size_t seg = 0; seg < data.segments.size(); ++seg) {
+        b.reputation[seg] = 0.5;
+        b.awareness[seg] = 0.2; // signage and foot traffic from day one
+    }
+    b.service = 0.6;
+    s.tenant = b.id;
+
+    // Expect about 60% of a typical business at first, spread like the type's rivals.
+    std::array<double, kHoursPerDay> shape{};
+    int rivals = 0;
+    for (const Business& other : businesses) {
+        if (other.type != type || other.playerOwned) continue;
+        for (int h = 0; h < kHoursPerDay; ++h) shape[static_cast<size_t>(h)] += other.expectedDemand[static_cast<size_t>(h)];
+        ++rivals;
+    }
+    for (int h = 0; h < kHoursPerDay; ++h) {
+        b.expectedDemand[static_cast<size_t>(h)] = rivals > 0 ? shape[static_cast<size_t>(h)] / rivals * 0.6 : 0.0;
+    }
+    const double visits = expectedDailyVisits(b);
+    const double idx = sim::basketIndex(*this, b);
+    const SupplierDef& sup = data.suppliers[static_cast<size_t>(b.supplier)];
+    for (size_t p = 0; p < b.products.size(); ++p) {
+        const ProductDef& def = t.products[p];
+        if (!def.stocked) continue;
+        const double daily = visits * sim::unitsPerVisit(*this, b, static_cast<int>(p), idx);
+        b.products[p].reorderPoint = std::ceil(daily * (sup.leadDays + 1.0));
+        b.products[p].orderUpTo = std::ceil(daily * std::max(sup.leadDays + 1.2, std::min(static_cast<double>(def.shelfLifeDays), sup.leadDays + 6.0)));
+    }
+
+    businesses.push_back(b);
+    r.createdId = b.id;
+    r.message = b.name + " is planned. Get financing, then sign the lease to start the fit-out.";
+    return r;
+}
+
+CommandResult World::launchBusiness(Id id) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (b->state != BizState::Planning) return CommandResult::fail("This business is already launched.");
+    const LaunchCost cost = launchCost(b->type, b->space, b->kitTier);
+    if (b->ledger.cash() < cost.total()) {
+        return CommandResult::fail("The business needs " + formatMoneyShort(cost.total()) + " in cash to launch and has " +
+                                   formatMoneyShort(b->ledger.cash()) + ". Get a loan or invest personal money first.");
+    }
+    CommandResult r;
+    if (!spendTime("launch_business", false, r)) return r;
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b->type)];
+    const Space& s = spaces[static_cast<size_t>(b->space)];
+    b->monthlyRent = toCents((s.rentPerSqftYear + data.economy.camPerSqftYear) * s.sqft / 12.0);
+    b->ledger.post(day, "Lease deposit", {{Account::Deposits, cost.deposit}, {Account::Cash, -cost.deposit}});
+    b->ledger.post(day, "Equipment kit", {{Account::Equipment, cost.kit}, {Account::Cash, -cost.kit}});
+    b->kitCost = cost.kit;
+    b->ledger.post(day, "Insurance (first month)", {{Account::Insurance, cost.insurance}, {Account::Cash, -cost.insurance}});
+    for (const std::string& pid : t.permits) {
+        const int pi = data.permitIndex(pid);
+        const PermitDef& pd = data.permits[static_cast<size_t>(pi)];
+        PermitState ps;
+        ps.permit = pi;
+        ps.pending = true;
+        ps.readyDay = day + pd.waitDays;
+        b->permits.push_back(ps);
+        b->ledger.post(day, "Permit: " + pd.name, {{Account::Permits, toCents(pd.cost)}, {Account::Cash, -toCents(pd.cost)}});
+    }
+    for (size_t p = 0; p < b->products.size(); ++p) {
+        if (t.products[p].stocked) placeOrder(*b, static_cast<int>(p), b->products[p].orderUpTo);
+    }
+    b->state = BizState::Setup;
+    b->readyDay = day + t.fitoutDays;
+    Day openDay = b->readyDay;
+    for (const PermitState& ps : b->permits) openDay = std::max(openDay, ps.readyDay);
+    r.message = "Lease signed and kit ordered. " + b->name + " can open on " + formatDay(openDay) +
+                " if someone is on shift. Hire staff or plan to work shifts yourself.";
+    return r;
+}
+
+CommandResult World::applyForLoan(int bank, Id borrowerBusiness, Money amount, int termMonths, bool creditLine, int riskType) {
+    if (bank < 0 || bank >= static_cast<int>(data.banks.size())) return CommandResult::fail("Unknown bank.");
+    if (amount <= 0) return CommandResult::fail("Enter an amount.");
+    if (toDollars(amount) > data.banks[static_cast<size_t>(bank)].maxLoan) {
+        return CommandResult::fail(data.banks[static_cast<size_t>(bank)].name + " lends at most " +
+                                   formatMoneyShort(toCents(data.banks[static_cast<size_t>(bank)].maxLoan)) + ".");
+    }
+    if (borrowerBusiness != kNoId) {
+        const Business* b = findBusiness(borrowerBusiness);
+        if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    }
+    for (const LoanApplication& a : applications) {
+        if (a.bank == bank && a.borrowerBusiness == borrowerBusiness) return CommandResult::fail("You already have an application pending at this bank.");
+    }
+    if (!creditLine && (termMonths < 6 || termMonths > 120)) return CommandResult::fail("Terms run from 6 to 120 months.");
+    CommandResult r;
+    if (!spendTime("apply_loan", false, r)) return r;
+    LoanApplication a;
+    a.id = nextId++;
+    a.bank = bank;
+    a.borrowerBusiness = borrowerBusiness;
+    a.amount = amount;
+    a.termMonths = termMonths;
+    a.creditLine = creditLine;
+    if (riskType < 0) {
+        const Business* b = findBusiness(borrowerBusiness);
+        riskType = b ? b->type : 0;
+    }
+    a.riskType = riskType;
+    a.submitted = day;
+    applications.push_back(a);
+    r.createdId = a.id;
+    r.message = "Application sent to " + data.banks[static_cast<size_t>(bank)].name + ". The bank decides tonight.";
+    return r;
+}
+
+CommandResult World::repayLoan(Id loanId, Money amount) {
+    if (loanId < 0 || loanId >= static_cast<Id>(loans.size())) return CommandResult::fail("Unknown loan.");
+    Loan& l = loans[static_cast<size_t>(loanId)];
+    if (l.closed || l.balance <= 0) return CommandResult::fail("Nothing to repay.");
+    Ledger* ledger = &player.ledger;
+    if (l.borrowerBusiness != kNoId) {
+        Business* b = findBusiness(l.borrowerBusiness);
+        if (!b || !b->playerOwned) return CommandResult::fail("Not your loan.");
+        ledger = &b->ledger;
+    }
+    amount = std::min(amount, l.balance);
+    if (amount <= 0) return CommandResult::fail("Enter an amount.");
+    if (ledger->cash() < amount) return CommandResult::fail("Not enough cash to repay that much.");
+    CommandResult r;
+    if (!spendTime("repay_loan", false, r)) return r;
+    ledger->post(day, "Loan repayment", {{Account::LoansPayable, amount}, {Account::Cash, -amount}});
+    l.balance -= amount;
+    if (l.balance == 0 && !l.creditLine) {
+        l.closed = true;
+        unlock("loan_repaid");
+    }
+    r.message = "Repaid " + formatMoney(amount) + ".";
+    return r;
+}
+
+CommandResult World::investInBusiness(Id id, Money amount) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (amount <= 0) return CommandResult::fail("Enter an amount.");
+    const Money available = player.ledger.cash() + creditAvailable(player.creditLine);
+    if (available < amount) return CommandResult::fail("You have " + formatMoneyShort(available) + " including your credit line.");
+    CommandResult r;
+    if (!spendTime("transfer_cash", false, r)) return r;
+    if (player.ledger.cash() < amount) drawPersonalCredit(amount - player.ledger.cash());
+    player.ledger.post(day, "Invest in " + b->name, {{Account::Investments, amount}, {Account::Cash, -amount}});
+    b->ledger.post(day, "Owner investment", {{Account::Cash, amount}, {Account::OwnerEquity, -amount}});
+    r.message = "Moved " + formatMoney(amount) + " into " + b->name + ".";
+    return r;
+}
+
+CommandResult World::payOwner(Id id, Money amount) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (amount <= 0 || b->ledger.cash() < amount) return CommandResult::fail("The business does not have that much cash.");
+    CommandResult r;
+    if (!spendTime("transfer_cash", false, r)) return r;
+    b->ledger.post(day, "Owner draw", {{Account::OwnerEquity, amount}, {Account::Cash, -amount}});
+    player.ledger.post(day, "Draw from " + b->name, {{Account::Cash, amount}, {Account::Revenue, -amount}});
+    r.message = "Paid yourself " + formatMoney(amount) + " from " + b->name + ".";
+    return r;
+}
+
+CommandResult World::setPrice(Id id, int product, double price) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (product < 0 || product >= static_cast<int>(b->products.size())) return CommandResult::fail("Unknown product.");
+    const double base = data.types[static_cast<size_t>(b->type)].products[static_cast<size_t>(product)].basePrice;
+    if (price <= 0 || price > base * 5.0) return CommandResult::fail("That price is out of range.");
+    CommandResult r;
+    if (!spendTime("set_price", false, r)) return r;
+    b->products[static_cast<size_t>(product)].price = std::round(price * 100.0) / 100.0;
+    r.message = "Price set. Customers see it from today.";
+    return r;
+}
+
+CommandResult World::setHours(Id id, int weekday, int openH, int closeH) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (weekday < -1 || weekday > 6) return CommandResult::fail("Unknown day.");
+    if (openH < 0 || closeH > 24 || closeH < openH) return CommandResult::fail("Opening hours must run from 0 to 24 with closing after opening.");
+    CommandResult r;
+    if (!spendTime("set_hours", false, r)) return r;
+    for (int wd = 0; wd < kDaysPerWeek; ++wd) {
+        if (weekday != -1 && wd != weekday) continue;
+        b->openHour[static_cast<size_t>(wd)] = static_cast<std::int8_t>(openH);
+        b->closeHour[static_cast<size_t>(wd)] = static_cast<std::int8_t>(std::min(closeH, 24));
+    }
+    r.message = openH == closeH ? "Closed on that day." : "Opening hours updated.";
+    return r;
+}
+
+CommandResult World::setReorderRule(Id id, int product, double reorderPoint, double orderUpTo) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (product < 0 || product >= static_cast<int>(b->products.size())) return CommandResult::fail("Unknown product.");
+    if (!data.types[static_cast<size_t>(b->type)].products[static_cast<size_t>(product)].stocked) return CommandResult::fail("Services have no stock.");
+    if (reorderPoint < 0 || orderUpTo < reorderPoint) return CommandResult::fail("Order-up-to must be at least the reorder point.");
+    CommandResult r;
+    if (!spendTime("set_reorder", false, r)) return r;
+    b->products[static_cast<size_t>(product)].reorderPoint = reorderPoint;
+    b->products[static_cast<size_t>(product)].orderUpTo = orderUpTo;
+    r.message = "Reorder rule saved. Orders go out automatically at midnight.";
+    return r;
+}
+
+CommandResult World::orderStock(Id id, int product, double qty, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (product < 0 || product >= static_cast<int>(b->products.size())) return CommandResult::fail("Unknown product.");
+    if (!data.types[static_cast<size_t>(b->type)].products[static_cast<size_t>(product)].stocked) return CommandResult::fail("Services have no stock.");
+    if (qty <= 0) return CommandResult::fail("Enter a quantity.");
+    CommandResult r;
+    if (!spendTime("order_stock", viaAssistant, r)) return r;
+    placeOrder(*b, product, qty);
+    r.message = "Order placed. It is paid on delivery.";
+    return r;
+}
+
+CommandResult World::chooseSupplier(Id id, int supplier, bool exclusive, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (supplier < 0 || supplier >= static_cast<int>(data.suppliers.size()) ||
+        data.suppliers[static_cast<size_t>(supplier)].typeId != data.types[static_cast<size_t>(b->type)].id) {
+        return CommandResult::fail("That supplier does not serve this business.");
+    }
+    CommandResult r;
+    if (!spendTime("choose_supplier", viaAssistant, r)) return r;
+    b->supplier = supplier;
+    b->exclusive = exclusive;
+    r.message = "Now buying from " + data.suppliers[static_cast<size_t>(supplier)].name + (exclusive ? " on an exclusive deal." : ".");
+    return r;
+}
+
+CommandResult World::postJob(Id id, int role, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (role < 0) role = data.roleIndex(data.types[static_cast<size_t>(b->type)].staffRole);
+    if (role < 0 || role >= static_cast<int>(data.roles.size())) return CommandResult::fail("Unknown role.");
+    for (const JobPosting& p : postings) {
+        if (p.business == id && p.role == role) return CommandResult::fail("That job is already posted. Candidates arrive tomorrow.");
+    }
+    CommandResult r;
+    if (!spendTime("post_job", viaAssistant, r)) return r;
+    postings.push_back(JobPosting{id, role});
+    r.message = "Job posted for a " + data.roles[static_cast<size_t>(role)].name + ". Candidates will apply overnight.";
+    return r;
+}
+
+CommandResult World::interview(Id candidate, bool viaAssistant) {
+    Employee* e = findEmployee(candidate);
+    if (!e || e->candidateFor == kNoId || e->employer != kNoId) return CommandResult::fail("That person is not a candidate.");
+    CommandResult r;
+    double width = 0.06;
+    if (viaAssistant) {
+        const Id a = assistantId();
+        if (a != kNoId) width = 0.06 + 0.12 * (1.0 - people[static_cast<size_t>(a)].skill);
+    }
+    if (!spendTime("interview", viaAssistant, r)) return r;
+    Rng rng(mixSeed(seed, static_cast<std::uint64_t>(day), static_cast<std::uint64_t>(candidate) * 7919u));
+    const double centre = clampValue(e->skill + rng.range(-width / 2, width / 2), 0.0, 1.0);
+    e->shownLo = std::max(0.0, centre - width);
+    e->shownHi = std::min(1.0, centre + width);
+    r.message = e->name + ": skill " + std::to_string(static_cast<int>(e->shownLo * 100)) + " to " +
+                std::to_string(static_cast<int>(e->shownHi * 100)) + ", asks $" +
+                std::to_string(static_cast<int>(e->expectedWage)) + "/h" + (e->specialist ? ", a specialist." : ".");
+    return r;
+}
+
+CommandResult World::hire(Id id, Id candidate, double wage) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    Employee* e = findEmployee(candidate);
+    if (!e || e->employer != kNoId || e->candidateFor != id) return CommandResult::fail("That person has not applied here.");
+    if (wage < data.economy.minWage) return CommandResult::fail("The minimum wage is $" + std::to_string(data.economy.minWage) + "/h.");
+    if (wage < e->expectedWage * 0.95) return CommandResult::fail(e->name + " wants at least $" + std::to_string(static_cast<int>(std::ceil(e->expectedWage * 0.95))) + "/h.");
+    CommandResult r;
+    if (!spendTime("hire", false, r)) return r;
+    e->employer = id;
+    e->candidateFor = kNoId;
+    e->wage = std::round(wage * 100.0) / 100.0;
+    e->hiredDay = day;
+    e->morale = clampValue(0.65 + (wage / e->expectedWage - 1.0), 0.4, 0.95);
+    e->loyalty = 0.25;
+    e->shifts.fill(Shift());
+    b->staff.push_back(candidate);
+    b->candidates.erase(std::remove(b->candidates.begin(), b->candidates.end(), candidate), b->candidates.end());
+
+    const int coreRole = data.roleIndex(data.types[static_cast<size_t>(b->type)].staffRole);
+    if (e->role == coreRole) {
+        // Give the new hire a default five-day shift from opening, up to eight hours.
+        int assigned = 0;
+        for (int wd = 0; wd < kDaysPerWeek && assigned < 5; ++wd) {
+            const int open = b->openHour[static_cast<size_t>(wd)];
+            const int close = b->closeHour[static_cast<size_t>(wd)];
+            if (close <= open) continue;
+            e->shifts[static_cast<size_t>(wd)] = Shift{static_cast<std::int8_t>(open), static_cast<std::int8_t>(std::min(close, open + 8))};
+            ++assigned;
+        }
+    }
+    unlock("first_hire");
+    r.message = e->name + " joins " + b->name + " at $" + std::to_string(static_cast<int>(std::round(wage))) + "/h.";
+    return r;
+}
+
+CommandResult World::fire(Id employee) {
+    Employee* e = findEmployee(employee);
+    if (!e) return CommandResult::fail("Unknown person.");
+    Business* b = findBusiness(e->employer);
+    if (!b || !b->playerOwned) return CommandResult::fail("That person does not work for you.");
+    CommandResult r;
+    if (!spendTime("fire", false, r)) return r;
+    const Money severance = toCents(e->wage * 40.0 * (1.0 + data.economy.payrollLoad));
+    payFromBusiness(*b, severance, Account::Wages, "Severance: " + e->name);
+    b->staff.erase(std::remove(b->staff.begin(), b->staff.end(), employee), b->staff.end());
+    e->employer = kNoId;
+    e->shifts.fill(Shift());
+    e->morale = 0.4;
+    for (Id pid : b->staff) people[static_cast<size_t>(pid)].morale = std::max(0.0, people[static_cast<size_t>(pid)].morale - 0.08);
+    r.message = e->name + " has left with one week of severance (" + formatMoney(severance) + "). The team's morale dropped.";
+    return r;
+}
+
+CommandResult World::setShift(Id employee, int weekday, int startH, int endH) {
+    Employee* e = findEmployee(employee);
+    if (!e) return CommandResult::fail("Unknown person.");
+    const Business* b = findBusiness(e->employer);
+    if (!b || !b->playerOwned) return CommandResult::fail("That person does not work for you.");
+    if (weekday < 0 || weekday > 6 || startH < 0 || endH > 24 || endH < startH) return CommandResult::fail("Invalid shift.");
+    if (endH - startH > 12) return CommandResult::fail("Shifts are limited to 12 hours.");
+    CommandResult r;
+    if (!spendTime("set_shift", false, r)) return r;
+    e->shifts[static_cast<size_t>(weekday)] = Shift{static_cast<std::int8_t>(startH), static_cast<std::int8_t>(endH)};
+    r.message = "Shift updated.";
+    return r;
+}
+
+CommandResult World::autoSchedule(Id id, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    CommandResult r;
+    if (!spendTime("auto_schedule", viaAssistant, r)) return r;
+    scheduleStaff(*b);
+    r.message = "The weekly schedule now covers opening hours with the staff you have.";
+    return r;
+}
+
+CommandResult World::setWage(Id employee, double wage) {
+    Employee* e = findEmployee(employee);
+    if (!e) return CommandResult::fail("Unknown person.");
+    const Business* b = findBusiness(e->employer);
+    if (!b || !b->playerOwned) return CommandResult::fail("That person does not work for you.");
+    if (wage < data.economy.minWage) return CommandResult::fail("Below the minimum wage.");
+    CommandResult r;
+    if (!spendTime("set_wage", false, r)) return r;
+    if (wage < e->wage) e->morale = std::max(0.0, e->morale - 0.15);
+    else e->morale = std::min(1.0, e->morale + 0.4 * (wage / e->wage - 1.0));
+    e->wage = std::round(wage * 100.0) / 100.0;
+    r.message = e->name + " now earns $" + std::to_string(static_cast<int>(std::round(wage))) + "/h.";
+    return r;
+}
+
+CommandResult World::workShift(Id id, int startH, int endH) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (b->state != BizState::Open && b->state != BizState::Setup) return CommandResult::fail("The business is not open yet.");
+    if (startH < 0 || endH > 24 || endH <= startH) return CommandResult::fail("Invalid shift.");
+    for (const Business& other : businesses) {
+        if (other.playerOwned && other.id != id && other.ownerShiftStart >= 0) return CommandResult::fail("You are already working a shift elsewhere today.");
+    }
+    const int minutes = (endH - startH) * 60;
+    if (player.minutesLeft < minutes) return CommandResult::fail("Not enough time left today for that shift.");
+    player.minutesLeft -= minutes;
+    b->ownerShiftStart = static_cast<std::int8_t>(startH);
+    b->ownerShiftEnd = static_cast<std::int8_t>(endH);
+    CommandResult r;
+    r.ok = true;
+    r.minutesSpent = minutes;
+    r.message = "You are on tonight's roster from " + std::to_string(startH) + ":00 to " + std::to_string(endH) + ":00.";
+    return r;
+}
+
+CommandResult World::startAdCampaign(Id id, int channel, double perDay, int days, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (channel < 0 || channel >= static_cast<int>(data.adChannels.size())) return CommandResult::fail("Unknown channel.");
+    const AdChannelDef& c = data.adChannels[static_cast<size_t>(channel)];
+    if (perDay < c.minPerDay) return CommandResult::fail(c.name + " needs at least $" + std::to_string(static_cast<int>(c.minPerDay)) + " a day.");
+    if (days < 1 || days > 90) return CommandResult::fail("Campaigns run 1 to 90 days.");
+    CommandResult r;
+    if (!spendTime("ad_campaign", viaAssistant, r)) return r;
+    b->ads.push_back(AdCampaign{channel, toCents(perDay), day + days - 1});
+    unlock("first_ad");
+    r.message = c.name + " campaign booked for " + std::to_string(days) + " days at " + formatMoneyShort(toCents(perDay)) + " a day.";
+    return r;
+}
+
+CommandResult World::renewPermit(Id id, int slot, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (slot < 0 || slot >= static_cast<int>(b->permits.size())) return CommandResult::fail("Unknown permit.");
+    PermitState& ps = b->permits[static_cast<size_t>(slot)];
+    if (ps.pending) return CommandResult::fail("That permit application is already in progress.");
+    const PermitDef& pd = data.permits[static_cast<size_t>(ps.permit)];
+    if (ps.expires - day > 60) return CommandResult::fail("Renewals open 60 days before expiry.");
+    CommandResult r;
+    if (!spendTime("renew_permit", viaAssistant, r)) return r;
+    payFromBusiness(*b, toCents(pd.cost), Account::Permits, "Permit renewal: " + pd.name);
+    if (ps.expires > day) {
+        ps.expires += pd.validDays;
+        r.message = pd.name + " renewed until " + formatDay(ps.expires) + ".";
+    } else {
+        ps.pending = true;
+        ps.readyDay = day + 1;
+        r.message = pd.name + " had lapsed. It is valid again from tomorrow.";
+    }
+    return r;
+}
+
+CommandResult World::doBooks(Id id, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (b->booksDone) return CommandResult::fail("This week's books are already done.");
+    if (b->accountingService) return CommandResult::fail("Your accounting service already does the books.");
+    CommandResult r;
+    if (!spendTime("do_books", viaAssistant, r)) return r;
+    b->booksDone = true;
+    r.message = "Books and payroll are done for this week.";
+    return r;
+}
+
+CommandResult World::setAccountingService(Id id, bool enabled) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    CommandResult r;
+    if (!spendTime("accounting_service", false, r)) return r;
+    b->accountingService = enabled;
+    r.message = enabled ? "An accounting firm now does the weekly books for " + formatMoneyShort(toCents(data.economy.accountingServiceWeekly)) + " a week."
+                        : "Accounting service cancelled. Do the books yourself each week.";
+    return r;
+}
+
+CommandResult World::buyBusiness(Id id) {
+    Business* b = findBusiness(id);
+    if (!b || b->playerOwned || b->askingPrice <= 0 || b->state != BizState::Open) return CommandResult::fail("That business is not for sale.");
+    if (player.ledger.cash() < b->askingPrice) {
+        return CommandResult::fail("The asking price is " + formatMoneyShort(b->askingPrice) + ". You have " + formatMoneyShort(player.ledger.cash()) +
+                                   " in personal cash. Apply for a personal loan first.");
+    }
+    CommandResult r;
+    if (!spendTime("buy_business", false, r)) return r;
+    const Money price = b->askingPrice;
+    player.ledger.post(day, "Bought " + b->name, {{Account::Investments, price}, {Account::Cash, -price}});
+    b->playerOwned = true;
+    b->askingPrice = 0;
+    player.firstBusinessUsed = true;
+    addNews("Deals", b->name + " has been sold to a new owner.");
+    if (playerBusinesses().size() >= 2) unlock("second_business");
+    r.message = "You now own " + b->name + ", with its staff, stock, lease and debts.";
+    return r;
+}
+
+CommandResult World::answerInbox(Id itemId, int option) {
+    for (InboxItem& item : inbox) {
+        if (item.id != itemId) continue;
+        if (item.resolved) return CommandResult::fail("Already answered.");
+        if (option < 0 || option >= static_cast<int>(item.options.size())) return CommandResult::fail("Unknown option.");
+        CommandResult r;
+        if (!spendTime("answer_inbox", false, r)) return r;
+        item.choice = option;
+        applyInboxChoice(item);
+        r.message = "Done: " + item.options[static_cast<size_t>(option)] + ".";
+        return r;
+    }
+    return CommandResult::fail("Unknown inbox item.");
+}
+
+void World::applyInboxChoice(InboxItem& item) {
+    if (item.resolved) return;
+    const int choice = item.choice >= 0 ? item.choice : item.defaultOption;
+    item.choice = choice;
+    item.resolved = true;
+    if (item.kind == "poach") {
+        Employee* e = findEmployee(item.refA);
+        Business* rival = findBusiness(item.refB);
+        if (!e || !rival) return;
+        Business* current = findBusiness(e->employer);
+        if (choice == 0) {
+            e->wage = item.value;
+            e->loyalty = std::min(1.0, e->loyalty + 0.1);
+            e->morale = std::min(1.0, e->morale + 0.1);
+        } else if (current) {
+            current->staff.erase(std::remove(current->staff.begin(), current->staff.end(), e->id), current->staff.end());
+            e->employer = rival->id;
+            e->wage = item.value;
+            e->loyalty = 0.25;
+            rival->staff.push_back(e->id);
+            scheduleStaff(*rival);
+            addNews("People", e->name + " moved from " + current->name + " to " + rival->name + ".");
+        }
+    } else if (item.kind == "raise") {
+        Employee* e = findEmployee(item.refA);
+        if (!e) return;
+        if (choice == 0) {
+            e->wage = item.value;
+            e->morale = std::min(1.0, e->morale + 0.15);
+        } else {
+            e->morale = std::max(0.0, e->morale - 0.2);
+        }
+    } else if (item.kind == "exclusive") {
+        Business* b = findBusiness(item.refA);
+        if (!b) return;
+        if (choice == 0) {
+            b->supplier = static_cast<int>(item.refB);
+            b->exclusive = true;
+        }
+    }
+}
+
+} // namespace gp

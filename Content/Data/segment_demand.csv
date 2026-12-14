@@ -1,0 +1,17 @@
+# Visit frequency multiplier per segment and business type (1 = city average).
+segment,type,mult
+students,salon,0.7
+students,cafe,1.5
+students,store,1.3
+families,salon,1.0
+families,cafe,0.7
+families,store,1.1
+office,salon,0.9
+office,cafe,1.6
+office,store,0.9
+tourists,salon,0.2
+tourists,cafe,2.0
+tourists,store,1.5
+wealthy,salon,1.6
+wealthy,cafe,1.0
+wealthy,store,0.6

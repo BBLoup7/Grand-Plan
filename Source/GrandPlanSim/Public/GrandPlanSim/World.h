@@ -1,0 +1,420 @@
+// Grand Plan simulation core: the whole simulated city and the player's commands.
+//
+// Time model (working assumption, see the design doc):
+//  - One game day is one real day. During the day the player spends a 16-hour action
+//    budget (960 minutes) on commands. Unused minutes are lost at midnight.
+//  - Commands change settings at once (prices, hours, shifts...) or queue requests that are
+//    resolved at midnight (loan applications, job postings, deliveries).
+//  - runMidnight() simulates the business day that just ended hour by hour, for every
+//    business, using the settings the player left. Then every AI business, bank and
+//    employee reacts, and the clock moves to the next day with a fresh budget.
+//  - catchUpTo() runs every missed midnight in order when the game starts again.
+#pragma once
+
+#include "GrandPlanSim/Core.h"
+#include "GrandPlanSim/GameData.h"
+#include "GrandPlanSim/Ledger.h"
+
+#include <array>
+#include <string>
+#include <vector>
+
+namespace gp {
+
+enum class BizState : std::int8_t { Planning = 0, Setup = 1, Open = 2, Closed = 3, Bankrupt = 4 };
+const char* bizStateName(BizState state);
+
+enum class AiStyle : std::int8_t { Cautious = 0, Aggressive = 1, QualityFocused = 2, CostCutter = 3 };
+const char* aiStyleName(AiStyle style);
+
+struct Shift {
+    std::int8_t start = 0; // hour, inclusive
+    std::int8_t end = 0;   // hour, exclusive; start == end means a day off
+    bool works() const { return end > start; }
+    bool covers(int hour) const { return hour >= start && hour < end; }
+    int hours() const { return works() ? end - start : 0; }
+};
+
+struct StockLot {
+    double qty = 0;
+    Day expires = 0;
+    double unitCost = 0;
+};
+
+struct ProductState {
+    double price = 0;
+    double reorderPoint = 0; // reorder when stock + on order falls to this
+    double orderUpTo = 0;    // ...up to this level
+    double onOrder = 0;
+    std::vector<StockLot> lots;
+    double soldToday = 0;
+    double lostToday = 0;    // units customers wanted but could not get (stockouts)
+    double stock() const;
+};
+
+struct DayStats {
+    Day day = 0;
+    Money revenue = 0;       // net of sales tax
+    Money cogs = 0;
+    Money wages = 0;
+    Money rent = 0;
+    Money otherCosts = 0;
+    Money profit = 0;
+    Money cashEnd = 0;
+    double demand = 0;       // visits that chose this business
+    double served = 0;
+    double lostCapacity = 0; // visits turned away by queues (staff or stations)
+    double lostStockUnits = 0;
+    Money lostStockRevenue = 0;
+    std::array<float, kHoursPerDay> servedByHour{};
+    std::array<float, kHoursPerDay> lostByHour{};
+};
+
+struct Review {
+    Day day = 0;
+    int stars = 3;
+    int segment = 0;
+    std::string text;
+};
+
+struct PermitState {
+    int permit = 0;        // index into GameData::permits
+    Day expires = 0;       // valid while day < expires
+    Day readyDay = 0;      // pending applications become valid on this day
+    bool pending = false;
+    Day remindedOn = -1;
+};
+
+struct AdCampaign {
+    int channel = 0;
+    Money perDay = 0;
+    Day endDay = 0;        // last day the campaign runs (inclusive)
+};
+
+struct Employee {
+    Id id = kNoId;
+    std::string name;
+    int role = 0;              // index into GameData::roles
+    double skill = 0.5;        // core craft, 0..1 (hidden true value)
+    double finance = 0.3;      // bookkeeping skill, used by assistants for the weekly books
+    double shownLo = 0.2;      // the range the player sees until they know the person
+    double shownHi = 0.8;
+    bool specialist = false;
+    double wage = 15;          // $ per hour
+    double expectedWage = 15;  // what they ask for
+    double morale = 0.7;
+    double fatigue = 0.0;
+    double loyalty = 0.3;
+    int ambition = 0;          // 0 content, 1 team lead, 2 manager, 3 own business
+    Id employer = kNoId;       // business id, kNoId when looking for work
+    Id candidateFor = kNoId;   // business whose job posting they answered
+    std::array<Shift, kDaysPerWeek> shifts{};
+    Day hiredDay = 0;
+    int streak = 0;            // consecutive days worked
+    int assistantMinutesUsed = 0;
+    bool active = true;        // false once they leave the city's labour market
+};
+
+struct Order {
+    Id business = kNoId;
+    int product = 0;
+    double qty = 0;
+    double unitCost = 0;
+    Day arrives = 0;
+};
+
+struct Loan {
+    Id id = kNoId;
+    int bank = 0;
+    Id borrowerBusiness = kNoId; // kNoId: the player personally
+    bool guaranteed = false;     // personal guarantee by the player
+    bool creditLine = false;
+    Money limit = 0;             // credit lines only
+    Money balance = 0;           // outstanding principal
+    Money original = 0;
+    double rate = 0;             // annual
+    int termMonths = 0;
+    Money payment = 0;           // monthly, term loans only
+    Day nextDue = 0;
+    int missed = 0;
+    bool closed = false;
+    std::string purpose;
+};
+
+struct LoanApplication {
+    Id id = kNoId;
+    int bank = 0;
+    Id borrowerBusiness = kNoId;
+    Money amount = 0;
+    int termMonths = 60;
+    bool creditLine = false;
+    int riskType = 0;            // business type used for the risk tier
+    Day submitted = 0;
+};
+
+struct JobPosting {
+    Id business = kNoId;
+    int role = 0;
+};
+
+struct Space {
+    Id id = kNoId;
+    int district = 0;
+    std::string kind;            // retail, restaurant
+    double sqft = 1500;
+    Id landlord = kNoId;
+    Id tenant = kNoId;           // business id
+    double rentPerSqftYear = 20; // asking base rent, triple net
+};
+
+struct Landlord {
+    Id id = kNoId;
+    std::string name;
+};
+
+struct NewsItem {
+    Day day = 0;
+    std::string category;
+    std::string text;
+};
+
+struct InboxItem {
+    Id id = kNoId;
+    Day day = 0;
+    std::string kind;
+    std::string title;
+    std::string body;
+    std::vector<std::string> options;
+    int defaultOption = 0;
+    int choice = -1;
+    Day deadline = 0;            // resolved with the default at this day's midnight run
+    Id refA = kNoId;
+    Id refB = kNoId;
+    double value = 0;
+    bool resolved = false;
+};
+
+struct Achievement {
+    std::string id;
+    std::string name;
+    Day unlocked = -1;
+};
+
+struct Agent {
+    std::int16_t home = 0;
+    std::int16_t work = -1;      // district where they spend weekday daytime, -1 if none
+    std::int16_t segment = 0;
+};
+
+struct Business {
+    Id id = kNoId;
+    std::string name;
+    int type = 0;
+    bool playerOwned = false;
+    AiStyle style = AiStyle::Cautious;
+    BizState state = BizState::Planning;
+    Id space = kNoId;
+    int district = 0;
+    int kitTier = 2;
+    int supplier = 0;            // index into GameData::suppliers
+    bool exclusive = false;
+    std::array<std::int8_t, kDaysPerWeek> openHour{};
+    std::array<std::int8_t, kDaysPerWeek> closeHour{};
+    std::vector<ProductState> products;
+    std::vector<Id> staff;
+    std::array<double, kMaxSegments> reputation{};
+    std::array<double, kMaxSegments> awareness{};
+    double service = 0.6;        // 0..1, how well customers are served (queues hurt it)
+    Ledger ledger;
+    Money monthlyRent = 0;
+    Money kitCost = 0;           // book value at purchase, depreciated over 8 years
+    std::vector<PermitState> permits;
+    std::vector<AdCampaign> ads;
+    std::vector<DayStats> history;
+    std::vector<Review> reviews;
+    std::vector<Id> candidates;
+    std::array<double, kHoursPerDay> expectedDemand{}; // smoothed visits per hour, for scheduling
+    Day openedDay = 0;
+    Day readyDay = 0;            // Setup state: the kit is installed on this day
+    bool booksDone = false;
+    bool accountingService = false;
+    Day lastAiMove = -100;
+    Money askingPrice = 0;       // > 0 when listed for sale
+    int overdrawnDays = 0;
+    std::int8_t ownerShiftStart = -1; // the player works a shift today
+    std::int8_t ownerShiftEnd = -1;
+    double reviewCarry = 0;
+    Money taxCarry = 0;          // profit not yet taxed (negative = losses carried forward)
+    Money profitAtLastTax = 0;   // lifetime profit when tax was last settled
+    Id creditLine = kNoId;
+    bool openToday(int weekday, int hour) const {
+        return hour >= openHour[static_cast<size_t>(weekday)] && hour < closeHour[static_cast<size_t>(weekday)];
+    }
+};
+
+struct Player {
+    std::string name = "You";
+    Ledger ledger;
+    int creditScore = 650;
+    double reputation = 0.5;
+    int minutesLeft = 960;
+    Id creditLine = kNoId;
+    bool firstBusinessUsed = false;
+    double ownerSkill = 0.5;
+    int latePayments = 0;
+};
+
+struct CommandResult {
+    bool ok = false;
+    std::string message;
+    int minutesSpent = 0;
+    Id createdId = kNoId;
+    static CommandResult fail(const std::string& why) { CommandResult r; r.message = why; return r; }
+};
+
+// What a planned business needs in cash before the lease can be signed.
+struct LaunchCost {
+    Money deposit = 0;       // two months of rent
+    Money kit = 0;
+    Money permits = 0;
+    Money firstStock = 0;
+    Money insurance = 0;     // first month
+    Money total() const { return deposit + kit + permits + firstStock + insurance; }
+};
+
+struct LoanQuote {
+    double approvalChance = 0; // 0..1
+    double rate = 0;
+    Money monthlyPayment = 0;
+};
+
+class World {
+public:
+    // ---- Setup -------------------------------------------------------------------------
+    // Builds a new city from the data tables. startDay is the player's first day.
+    bool create(const GameData& gameData, std::uint64_t worldSeed, Day startDay, std::string& error);
+
+    // ---- Clock -------------------------------------------------------------------------
+    Day today() const { return day; }
+    int minutesLeft() const { return player.minutesLeft; }
+    void runMidnight();                 // simulate today, then start tomorrow
+    int catchUpTo(Day realToday);       // run every missed midnight up to realToday
+
+    // ---- Player commands (each spends minutes from the daily budget) --------------------
+    CommandResult startBusiness(int type, Id space, int kitTier, const std::string& name);
+    CommandResult launchBusiness(Id business);
+    CommandResult applyForLoan(int bank, Id borrowerBusiness, Money amount, int termMonths, bool creditLine, int riskType = -1);
+    CommandResult repayLoan(Id loan, Money amount);
+    CommandResult investInBusiness(Id business, Money amount);  // personal cash -> business
+    CommandResult payOwner(Id business, Money amount);          // business cash -> personal
+    CommandResult setPrice(Id business, int product, double price);
+    CommandResult setHours(Id business, int weekday, int openHour, int closeHour);
+    CommandResult setReorderRule(Id business, int product, double reorderPoint, double orderUpTo);
+    CommandResult orderStock(Id business, int product, double qty, bool viaAssistant = false);
+    CommandResult chooseSupplier(Id business, int supplier, bool exclusive, bool viaAssistant = false);
+    CommandResult postJob(Id business, int role = -1, bool viaAssistant = false);
+    CommandResult interview(Id candidate, bool viaAssistant = false);
+    CommandResult hire(Id business, Id candidate, double wage);
+    CommandResult fire(Id employee);
+    CommandResult setShift(Id employee, int weekday, int startHour, int endHour);
+    CommandResult autoSchedule(Id business, bool viaAssistant = false);
+    CommandResult setWage(Id employee, double wage);
+    CommandResult workShift(Id business, int startHour, int endHour);
+    CommandResult startAdCampaign(Id business, int channel, double perDay, int days, bool viaAssistant = false);
+    CommandResult renewPermit(Id business, int permitSlot, bool viaAssistant = false);
+    CommandResult doBooks(Id business, bool viaAssistant = false);
+    CommandResult setAccountingService(Id business, bool enabled);
+    CommandResult buyBusiness(Id business);
+    CommandResult answerInbox(Id item, int option);
+
+    // ---- Queries -----------------------------------------------------------------------
+    Business* findBusiness(Id id);
+    const Business* findBusiness(Id id) const;
+    Employee* findEmployee(Id id);
+    const Employee* findEmployee(Id id) const;
+    std::vector<Id> playerBusinesses() const;
+    std::vector<Id> vacantSpaces(const std::string& kind) const;
+    std::vector<Id> businessesForSale() const;
+    LaunchCost launchCost(int type, Id space, int kitTier) const;
+    LoanQuote quoteLoan(int bank, Id borrowerBusiness, Money amount, int termMonths, bool creditLine, int riskType) const;
+    double distanceKm(int districtA, int districtB) const;
+    double storeQuality(const Business& b) const;  // 0..1
+    double marketPrice(int type, int product) const; // average price among open businesses
+    Money personalCash() const { return player.ledger.cash(); }
+    Money creditAvailable(Id loanId) const;
+    int assistantMinutesFree() const;
+    bool permitValid(const Business& b, Day onDay) const;
+    int actionMinutes(const std::string& actionId, bool viaAssistant) const;
+    int unreadInbox() const;
+    int shiftsNeeded(const Business& b) const; // staff shifts per week to cover expected demand
+
+    // ---- Save and load -----------------------------------------------------------------
+    std::vector<std::uint8_t> saveToBytes() const;
+    bool loadFromBytes(const GameData& gameData, const std::vector<std::uint8_t>& bytes, std::string& error);
+    bool saveToFile(const std::string& path, std::string& error) const;
+    bool loadFromFile(const GameData& gameData, const std::string& path, std::string& error);
+
+    // ---- State (read freely; change it only through commands) --------------------------
+    GameData data;
+    std::uint64_t seed = 1;
+    Day day = 0;
+    Day startDay = 0;
+    Player player;
+    std::vector<Business> businesses;
+    std::vector<Employee> people;
+    std::vector<Space> spaces;
+    std::vector<Landlord> landlords;
+    std::vector<Agent> agents;
+    std::vector<Order> orders;
+    std::vector<Loan> loans;
+    std::vector<LoanApplication> applications;
+    std::vector<JobPosting> postings;
+    std::vector<NewsItem> news;
+    std::vector<InboxItem> inbox;
+    std::vector<Achievement> achievements;
+    std::vector<std::string> briefing;     // the morning briefing from last night's run
+    std::vector<double> demandScale;       // per type, calibrated at creation
+    Id nextId = 1;
+
+private:
+    friend class DayRunner;
+    friend class Archive;
+
+    // World generation helpers (WorldGen.cpp)
+    void buildDerived();                   // distances, presence; not saved
+    void generateAgents(Rng& rng);
+    void generateSpaces(Rng& rng);
+    Id generateAiBusiness(Rng& rng, int type, Id spaceId);
+    Id generatePerson(Rng& rng, int role, double skillBias);
+    void calibrateDemand();
+    void initAchievements();
+    std::string randomName(Rng& rng) const;
+
+    // Shared helpers (Commands.cpp)
+    bool spendTime(const std::string& actionId, bool viaAssistant, CommandResult& result);
+    Id assistantId() const;
+    void initProducts(Business& b) const;
+    void defaultHours(Business& b) const;
+    void scheduleStaff(Business& b);
+    int staffForBlock(const Business& b, int from, int to, double dayMult, double mpv) const;
+    void placeOrder(Business& b, int product, double qty);
+    Money payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo);
+    void addNews(const std::string& category, const std::string& text);
+    Id addInbox(const std::string& kind, const std::string& title, const std::string& body,
+                const std::vector<std::string>& options, int defaultOption, Day deadline,
+                Id refA = kNoId, Id refB = kNoId, double value = 0);
+    void unlock(const std::string& achievementId);
+    double expectedDailyVisits(const Business& b) const;
+    void applyInboxChoice(InboxItem& item);
+    void setupAiOperations(Business& b, Rng& rng);
+    void drawCredit(Business& b, Money needed);
+    void drawPersonalCredit(Money needed);
+
+public:
+    // Derived data rebuilt after create/load (not saved).
+    std::vector<double> distanceTable;                 // districts x districts, km
+    // presence[dayKind][hour][district * segments + segment] = residents present
+    std::array<std::array<std::vector<double>, kHoursPerDay>, 2> presence;
+};
+
+} // namespace gp

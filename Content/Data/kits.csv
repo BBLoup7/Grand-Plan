@@ -1,0 +1,11 @@
+# Equipment kits by quality tier. points = service points (stations or registers).
+type,tier,name,cost,quality,points
+salon,1,Basic,22000,0.35,4
+salon,2,Standard,40000,0.60,6
+salon,3,Premium,72000,0.85,8
+cafe,1,Basic,40000,0.35,3
+cafe,2,Standard,58000,0.60,4
+cafe,3,Premium,90000,0.85,6
+store,1,Basic,40000,0.35,2
+store,2,Standard,65000,0.60,3
+store,3,Premium,100000,0.85,4

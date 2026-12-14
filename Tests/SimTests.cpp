@@ -1,0 +1,387 @@
+// Headless tests for the Grand Plan simulation core. No framework: each test is a function,
+// CHECK records failures, and main returns non-zero if anything failed.
+#include "GrandPlanSim/World.h"
+
+#include <cstdio>
+#include <functional>
+#include <string>
+#include <vector>
+
+using namespace gp;
+
+namespace {
+
+int g_failures = 0;
+int g_checks = 0;
+
+#define CHECK(cond)                                                                 \
+    do {                                                                            \
+        ++g_checks;                                                                 \
+        if (!(cond)) {                                                              \
+            ++g_failures;                                                           \
+            std::printf("    FAILED %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
+        }                                                                           \
+    } while (0)
+
+const GameData& gameData() {
+    static GameData data;
+    static bool loaded = false;
+    if (!loaded) {
+        std::string error;
+        if (!data.loadFromDirectory(GP_DATA_DIR, error)) {
+            std::printf("Cannot load data: %s\n", error.c_str());
+            std::exit(2);
+        }
+        loaded = true;
+    }
+    return data;
+}
+
+const Day kStart = makeDay(2026, 12, 14); // a Monday
+
+World newWorld(std::uint64_t seed = 7) {
+    World w;
+    std::string error;
+    if (!w.create(gameData(), seed, kStart, error)) {
+        std::printf("Cannot create world: %s\n", error.c_str());
+        std::exit(2);
+    }
+    return w;
+}
+
+Id firstVacant(const World& w, int type) {
+    const std::vector<Id> free = w.vacantSpaces(w.data.types[static_cast<size_t>(type)].spaceType);
+    return free.empty() ? kNoId : free.front();
+}
+
+// Gives a planned player business enough cash to launch without going through a bank.
+void fund(World& w, Id business, Money amount) {
+    Business& b = w.businesses[static_cast<size_t>(business)];
+    b.ledger.post(w.today(), "Test funding", {{Account::Cash, amount}, {Account::OwnerEquity, -amount}});
+}
+
+bool allBooksBalance(const World& w) {
+    if (w.player.ledger.trialBalance() != 0) return false;
+    for (const Business& b : w.businesses) {
+        if (b.ledger.trialBalance() != 0) return false;
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------
+
+void testCalendar() {
+    CHECK(weekdayOf(makeDay(2026, 12, 14)) == 0); // Monday
+    CHECK(weekdayOf(makeDay(1970, 1, 1)) == 3);   // Thursday
+    int y, m, d;
+    splitDay(makeDay(2028, 2, 29), y, m, d);
+    CHECK(y == 2028 && m == 2 && d == 29);
+    CHECK(isLastDayOfMonth(makeDay(2027, 2, 28)));
+    CHECK(isQuarterEnd(makeDay(2027, 3, 31)));
+    CHECK(!isQuarterEnd(makeDay(2027, 4, 30)));
+    Day parsed = 0;
+    CHECK(parseIsoDay("2026-12-14", parsed) && parsed == kStart);
+    CHECK(formatMoney(123456789) == "$1,234,567.89");
+    CHECK(formatMoney(-5) == "-$0.05");
+}
+
+void testLedger() {
+    Ledger l;
+    CHECK(l.post(kStart, "ok", {{Account::Cash, 1000}, {Account::OwnerEquity, -1000}}));
+    CHECK(!l.post(kStart, "unbalanced", {{Account::Cash, 1000}, {Account::Revenue, -999}}));
+    CHECK(l.cash() == 1000);
+    CHECK(l.post(kStart, "sale", {{Account::Cash, 500}, {Account::Revenue, -500}}));
+    CHECK(l.balance(Account::Revenue) == 500);
+    CHECK(l.lifetimeProfit() == 500);
+    CHECK(l.trialBalance() == 0);
+}
+
+void testWorldCreation() {
+    World w = newWorld();
+    CHECK(w.businesses.size() == 90);
+    CHECK(w.agents.size() == static_cast<size_t>(gameData().economy.agentCount));
+    CHECK(w.minutesLeft() == 960);
+    CHECK(w.personalCash() == 0);
+    CHECK(w.creditAvailable(w.player.creditLine) == toCents(25000));
+    bool everyoneStaffed = true;
+    bool everyoneHoused = true;
+    for (const Business& b : w.businesses) {
+        everyoneStaffed = everyoneStaffed && b.staff.size() >= 2;
+        everyoneHoused = everyoneHoused && b.space != kNoId && w.spaces[static_cast<size_t>(b.space)].tenant == b.id;
+    }
+    CHECK(everyoneStaffed);
+    CHECK(everyoneHoused);
+    CHECK(allBooksBalance(w));
+    CHECK(!w.vacantSpaces("retail").empty());
+    CHECK(!w.vacantSpaces("restaurant").empty());
+}
+
+void testCalibrationGivesTypicalRevenue() {
+    // Over four weeks the average AI business should land near the typical revenue from the
+    // economy tables, adjusted for the season (winter).
+    World w = newWorld(11);
+    for (int i = 0; i < 28; ++i) w.runMidnight();
+    for (size_t t = 0; t < w.data.types.size(); ++t) {
+        double revenue = 0;
+        int days = 0;
+        for (const Business& b : w.businesses) {
+            if (b.type != static_cast<int>(t)) continue;
+            for (const DayStats& st : b.history) {
+                revenue += toDollars(st.revenue);
+                ++days;
+            }
+        }
+        const BusinessTypeDef& type = w.data.types[t];
+        const double season = (w.data.seasonMult(type.seasonCurve, 12) + w.data.seasonMult(type.seasonCurve, 1)) / 2.0;
+        const double expected = type.typicalRevenue / 365.0 * season;
+        const double actual = days > 0 ? revenue / days : 0;
+        std::printf("    %s: $%.0f a day (expected about $%.0f)\n", type.id.c_str(), actual, expected);
+        CHECK(actual > expected * 0.6 && actual < expected * 1.4);
+    }
+}
+
+void testDeterminism() {
+    World a = newWorld(99);
+    World b = newWorld(99);
+    for (int i = 0; i < 20; ++i) {
+        a.runMidnight();
+        b.runMidnight();
+    }
+    CHECK(a.saveToBytes() == b.saveToBytes());
+    World c = newWorld(100);
+    for (int i = 0; i < 20; ++i) c.runMidnight();
+    CHECK(a.saveToBytes() != c.saveToBytes());
+}
+
+void testSaveLoadRoundTrip() {
+    World a = newWorld(5);
+    const int salon = a.data.typeIndex("salon");
+    CommandResult r = a.startBusiness(salon, firstVacant(a, salon), 2, "Test Salon");
+    CHECK(r.ok);
+    for (int i = 0; i < 10; ++i) a.runMidnight();
+    const std::vector<std::uint8_t> bytes = a.saveToBytes();
+    World b;
+    std::string error;
+    CHECK(b.loadFromBytes(gameData(), bytes, error));
+    CHECK(b.saveToBytes() == bytes);
+    for (int i = 0; i < 10; ++i) {
+        a.runMidnight();
+        b.runMidnight();
+    }
+    CHECK(a.saveToBytes() == b.saveToBytes());
+
+    std::vector<std::uint8_t> broken = bytes;
+    broken.resize(broken.size() / 2);
+    World c;
+    CHECK(!c.loadFromBytes(gameData(), broken, error));
+}
+
+void testActionBudget() {
+    World w = newWorld();
+    const int cafe = w.data.typeIndex("cafe");
+    CommandResult r = w.startBusiness(cafe, firstVacant(w, cafe), 2, "Budget Cafe");
+    CHECK(r.ok);
+    CHECK(r.minutesSpent == 0); // the first business is free
+    CHECK(w.minutesLeft() == 960);
+    const Id id = r.createdId;
+    r = w.setPrice(id, 0, 3.50);
+    CHECK(r.ok && r.minutesSpent == 5);
+    CHECK(w.minutesLeft() == 955);
+    // Spend the rest of the day on price changes, then the next one must fail.
+    while (w.minutesLeft() >= 5) w.setPrice(id, 0, 3.40);
+    r = w.setPrice(id, 0, 3.30);
+    CHECK(!r.ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].products[0].price == 3.40);
+    // A second business costs time.
+    const int salon = w.data.typeIndex("salon");
+    r = w.startBusiness(salon, firstVacant(w, salon), 1, "");
+    CHECK(!r.ok);
+    w.runMidnight();
+    CHECK(w.minutesLeft() == 960); // refilled at midnight, unused minutes lost
+    // Assistants are needed to delegate.
+    r = w.orderStock(id, 3, 10, true);
+    CHECK(!r.ok);
+}
+
+void testLaunchStaffAndTrade() {
+    World w = newWorld(3);
+    const int cafe = w.data.typeIndex("cafe");
+    CommandResult r = w.startBusiness(cafe, firstVacant(w, cafe), 2, "My Cafe");
+    const Id id = r.createdId;
+    CHECK(!w.launchBusiness(id).ok); // no money yet
+    const LaunchCost cost = w.launchCost(cafe, w.businesses[static_cast<size_t>(id)].space, 2);
+    fund(w, id, cost.total() + toCents(40000));
+    r = w.launchBusiness(id);
+    CHECK(r.ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].state == BizState::Setup);
+
+    // Run until the business opens; nobody is on shift, so it sells nothing.
+    for (int i = 0; i < 10 && w.businesses[static_cast<size_t>(id)].state != BizState::Open; ++i) w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(id)].state == BizState::Open);
+    w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(id)].history.back().served < 0.01);
+
+    // Work a shift yourself: the business trades and the hours come out of the budget.
+    r = w.workShift(id, 7, 15);
+    CHECK(r.ok && r.minutesSpent == 480);
+    CHECK(w.minutesLeft() == 480);
+    w.runMidnight();
+    const DayStats& owner = w.businesses[static_cast<size_t>(id)].history.back();
+    CHECK(owner.served > 1);
+    CHECK(owner.revenue > 0);
+
+    // Post a job, hire everyone who applies, build a schedule.
+    CHECK(w.postJob(id).ok);
+    w.runMidnight();
+    std::vector<Id> applicants = w.businesses[static_cast<size_t>(id)].candidates;
+    CHECK(applicants.size() >= 2);
+    for (Id pid : applicants) {
+        CHECK(w.interview(pid).ok);
+        CHECK(w.hire(id, pid, w.people[static_cast<size_t>(pid)].expectedWage).ok);
+    }
+    CHECK(!w.hire(id, applicants[0], 20).ok); // already hired
+    CHECK(w.autoSchedule(id).ok);
+    for (int i = 0; i < 7; ++i) w.runMidnight();
+    const Business& b = w.businesses[static_cast<size_t>(id)];
+    double served = 0;
+    for (size_t i = b.history.size() - 7; i < b.history.size(); ++i) served += b.history[i].served;
+    std::printf("    a new cafe served %.0f customers in its first staffed week\n", served);
+    CHECK(served > 100);
+    CHECK(b.ledger.balance(Account::Wages) > 0);
+    CHECK(allBooksBalance(w));
+}
+
+void testPriceElasticity() {
+    // Same world twice; one copy doubles every price at one AI cafe for a week.
+    World cheap = newWorld(21);
+    World pricey = newWorld(21);
+    const int cafe = cheap.data.typeIndex("cafe");
+    Id target = kNoId;
+    for (const Business& b : cheap.businesses) {
+        if (b.type == cafe) {
+            target = b.id;
+            break;
+        }
+    }
+    for (ProductState& p : pricey.businesses[static_cast<size_t>(target)].products) p.price *= 2.0;
+    pricey.businesses[static_cast<size_t>(target)].lastAiMove = pricey.today() + 1000; // freeze the AI owner
+    cheap.businesses[static_cast<size_t>(target)].lastAiMove = cheap.today() + 1000;
+    double servedCheap = 0, servedPricey = 0;
+    for (int i = 0; i < 7; ++i) {
+        cheap.runMidnight();
+        pricey.runMidnight();
+        servedCheap += cheap.businesses[static_cast<size_t>(target)].history.back().served;
+        servedPricey += pricey.businesses[static_cast<size_t>(target)].history.back().served;
+    }
+    std::printf("    customers at normal prices %.0f, at double prices %.0f\n", servedCheap, servedPricey);
+    CHECK(servedPricey < servedCheap * 0.6);
+}
+
+void testStockoutsAreTracked() {
+    World w = newWorld(8);
+    const int cafe = w.data.typeIndex("cafe");
+    Id target = kNoId;
+    for (const Business& b : w.businesses) {
+        if (b.type == cafe) {
+            target = b.id;
+            break;
+        }
+    }
+    Business& b = w.businesses[static_cast<size_t>(target)];
+    for (size_t p = 0; p < b.products.size(); ++p) {
+        b.products[p].lots.clear();
+        b.products[p].reorderPoint = 0;
+        b.products[p].orderUpTo = 0;
+    }
+    w.runMidnight();
+    const DayStats& st = w.businesses[static_cast<size_t>(target)].history.back();
+    CHECK(st.lostStockUnits > 1);
+    CHECK(st.lostStockRevenue > 0);
+}
+
+void testLoansAndCatchUp() {
+    World w = newWorld(12);
+    const int salon = w.data.typeIndex("salon");
+    const Id id = w.startBusiness(salon, firstVacant(w, salon), 2, "Loan Salon").createdId;
+    const LoanQuote q = w.quoteLoan(1, id, toCents(90000), 84, false, salon);
+    CHECK(q.approvalChance > 0.3 && q.approvalChance < 0.95);
+    CHECK(q.monthlyPayment > 0);
+    bool approved = false;
+    for (int attempt = 0; attempt < 6 && !approved; ++attempt) {
+        CommandResult r = w.applyForLoan(attempt % 3, id, toCents(90000), 84, false);
+        CHECK(r.ok);
+        w.runMidnight();
+        approved = w.businesses[static_cast<size_t>(id)].ledger.cash() == toCents(90000);
+    }
+    CHECK(approved);
+    CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) == toCents(90000));
+
+    const Day before = w.today();
+    const int ran = w.catchUpTo(before + 35);
+    CHECK(ran == 35);
+    CHECK(w.today() == before + 35);
+    // A monthly payment came due and was paid from the business account.
+    CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) < toCents(90000));
+    CHECK(w.catchUpTo(before) == 0);
+    CHECK(allBooksBalance(w));
+}
+
+void testPermitLapseClosesBusiness() {
+    World w = newWorld(4);
+    const int salon = w.data.typeIndex("salon");
+    Id target = kNoId;
+    for (const Business& b : w.businesses) {
+        if (b.type == salon) {
+            target = b.id;
+            break;
+        }
+    }
+    Business& b = w.businesses[static_cast<size_t>(target)];
+    b.playerOwned = true; // the player owns it now, so nobody renews automatically
+    b.permits[0].expires = w.today();
+    w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(target)].history.back().served < 0.01);
+    CHECK(w.renewPermit(target, 0).ok);
+    w.runMidnight(); // the lapsed permit becomes valid again the day after renewal
+    w.runMidnight();
+    const DayStats& st = w.businesses[static_cast<size_t>(target)].history.back();
+    CHECK(st.served > 0 || weekdayOf(st.day) == 6);
+}
+
+void testLongRunStability() {
+    World w = newWorld(42);
+    for (int i = 0; i < 365; ++i) w.runMidnight();
+    int bankrupt = 0;
+    for (const Business& b : w.businesses) bankrupt += b.state == BizState::Bankrupt ? 1 : 0;
+    std::printf("    after a year: %d of %zu businesses bankrupt, %zu news items\n", bankrupt, w.businesses.size(), w.news.size());
+    CHECK(bankrupt < static_cast<int>(w.businesses.size() / 4));
+    CHECK(allBooksBalance(w));
+}
+
+} // namespace
+
+int main() {
+    const std::vector<std::pair<const char*, std::function<void()>>> tests = {
+        {"calendar and money", testCalendar},
+        {"ledger", testLedger},
+        {"world creation", testWorldCreation},
+        {"calibration", testCalibrationGivesTypicalRevenue},
+        {"determinism", testDeterminism},
+        {"save and load", testSaveLoadRoundTrip},
+        {"16-hour action budget", testActionBudget},
+        {"launch, staff and trade", testLaunchStaffAndTrade},
+        {"price elasticity", testPriceElasticity},
+        {"stockouts", testStockoutsAreTracked},
+        {"loans and catch-up", testLoansAndCatchUp},
+        {"permit lapse", testPermitLapseClosesBusiness},
+        {"one-year stability", testLongRunStability},
+    };
+    for (const auto& t : tests) {
+        const int before = g_failures;
+        std::printf("%s\n", t.first);
+        t.second();
+        std::printf("  %s\n", g_failures == before ? "ok" : "FAILED");
+    }
+    std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
+    return g_failures == 0 ? 0 : 1;
+}

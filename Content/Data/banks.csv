@@ -1,0 +1,4 @@
+id,name,approval_bonus,rate_offset,max_loan
+firstcalder,First Calder Bank,0,0.000,500000
+harbourcu,Harbour Credit Union,5,-0.0025,150000
+northstar,Northstar Commercial,-5,0.005,2000000

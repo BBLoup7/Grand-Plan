@@ -1,0 +1,211 @@
+// Grand Plan simulation core: static game data loaded from CSV tables in Content/Data.
+// Everything here is read-only during play; balancing happens by editing the CSV files.
+#pragma once
+
+#include "GrandPlanSim/Core.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace gp {
+
+struct ProductDef {
+    std::string id;
+    std::string name;
+    double unitCost = 0;        // what the business pays per unit (or supplies per service)
+    double basePrice = 0;       // market reference price, set by the background market
+    bool stocked = false;       // true: physical stock with lots and shelf life; false: a service
+    bool taxable = false;       // sales tax applies
+    int shelfLifeDays = 365;
+    double serviceMinutes = 0;  // staff minutes per unit sold
+    double basketShare = 0;     // expected units per visit at the reference price
+    double elasticity = 1.0;    // how strongly volume reacts to this product's own price
+};
+
+struct KitTierDef {
+    int tier = 1;
+    std::string name;
+    double cost = 0;      // equipment kit purchase price
+    double quality = 0.5; // 0..1, the main part of store quality
+    int points = 1;       // service points (stations, registers): caps customers per hour
+};
+
+struct BusinessTypeDef {
+    std::string id;
+    std::string name;
+    std::string sector;
+    char riskTier = 'C';
+    std::string seasonCurve;
+    std::string weekdayCurve;
+    std::string hourCurve;
+    double typicalRevenue = 0;   // per year, median operator
+    double startupCost = 0;      // typical first unit, leasing premises
+    double spendPerCapita = 0;   // city-wide annual spend per resident on this kind of business
+    double sqft = 1500;
+    std::string spaceType;       // which commercial spaces fit (retail, restaurant)
+    std::string staffRole;       // core role that serves customers
+    std::vector<std::string> permits;
+    double utilitiesPerSqftYear = 3.0;
+    double insurancePerMonth = 200;
+    int fitoutDays = 3;
+    int aiCount = 10;            // simulated AI businesses of this type in a new world
+    double visitMinutes = 1.0;   // base staff minutes per visit (greeting, checkout)
+    int defaultOpen = 9;
+    int defaultClose = 18;
+    int minStaff = 1;            // people on shift whenever the business is open
+    std::vector<ProductDef> products;
+    std::vector<KitTierDef> kits;
+};
+
+struct SegmentDef {
+    std::string id;
+    std::string name;
+    double share = 0.2;          // share of residents
+    double incomeIndex = 1.0;
+    // Choice weights (sum to about 1). Awareness is not a weight: customers can only pick
+    // businesses they know, so awareness multiplies attractiveness instead.
+    double wPrice = 0.2, wQuality = 0.2, wService = 0.2, wLocation = 0.2, wReputation = 0.2;
+    double priceSensitivity = 1.0;
+    double travelKm = 2.0;
+    double commuteShare = 0.5;   // share who spend weekday working hours in a job district
+    std::map<std::string, double> demandMult; // per business type id
+};
+
+struct DistrictDef {
+    std::string id;
+    std::string name;
+    double x = 0, y = 0;        // grid position; distance = grid units * kmPerGrid
+    double residents = 0;
+    double jobs = 0;
+    double rentMult = 1.0;
+    double wealth = 0.3;        // shifts families toward wealthy locals
+    double students = 0.1;      // share of residents who are students
+    double tourism = 0.0;       // share of the city's tourists present here
+    int spaces = 10;            // commercial units generated here
+};
+
+struct RoleDef {
+    std::string id;
+    std::string name;
+    double medianWage = 15.0;   // $ per hour
+};
+
+struct SupplierDef {
+    std::string id;
+    std::string name;
+    std::string typeId;
+    double priceMult = 1.0;
+    double quality = 0.5;
+    int leadDays = 2;
+    double reliability = 0.95;     // chance a delivery arrives on time
+    double exclusiveDiscount = 0.08;
+};
+
+struct BankDef {
+    std::string id;
+    std::string name;
+    double approvalBonus = 0;   // percentage points added to approval odds
+    double rateOffset = 0;      // added to the product rate
+    double maxLoan = 500000;
+};
+
+struct PermitDef {
+    std::string id;
+    std::string name;
+    double cost = 0;
+    int validDays = 365;
+    int waitDays = 1;
+};
+
+struct AdChannelDef {
+    std::string id;
+    std::string name;
+    double minPerDay = 20;
+    double efficiency = 0.01;              // awareness gained per $100 at full affinity
+    std::vector<double> segmentAffinity;   // indexed like segments
+};
+
+struct ActionDef {
+    std::string id;
+    std::string name;
+    int minutes = 0;
+    bool assistantCanDo = false;
+};
+
+struct Economy {
+    double population = 1000000;
+    int agentCount = 5000;
+    double primeRate = 0.0675;
+    double minWage = 12.0;
+    double salesTax = 0.075;
+    double corporateTax = 0.255;
+    double payrollLoad = 0.12;
+    double cardShare = 0.8;
+    double cardFee = 0.027;
+    int budgetMinutes = 960;
+    double logitK = 6.0;
+    double outsideScore = 0.45;
+    int startCreditScore = 650;
+    double startCreditLine = 25000;
+    double creditLinePremium = 0.06;
+    double kmPerGrid = 3.0;
+    double reviewRate = 0.02;
+    double awarenessDecay = 0.004;
+    double wordOfMouth = 0.006;
+    double reputationSpeed = 0.03;
+    double camPerSqftYear = 6.0;
+    double accountingServiceWeekly = 125;
+    double lateBooksFee = 75;
+    int candidatesPerPosting = 4;
+    double dailyNoise = 0.10;
+};
+
+class GameData {
+public:
+    // Loads every table from a directory (Content/Data). Returns false and fills error on failure.
+    bool loadFromDirectory(const std::string& directory, std::string& error);
+
+    int typeIndex(const std::string& id) const;
+    int segmentIndex(const std::string& id) const;
+    int roleIndex(const std::string& id) const;
+    int permitIndex(const std::string& id) const;
+    int districtIndex(const std::string& id) const;
+    const ActionDef* action(const std::string& id) const;
+
+    // Curves. Month is 1..12, weekday 0..6 (Mon..Sun), hour 0..23. Unknown codes return 1 / flat.
+    double seasonMult(const std::string& code, int month) const;
+    double weekdayMult(const std::string& code, int weekday) const;
+    double hourShare(const std::string& code, int hour) const; // shares sum to 1 over the day
+
+    Economy economy;
+    std::vector<BusinessTypeDef> types;
+    std::vector<SegmentDef> segments;
+    std::vector<DistrictDef> districts;
+    std::vector<RoleDef> roles;
+    std::vector<SupplierDef> suppliers;
+    std::vector<BankDef> banks;
+    std::vector<PermitDef> permits;
+    std::vector<AdChannelDef> adChannels;
+    std::vector<ActionDef> actions;
+    std::vector<std::string> firstNames;
+    std::vector<std::string> lastNames;
+    std::map<std::string, std::vector<std::string>> businessNameSuffixes; // per type id
+    std::vector<std::string> landlordNames;
+
+    std::map<std::string, std::array<double, 12>> seasonCurves;
+    std::map<std::string, std::array<double, 7>> weekdayCurves;
+    std::map<std::string, std::array<double, 24>> hourCurves;
+};
+
+// Minimal CSV reader: comma separated, first non-comment line is the header,
+// lines starting with '#' are comments. Fields may not contain commas.
+struct CsvTable {
+    std::vector<std::string> header;
+    std::vector<std::vector<std::string>> rows;
+
+    bool load(const std::string& path, std::string& error);
+    int column(const std::string& name) const;
+};
+
+} // namespace gp

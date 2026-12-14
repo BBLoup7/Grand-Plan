@@ -1,0 +1,5 @@
+# Starter business types for the first playable build. Permits are separated by ';'.
+id,name,sector,risk_tier,season,weekday_curve,hour_curve,typical_revenue,startup_cost,spend_per_capita,sqft,space_type,staff_role,permits,utilities_per_sqft_year,insurance_per_month,fitout_days,ai_count,visit_minutes,default_open,default_close,min_staff
+salon,Hair salon,Personal and consumer services,B,FLAT,SALON,SALON,300000,120000,180,1400,retail,stylist,business_licence;cosmetology,3.5,220,3,30,5,9,19,1
+cafe,Cafe,Food and beverage,C,FLAT,CAFE,CAFE,450000,250000,150,1500,restaurant,barista,business_licence;food_service,5.0,260,3,30,0.5,6,18,2
+store,Corner store,Retail and commerce,B,SUM,RETAIL,STORE,1500000,300000,900,2500,retail,clerk,business_licence;tobacco_retail,4.5,240,3,30,1.0,7,23,2

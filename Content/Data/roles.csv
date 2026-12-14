@@ -1,0 +1,7 @@
+# Median wages (BLS May 2025, see the economy tables doc).
+id,name,median_wage
+stylist,Hairstylist,17.21
+barista,Barista,15.45
+clerk,Store clerk,15.81
+assistant,Assistant,18.50
+manager,Manager,50.85

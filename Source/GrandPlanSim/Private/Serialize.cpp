@@ -1,0 +1,234 @@
+// Save and load: one binary archive per world. The same function walks every field in both
+// directions, so a new field only needs one line here (and a version bump if old saves matter).
+#include "GrandPlanSim/World.h"
+
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <type_traits>
+
+namespace gp {
+
+namespace {
+constexpr std::uint32_t kMagic = 0x47504C4Eu; // "GPLN"
+constexpr std::uint32_t kVersion = 1;
+} // namespace
+
+class Archive {
+public:
+    explicit Archive(std::vector<std::uint8_t>& out) : loading(false), out_(&out) {}
+    Archive(const std::uint8_t* data, size_t size) : loading(true), in_(data), size_(size) {}
+
+    const bool loading;
+    bool ok = true;
+
+    void bytes(void* p, size_t n) {
+        if (!ok) return;
+        if (loading) {
+            if (pos_ + n > size_) {
+                ok = false;
+                return;
+            }
+            std::memcpy(p, in_ + pos_, n);
+            pos_ += n;
+        } else {
+            const std::uint8_t* src = static_cast<const std::uint8_t*>(p);
+            out_->insert(out_->end(), src, src + n);
+        }
+    }
+
+    template <typename T>
+    typename std::enable_if<std::is_arithmetic<T>::value>::type io(T& v) { bytes(&v, sizeof(T)); }
+
+    template <typename T>
+    typename std::enable_if<std::is_enum<T>::value>::type io(T& v) {
+        auto raw = static_cast<std::int32_t>(v);
+        io(raw);
+        v = static_cast<T>(raw);
+    }
+
+    void io(bool& v) {
+        std::uint8_t b = v ? 1 : 0;
+        io(b);
+        v = b != 0;
+    }
+
+    void io(std::string& s) {
+        std::uint32_t n = static_cast<std::uint32_t>(s.size());
+        io(n);
+        if (loading) {
+            if (!ok || n > size_ - pos_) {
+                ok = false;
+                return;
+            }
+            s.assign(reinterpret_cast<const char*>(in_ + pos_), n);
+            pos_ += n;
+        } else {
+            bytes(&s[0], n);
+        }
+    }
+
+    template <typename T>
+    void io(std::vector<T>& v) {
+        std::uint32_t n = static_cast<std::uint32_t>(v.size());
+        io(n);
+        if (loading) {
+            if (!ok || n > 50000000u) {
+                ok = false;
+                return;
+            }
+            v.clear();
+            v.resize(n);
+        }
+        for (auto& item : v) {
+            io(item);
+            if (!ok) return;
+        }
+    }
+
+    void io(std::vector<bool>& v) {
+        std::uint32_t n = static_cast<std::uint32_t>(v.size());
+        io(n);
+        if (loading) v.assign(n, false);
+        for (std::uint32_t i = 0; i < n; ++i) {
+            bool b = v[i];
+            io(b);
+            v[i] = b;
+        }
+    }
+
+    template <typename T, size_t N>
+    void io(std::array<T, N>& a) {
+        for (auto& item : a) io(item);
+    }
+
+    void io(Shift& s) { io(s.start); io(s.end); }
+    void io(StockLot& l) { io(l.qty); io(l.expires); io(l.unitCost); }
+    void io(ProductState& p) {
+        io(p.price); io(p.reorderPoint); io(p.orderUpTo); io(p.onOrder); io(p.lots); io(p.soldToday); io(p.lostToday);
+    }
+    void io(DayStats& s) {
+        io(s.day); io(s.revenue); io(s.cogs); io(s.wages); io(s.rent); io(s.otherCosts); io(s.profit); io(s.cashEnd);
+        io(s.demand); io(s.served); io(s.lostCapacity); io(s.lostStockUnits); io(s.lostStockRevenue);
+        io(s.servedByHour); io(s.lostByHour);
+    }
+    void io(Review& r) { io(r.day); io(r.stars); io(r.segment); io(r.text); }
+    void io(PermitState& p) { io(p.permit); io(p.expires); io(p.readyDay); io(p.pending); io(p.remindedOn); }
+    void io(AdCampaign& a) { io(a.channel); io(a.perDay); io(a.endDay); }
+    void io(JournalLine& l) { io(l.account); io(l.amount); }
+    void io(JournalEntry& e) { io(e.day); io(e.memo); io(e.lines); }
+    void io(Ledger& l) { io(l.balancesMutable()); io(l.journalMutable()); }
+    void io(Employee& e) {
+        io(e.id); io(e.name); io(e.role); io(e.skill); io(e.finance); io(e.shownLo); io(e.shownHi); io(e.specialist);
+        io(e.wage); io(e.expectedWage); io(e.morale); io(e.fatigue); io(e.loyalty); io(e.ambition); io(e.employer);
+        io(e.candidateFor); io(e.shifts); io(e.hiredDay); io(e.streak); io(e.assistantMinutesUsed); io(e.active);
+    }
+    void io(Order& o) { io(o.business); io(o.product); io(o.qty); io(o.unitCost); io(o.arrives); }
+    void io(Loan& l) {
+        io(l.id); io(l.bank); io(l.borrowerBusiness); io(l.guaranteed); io(l.creditLine); io(l.limit); io(l.balance);
+        io(l.original); io(l.rate); io(l.termMonths); io(l.payment); io(l.nextDue); io(l.missed); io(l.closed); io(l.purpose);
+    }
+    void io(LoanApplication& a) {
+        io(a.id); io(a.bank); io(a.borrowerBusiness); io(a.amount); io(a.termMonths); io(a.creditLine); io(a.riskType); io(a.submitted);
+    }
+    void io(JobPosting& p) { io(p.business); io(p.role); }
+    void io(Space& s) { io(s.id); io(s.district); io(s.kind); io(s.sqft); io(s.landlord); io(s.tenant); io(s.rentPerSqftYear); }
+    void io(Landlord& l) { io(l.id); io(l.name); }
+    void io(NewsItem& n) { io(n.day); io(n.category); io(n.text); }
+    void io(InboxItem& i) {
+        io(i.id); io(i.day); io(i.kind); io(i.title); io(i.body); io(i.options); io(i.defaultOption); io(i.choice);
+        io(i.deadline); io(i.refA); io(i.refB); io(i.value); io(i.resolved);
+    }
+    void io(Achievement& a) { io(a.id); io(a.name); io(a.unlocked); }
+    void io(Agent& a) { io(a.home); io(a.work); io(a.segment); }
+    void io(Business& b) {
+        io(b.id); io(b.name); io(b.type); io(b.playerOwned); io(b.style); io(b.state); io(b.space); io(b.district);
+        io(b.kitTier); io(b.supplier); io(b.exclusive); io(b.openHour); io(b.closeHour); io(b.products); io(b.staff);
+        io(b.reputation); io(b.awareness); io(b.service); io(b.ledger); io(b.monthlyRent); io(b.kitCost); io(b.permits);
+        io(b.ads); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
+        io(b.booksDone); io(b.accountingService); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
+        io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine);
+    }
+    void io(Player& p) {
+        io(p.name); io(p.ledger); io(p.creditScore); io(p.reputation); io(p.minutesLeft); io(p.creditLine);
+        io(p.firstBusinessUsed); io(p.ownerSkill); io(p.latePayments);
+    }
+
+    void world(World& w) {
+        std::uint32_t magic = kMagic;
+        std::uint32_t version = kVersion;
+        io(magic);
+        io(version);
+        if (magic != kMagic || version != kVersion) {
+            ok = false;
+            return;
+        }
+        io(w.seed); io(w.day); io(w.startDay); io(w.player); io(w.businesses); io(w.people); io(w.spaces);
+        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.postings); io(w.news);
+        io(w.inbox); io(w.achievements); io(w.briefing); io(w.demandScale); io(w.nextId);
+        if (loading && ok) ok = pos_ == size_;
+    }
+
+private:
+    std::vector<std::uint8_t>* out_ = nullptr;
+    const std::uint8_t* in_ = nullptr;
+    size_t size_ = 0;
+    size_t pos_ = 0;
+};
+
+std::vector<std::uint8_t> World::saveToBytes() const {
+    std::vector<std::uint8_t> out;
+    Archive ar(out);
+    ar.world(const_cast<World&>(*this)); // saving only reads
+    return out;
+}
+
+bool World::loadFromBytes(const GameData& gameData, const std::vector<std::uint8_t>& bytes, std::string& error) {
+    World loaded;
+    loaded.data = gameData;
+    Archive ar(bytes.data(), bytes.size());
+    ar.world(loaded);
+    if (!ar.ok) {
+        error = "The save file is damaged or from another version.";
+        return false;
+    }
+    loaded.buildDerived();
+    *this = std::move(loaded);
+    return true;
+}
+
+bool World::saveToFile(const std::string& path, std::string& error) const {
+    const std::vector<std::uint8_t> bytes = saveToBytes();
+    const std::string temp = path + ".tmp";
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        if (!out) {
+            error = "Cannot write " + temp;
+            return false;
+        }
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        if (!out) {
+            error = "Write failed for " + temp;
+            return false;
+        }
+    }
+    std::remove(path.c_str());
+    if (std::rename(temp.c_str(), path.c_str()) != 0) {
+        error = "Cannot replace " + path;
+        return false;
+    }
+    return true;
+}
+
+bool World::loadFromFile(const GameData& gameData, const std::string& path, std::string& error) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        error = "No save file at " + path;
+        return false;
+    }
+    std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return loadFromBytes(gameData, bytes, error);
+}
+
+} // namespace gp

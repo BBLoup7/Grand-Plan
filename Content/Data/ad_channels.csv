@@ -1,0 +1,5 @@
+# Awareness gained per $100 at full affinity; affinity per segment.
+id,name,min_per_day,efficiency,students,families,office,tourists,wealthy
+flyers,Flyers,40,0.010,0.3,0.8,0.4,0.1,0.5
+radio,Radio,250,0.006,0.2,0.7,0.6,0.3,0.6
+social,Social media,80,0.012,1.0,0.5,0.8,0.6,0.3
