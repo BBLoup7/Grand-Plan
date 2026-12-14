@@ -194,6 +194,11 @@ struct Loan {
     int missed = 0;
     bool closed = false;
     std::string purpose;
+    bool card = false;           // a credit card (a credit line with statements and a high rate)
+    bool frozen = false;         // in default: no more draws
+    Money minimumDue = 0;        // lines and cards: this month's statement minimum
+    Day dueDay = -1;             // ...due on this day
+    int notices = 0;             // missed payments in a row (reminder, final notice, collections)
 };
 
 struct LoanApplication {
@@ -397,6 +402,7 @@ struct Business {
     Money taxCarry = 0;          // profit not yet taxed (negative = losses carried forward)
     Money profitAtLastTax = 0;   // lifetime profit when tax was last settled
     Id creditLine = kNoId;
+    Id creditCard = kNoId;
     Day closedDay = -1;          // when it went bankrupt or closed
     int reviewCount = 0;         // all reviews ever, including ones older than the kept list
     Day listedDay = -1;          // when it was put up for sale
@@ -437,6 +443,8 @@ struct Player {
     bool firstBusinessUsed = false;
     double ownerSkill = 0.5;
     int latePayments = 0;
+    std::vector<double> bankTrust;   // relationship with each bank, 0..100
+    Id creditCard = kNoId;           // personal credit card
 };
 
 struct CommandResult {
@@ -457,8 +465,17 @@ struct LaunchCost {
     Money total() const { return deposit + kit + permits + firstStock + insurance; }
 };
 
+// One published requirement of a bank, checked against the borrower.
+struct LoanCheck {
+    std::string name;
+    bool pass = false;
+    std::string detail;          // "you have 642, they need 660"
+};
+
 struct LoanQuote {
-    double approvalChance = 0; // 0..1
+    double approvalChance = 0;   // 1 when every requirement is met, else 0 (kept for older screens)
+    bool approved = false;
+    std::vector<LoanCheck> checks;
     double rate = 0;
     Money monthlyPayment = 0;
 };
@@ -480,6 +497,8 @@ public:
     CommandResult launchBusiness(Id business);
     CommandResult applyForLoan(int bank, Id borrowerBusiness, Money amount, int termMonths, bool creditLine, int riskType = -1);
     CommandResult repayLoan(Id loan, Money amount);
+    CommandResult applyForCard(int bank, Id borrowerBusiness);   // kNoId: a personal card
+    CommandResult drawFromLine(Id loan, Money amount);           // move credit into the account
     CommandResult investInBusiness(Id business, Money amount);  // personal cash -> business
     CommandResult payOwner(Id business, Money amount);          // business cash -> personal
     CommandResult setPrice(Id business, int product, double price);

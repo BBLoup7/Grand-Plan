@@ -106,7 +106,7 @@ void testWorldCreation() {
     CHECK(w.agents.size() == static_cast<size_t>(gameData().economy.agentCount));
     CHECK(w.minutesLeft() == 960);
     CHECK(w.personalCash() == 0);
-    CHECK(w.creditAvailable(w.player.creditLine) == toCents(25000));
+    CHECK(w.creditAvailable(w.player.creditLine) == toCents(75000));
     bool everyoneStaffed = true;
     bool everyoneHoused = true;
     for (const Business& b : w.businesses) {
@@ -313,30 +313,39 @@ void testLoansAndCatchUp() {
     World w = newWorld(12);
     const int salon = w.data.typeIndex("salon");
     const Id id = w.startBusiness(salon, firstVacant(w, salon), 2, "Loan Salon").createdId;
-    const LoanQuote q = w.quoteLoan(1, id, toCents(90000), 84, false, salon);
-    CHECK(q.approvalChance > 0.3 && q.approvalChance < 0.95);
+    // No dice: with no money in the bank the requirement fails, and the quote says why.
+    LoanQuote q = w.quoteLoan(1, id, toCents(90000), 84, false, salon);
+    CHECK(!q.approved);
     CHECK(q.monthlyPayment > 0);
-    bool approved = false;
-    for (int round = 0; round < 3 && !approved; ++round) {
-        for (int bank = 0; bank < 3 && !approved; ++bank) {
-            CommandResult r = w.applyForLoan(bank, id, toCents(90000), 84, false);
-            CHECK(r.ok);
-            if (!w.quickDecision(bank, toCents(90000), false)) w.runMidnight();
-            approved = w.businesses[static_cast<size_t>(id)].ledger.cash() == toCents(90000);
-            if (!approved) CHECK(!w.applyForLoan(bank, id, toCents(90000), 84, false).ok); // declined: the bank waits 30 days
-        }
-        if (!approved) w.catchUpTo(w.today() + 31);
-    }
-    CHECK(approved);
+    bool sawMoney = false;
+    for (const LoanCheck& c : q.checks) sawMoney = sawMoney || (c.name == "Money in the bank" && !c.pass);
+    CHECK(sawMoney);
+    CHECK(w.applyForLoan(1, id, toCents(90000), 84, false).ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].ledger.cash() == 0);  // declined
+    // Draw from the starter line, then the same application is approved.
+    CHECK(w.creditAvailable(w.player.creditLine) == toCents(75000));
+    CHECK(w.drawFromLine(w.player.creditLine, toCents(20000)).ok);
+    q = w.quoteLoan(1, id, toCents(90000), 84, false, salon);
+    CHECK(q.approved);
+    CHECK(w.applyForLoan(1, id, toCents(90000), 84, false).ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].ledger.cash() == toCents(90000));
     CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) == toCents(90000));
 
+    // A card, then statements: the starter line wants its minimum each month.
+    CHECK(w.applyForCard(0, kNoId).ok);
+    CHECK(w.player.creditCard != kNoId);
     const Day before = w.today();
     const int ran = w.catchUpTo(before + 35);
     CHECK(ran == 35);
     CHECK(w.today() == before + 35);
-    // A monthly payment came due and was paid from the business account.
     CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) < toCents(90000));
     CHECK(w.catchUpTo(before) == 0);
+    // Spend the personal cash: the next line minimum is missed and notices start.
+    w.player.ledger.post(w.today(), "test spend", {{Account::OtherExpense, w.player.ledger.cash()}, {Account::Cash, -w.player.ledger.cash()}});
+    const int scoreBefore = w.player.creditScore;
+    for (int i = 0; i < 40; ++i) w.runMidnight();
+    CHECK(w.loans[static_cast<size_t>(w.player.creditLine)].notices >= 1);
+    CHECK(w.player.creditScore < scoreBefore);
     CHECK(allBooksBalance(w));
 }
 

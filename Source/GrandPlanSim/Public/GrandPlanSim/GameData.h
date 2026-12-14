@@ -128,6 +128,10 @@ struct BankDef {
     double rateOffset = 0;      // added to the product rate
     double maxLoan = 500000;
     double quickLimit = 0;      // applications up to this amount are decided on the spot
+    int minScore = 650;         // published requirements
+    double minDown = 0.1;
+    double minTrust = 0;
+    char maxTier = 'C';
 };
 
 struct PermitDef {
@@ -167,7 +171,8 @@ struct Economy {
     double logitK = 6.0;
     double outsideScore = 0.45;
     int startCreditScore = 650;
-    double startCreditLine = 25000;
+    double startCreditLine = 75000;
+    int startCreditLineMonths = 120;
     double creditLinePremium = 0.06;
     double kmPerGrid = 3.0;
     double reviewRate = 0.02;

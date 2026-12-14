@@ -1641,7 +1641,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 
 	TArray<TSharedRef<SWidget>> Tiles;
 	Tiles.Add(Tile(TEXT("Personal cash"), M(W->personalCash()), FString(), GPStyle::Muted, W->personalCash() < 0 ? GPStyle::Bad : FLinearColor::White));
-	Tiles.Add(Tile(TEXT("Credit line available"), MS(W->creditAvailable(W->player.creditLine)), TEXT("personal, floats with prime")));
+	Tiles.Add(Tile(TEXT("Starter line available"), MS(W->creditAvailable(W->player.creditLine)), TEXT("$75,000 over 120 months, no requirements")));
 	Tiles.Add(Tile(TEXT("Credit score"), FString::FromInt(W->player.creditScore), W->player.creditScore >= 700 ? FString(TEXT("good")) : FString(TEXT("fair")),
 		W->player.creditScore >= 700 ? GPStyle::Good : GPStyle::Muted));
 	Tiles.Add(Tile(TEXT("Prime rate"), Pct1(W->macro.primeRate), TEXT("loans are priced off it")));
@@ -1665,7 +1665,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 	for (int32 Bi = 0; Bi < static_cast<int32>(D.banks.size()); ++Bi)
 	{
 		const gp::BankDef& BD = D.banks[static_cast<size_t>(Bi)];
-		const FString Note = BD.quickLimit > 0 ? FString::Printf(TEXT("decides up to %s on the spot"), *MS(gp::toCents(BD.quickLimit))) : FString(TEXT("decides at midnight"));
+		const double Trust = Bi < static_cast<int32>(W->player.bankTrust.size()) ? W->player.bankTrust[static_cast<size_t>(Bi)] : 0.0;
+		const FString Note = FString::Printf(TEXT("score %d+, %.0f%% down, tier %c max, trust %.0f/%.0f"), BD.minScore, BD.minDown * 100.0, BD.maxTier, Trust, BD.minTrust);
 		Banks->AddSlot().Padding(FMargin(0.f, 0.f, 8.f, 6.f))
 		[
 			Btn(S(BD.name) + TEXT("  -  ") + Note, [this, Bi]() { Inputs.Add(TEXT("bank"), FString::FromInt(Bi)); bNeedsRebuild = true; },
@@ -1713,23 +1714,34 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 	const gp::Money Amount = gp::toCents(InputNumber(TEXT("amount")));
 	const gp::LoanQuote Q = W->quoteLoan(Bank, Borrower, Amount, static_cast<int>(InputNumber(TEXT("term"))), bLine, RiskType);
 	const bool bQuick = W->quickDecision(Bank, Amount, bLine);
-	const gp::Day Cooldown = W->bankCooldownUntil(Bank, Borrower);
+	const gp::Day Cooldown = -1;
 	TArray<TSharedRef<SWidget>> QuoteTiles;
-	QuoteTiles.Add(Tile(TEXT("Approval odds"), Pct(Q.approvalChance), TEXT("estimate"), GPStyle::Muted,
-		Q.approvalChance >= 0.65 ? GPStyle::Good : (Q.approvalChance >= 0.4 ? GPStyle::Warn : GPStyle::Bad)));
+	int32 Met = 0;
+	for (const gp::LoanCheck& C : Q.checks)
+	{
+		Met += C.pass ? 1 : 0;
+	}
+	QuoteTiles.Add(Tile(TEXT("Requirements"), FString::Printf(TEXT("%d of %d met"), Met, static_cast<int32>(Q.checks.size())),
+		Q.approved ? FString(TEXT("you will be approved")) : FString(TEXT("see the list below")), Q.approved ? GPStyle::Good : GPStyle::Warn,
+		Q.approved ? GPStyle::Good : GPStyle::Bad));
 	QuoteTiles.Add(Tile(TEXT("Rate"), FString::Printf(TEXT("%.2f%%"), Q.rate * 100.0), bLine ? FString(TEXT("floats with prime")) : FString(TEXT("fixed"))));
 	QuoteTiles.Add(Tile(TEXT("Monthly payment"), bLine ? FString(TEXT("interest only")) : M(Q.monthlyPayment)));
 	QuoteTiles.Add(Tile(TEXT("Decision"), bQuick ? FString(TEXT("On the spot")) : FString(TEXT("Tonight")),
 		bQuick ? FString(TEXT("a loan officer decides now")) : FString(TEXT("credit committee at midnight")), GPStyle::Muted, bQuick ? GPStyle::Good : GPStyle::Text));
 	Add(Apply, TileRow(QuoteTiles), 12.f);
-	if (Cooldown >= 0)
+	// The bank's checklist: no odds, just what it needs and where you stand.
+	TSharedRef<SGridPanel> Checks = SNew(SGridPanel).FillColumn(2, 1.f);
+	int32 CheckRow = 0;
+	for (const gp::LoanCheck& C : Q.checks)
 	{
-		Add(Apply, Para(FString::Printf(TEXT("This bank declined this borrower recently and will look again from %s. Try another bank."), *S(gp::formatDay(Cooldown))), ColBad, 10), 8.f);
+		Checks->AddSlot(0, CheckRow).Padding(FMargin(0.f, 3.f, 10.f, 3.f))[Pill(C.pass ? TEXT("OK") : TEXT("NO"), C.pass ? GPStyle::Good : GPStyle::Bad)];
+		Checks->AddSlot(1, CheckRow).Padding(FMargin(0.f, 3.f, 14.f, 3.f)).VAlign(VAlign_Center)[TextLabel(S(C.name), 10, true)];
+		Checks->AddSlot(2, CheckRow).Padding(FMargin(0.f, 3.f)).VAlign(VAlign_Center)[TextLabel(S(C.detail), 10, false, GPStyle::Muted)];
+		++CheckRow;
 	}
-	else
-	{
-		Add(Apply, Para(TEXT("A declined application blocks that bank for 30 days. Loans to a business need your personal guarantee."), ColDim, 10), 8.f);
-	}
+	Add(Apply, Checks, 10.f);
+	Add(Apply, Para(TEXT("Each application is a hard inquiry (-2 score). Loans to a business need your personal guarantee. Money in the bank can come from your starter line."),
+		ColDim, 10), 8.f);
 	Add(Apply, PrimaryButton(bQuick ? TEXT("Apply and get an answer now") : TEXT("Send the application"), [this, Bank, Borrower, bLine, RiskType]()
 	{
 		Run(Sim()->applyForLoan(Bank, Borrower, gp::toCents(InputNumber(TEXT("amount"))), static_cast<int>(InputNumber(TEXT("term"))), bLine, RiskType));
@@ -1739,6 +1751,31 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 		Add(Apply, Text(FString::Printf(TEXT("Pending: %s at %s, decided tonight."), *MS(A.amount), *S(D.banks[static_cast<size_t>(A.bank)].name)), 10, false, ColWarn));
 	}
 	Add(Box, Panel(Apply, TEXT("Apply for financing"), TimeCost("apply_loan", bUseAssistant)), 10.f);
+
+	// Cards and the starter line
+	{
+		TSharedRef<SVerticalBox> Cards = Column();
+		TSharedRef<SHorizontalBox> CardRow = HBox();
+		AddRow(CardRow, Btn(TEXT("Personal credit card"), [this, Bank]() { Run(Sim()->applyForCard(Bank, gp::kNoId)); }, GPStyle::EButton::Secondary,
+			W->player.creditCard == gp::kNoId));
+		for (const gp::Id Bid : Owned)
+		{
+			const gp::Business& Ob = W->businesses[static_cast<size_t>(Bid)];
+			AddRow(CardRow, Btn(TEXT("Business card: ") + S(Ob.name), [this, Bank, Bid]() { Run(Sim()->applyForCard(Bank, Bid)); }, GPStyle::EButton::Secondary,
+				Ob.creditCard == gp::kNoId));
+		}
+		Add(Cards, CardRow, 0.f);
+		Add(Cards, Para(TEXT("Cards (from the bank selected above) need a 600+ score; the limit grows with your score. They pay bills when cash runs short, give 1% back, "
+			"charge 22.99% and want at least 3% each month. Miss a minimum: reminder, final notice, then collections and a frozen account."), ColDim, 10), 6.f);
+		const FString DrawKey = TEXT("draw_line");
+		TSharedRef<SHorizontalBox> DrawRow = HBox();
+		AddRow(DrawRow, Text(TEXT("Draw from your starter line  $"), 11, false, ColDim), 4.f);
+		AddRow(DrawRow, Input(DrawKey, TEXT("10000"), 90.f));
+		AddRow(DrawRow, Btn(TEXT("Draw into your account"), [this, DrawKey]() { Run(Sim()->drawFromLine(Sim()->player.creditLine, gp::toCents(InputNumber(DrawKey)))); },
+			GPStyle::EButton::Ghost));
+		Add(Cards, DrawRow, 10.f);
+		Add(Box, Panel(Cards, TEXT("Credit cards and your starter line"), TimeCost("apply_loan") + TEXT(" per card")), 10.f);
+	}
 
 	// Loans
 	TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
@@ -1757,11 +1794,12 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 		const FString Key = FString::Printf(TEXT("repay_%d"), LoanId);
 		Cell(Grid, 0, RowIndex, Text(S(D.banks[static_cast<size_t>(L.bank)].name)));
 		Cell(Grid, 1, RowIndex, Text(LoanBiz ? S(LoanBiz->name) : FString(TEXT("You")), 10, false, ColDim));
-		Cell(Grid, 2, RowIndex, Text(L.creditLine ? FString::Printf(TEXT("Credit line %s"), *MS(L.limit)) : FString(TEXT("Term loan")), 10));
+		Cell(Grid, 2, RowIndex, Text((L.card ? FString::Printf(TEXT("Card %s"), *MS(L.limit)) : (L.creditLine ? FString::Printf(TEXT("%s %s"), *S(L.purpose), *MS(L.limit)) : FString(TEXT("Term loan"))))
+			+ (L.frozen ? FString(TEXT("  FROZEN")) : (L.notices > 0 ? FString::Printf(TEXT("  %d missed"), L.notices) : FString())), 10, false, L.frozen || L.notices > 0 ? ColBad : ColText));
 		Cell(Grid, 3, RowIndex, Text(M(L.balance)));
 		Cell(Grid, 4, RowIndex, Text(FString::Printf(TEXT("%.2f%%"), L.rate * 100.0)));
-		Cell(Grid, 5, RowIndex, Text(L.creditLine ? FString(TEXT("-")) : M(L.payment)));
-		Cell(Grid, 6, RowIndex, Text(L.creditLine ? FString(TEXT("-")) : S(gp::isoDay(L.nextDue)), 10, false, ColDim));
+		Cell(Grid, 5, RowIndex, Text(L.creditLine ? (L.minimumDue > 0 ? M(L.minimumDue) + TEXT(" min") : FString(TEXT("statement on the 1st"))) : M(L.payment)));
+		Cell(Grid, 6, RowIndex, Text(L.creditLine ? (L.minimumDue > 0 ? S(gp::isoDay(L.dueDay)) : FString(TEXT("-"))) : S(gp::isoDay(L.nextDue)), 10, false, ColDim));
 		Cell(Grid, 7, RowIndex, Input(Key, TEXT("0"), 80.f));
 		Cell(Grid, 8, RowIndex, Btn(TEXT("Repay"), [this, LoanId, Key]() { Run(Sim()->repayLoan(LoanId, gp::toCents(InputNumber(Key)))); Inputs.Remove(Key); },
 			GPStyle::EButton::Ghost));

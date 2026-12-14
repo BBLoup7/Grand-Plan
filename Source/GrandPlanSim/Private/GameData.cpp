@@ -116,6 +116,7 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         else if (k == "outside_score") e.outsideScore = v;
         else if (k == "start_credit_score") e.startCreditScore = static_cast<int>(v);
         else if (k == "start_credit_line") e.startCreditLine = v;
+        else if (k == "start_credit_line_months") e.startCreditLineMonths = static_cast<int>(v);
         else if (k == "credit_line_premium") e.creditLinePremium = v;
         else if (k == "km_per_grid") e.kmPerGrid = v;
         else if (k == "review_rate") e.reviewRate = v;
@@ -278,7 +279,13 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
     if (!loadTable(directory, "banks.csv", t, error)) return false;
     for (const auto& row : t.rows) {
         RowView r{t, row};
-        banks.push_back(BankDef{r.text("id"), r.text("name"), r.number("approval_bonus"), r.number("rate_offset"), r.number("max_loan"), r.number("quick_limit")});
+        BankDef bd{r.text("id"), r.text("name"), r.number("approval_bonus"), r.number("rate_offset"), r.number("max_loan"), r.number("quick_limit")};
+        bd.minScore = r.integer("min_score");
+        bd.minDown = r.number("min_down");
+        bd.minTrust = r.number("min_trust");
+        const std::string tier = r.text("max_tier");
+        bd.maxTier = tier.empty() ? 'C' : tier[0];
+        banks.push_back(bd);
     }
 
     if (!loadTable(directory, "permits.csv", t, error)) return false;

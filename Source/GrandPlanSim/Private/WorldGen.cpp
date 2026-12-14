@@ -136,8 +136,9 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
     line.borrowerBusiness = kNoId;
     line.creditLine = true;
     line.limit = toCents(data.economy.startCreditLine);
+    line.termMonths = data.economy.startCreditLineMonths;  // repaid over ten years: no requirements to get it
     line.rate = macro.primeRate + data.economy.creditLinePremium;
-    line.purpose = "Personal credit line";
+    line.purpose = "Starter line of credit";
     loans.push_back(line);
     player.creditLine = line.id;
 
@@ -148,6 +149,8 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
     player.creditScore = startScore;
     player.minutesLeft = data.economy.budgetMinutes;
     player.creditLine = line.id;
+    player.bankTrust.assign(data.banks.size(), 0.0);
+    if (!player.bankTrust.empty()) player.bankTrust[0] = 20.0;  // the bank that gave you the starter line knows you a little
     for (Business& b : businesses) b.ownerShiftStart = b.ownerShiftEnd = -1;
     inbox.clear();
     briefing.clear();

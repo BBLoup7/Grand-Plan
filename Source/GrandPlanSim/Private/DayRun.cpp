@@ -523,6 +523,39 @@ private:
         return world.businesses[static_cast<size_t>(l.borrowerBusiness)].ledger;
     }
 
+    // A payment the player owes was missed: escalating notices and consequences.
+    void missedPayment(Loan& l, Money due) {
+        ++l.notices;
+        const Money fee = std::max<Money>(toCents(35.0), toCents(toDollars(due) * 0.05));
+        ledgerFor(l).post(today, "Late payment fee", {{Account::Fees, fee}, {Account::LoansPayable, -fee}});
+        l.balance += fee;
+        const std::string& bank = d.banks[static_cast<size_t>(l.bank)].name;
+        ++world.player.latePayments;
+        if (static_cast<size_t>(l.bank) < world.player.bankTrust.size()) {
+            world.player.bankTrust[static_cast<size_t>(l.bank)] = std::max(0.0, world.player.bankTrust[static_cast<size_t>(l.bank)] - 15.0);
+        }
+        if (l.notices == 1) {
+            world.player.creditScore = std::max(300, world.player.creditScore - 30);
+            world.addInbox("note", "Payment reminder from " + bank,
+                           "A payment of " + formatMoney(due) + " on your " + l.purpose + " was missed. A " + formatMoney(fee) +
+                               " late fee was added and your credit score dropped. Put money in the account before next month.",
+                           {}, 0, today);
+        } else if (l.notices == 2) {
+            world.player.creditScore = std::max(300, world.player.creditScore - 50);
+            world.addInbox("note", "FINAL NOTICE from " + bank,
+                           "Second missed payment on your " + l.purpose + ". One more and the account goes to collections and is frozen.",
+                           {}, 0, today);
+        } else {
+            world.player.creditScore = std::max(300, world.player.creditScore - 100);
+            l.frozen = true;
+            world.addInbox("note", "Sent to collections: " + l.purpose,
+                           bank + " froze the account and passed it to a collection agency. Your credit score fell sharply; "
+                                  "other banks will see it. Paying it off restores the account over time.",
+                           {}, 0, today);
+            if (l.notices == 3) world.addNews("Business", "Collection agencies are chasing a local entrepreneur over a " + l.purpose + ".");
+        }
+    }
+
     void settleLoans() {
         const int dom = dayOfMonthOf(today);
         for (Loan& l : world.loans) {
@@ -530,11 +563,30 @@ private:
             Business* owner = l.borrowerBusiness == kNoId ? nullptr : world.findBusiness(l.borrowerBusiness);
             if (owner && owner->state == BizState::Bankrupt) continue;
             Ledger& ledger = ledgerFor(l);
+            const bool playerOwes = l.borrowerBusiness == kNoId || l.guaranteed || (owner && owner->playerOwned);
             if (l.creditLine) {
                 if (dom == 1 && l.balance > 0) {
                     const Money interest = toCents(toDollars(l.balance) * l.rate / 12.0);
-                    ledger.post(today, "Credit line interest", {{Account::Interest, interest}, {Account::LoansPayable, -interest}});
+                    ledger.post(today, l.card ? "Card interest" : "Credit line interest", {{Account::Interest, interest}, {Account::LoansPayable, -interest}});
                     l.balance += interest;
+                    if (playerOwes) {
+                        // Monthly statement: cards want 3% (at least $25); the starter line repays over its term.
+                        Money minimum = interest;
+                        if (l.card) minimum = std::max<Money>(toCents(25.0), l.balance * 3 / 100);
+                        else if (l.termMonths > 0) minimum = interest + l.balance / l.termMonths;
+                        l.minimumDue = std::min(minimum, l.balance);
+                        l.dueDay = today + 21;
+                    }
+                }
+                if (playerOwes && l.dueDay == today && l.minimumDue > 0) {
+                    if (ledger.cash() >= l.minimumDue) {
+                        ledger.post(today, l.card ? "Card payment" : "Credit line payment", {{Account::LoansPayable, l.minimumDue}, {Account::Cash, -l.minimumDue}});
+                        l.balance -= l.minimumDue;
+                        l.notices = 0;
+                    } else {
+                        missedPayment(l, l.minimumDue);
+                    }
+                    l.minimumDue = 0;
                 }
                 // AI owners pay down their line when cash is comfortable.
                 if (owner && !owner->playerOwned && l.balance > 0) {
@@ -558,26 +610,41 @@ private:
             if (ledger.cash() >= due) {
                 ledger.post(today, "Loan payment", {{Account::Interest, interest}, {Account::LoansPayable, principal}, {Account::Cash, -due}});
                 l.balance -= principal;
+                l.notices = 0;
                 if (l.balance <= 0) {
                     l.closed = true;
-                    if (l.borrowerBusiness == kNoId || (owner && owner->playerOwned)) world.unlock("loan_repaid");
+                    if (playerOwes) {
+                        world.unlock("loan_repaid");
+                        if (static_cast<size_t>(l.bank) < world.player.bankTrust.size()) world.player.bankTrust[static_cast<size_t>(l.bank)] += 10.0;
+                    }
                 }
+            } else if (playerOwes) {
+                missedPayment(l, due);
             } else {
-                ++l.missed;
                 const Money fee = toCents(toDollars(due) * 0.05);
                 ledger.post(today, "Late payment fee", {{Account::Fees, fee}, {Account::LoansPayable, -fee}});
                 l.balance += fee;
-                const bool playerOwes = l.borrowerBusiness == kNoId || l.guaranteed || (owner && owner->playerOwned);
-                if (playerOwes) {
-                    world.player.creditScore = std::max(300, world.player.creditScore - 40);
-                    ++world.player.latePayments;
-                    world.addInbox("note", "Missed loan payment",
-                                   "A payment of " + formatMoney(due) + " to " + d.banks[static_cast<size_t>(l.bank)].name +
-                                       " was missed. A late fee was added and your credit score dropped.",
-                                   {}, 0, today);
-                }
+                ++l.missed;
             }
             l.nextDue = today + 30;
+        }
+        // Banks warm to customers who keep money with them and pay on time.
+        if (dom == 1) {
+            const double deposits = toDollars(world.player.ledger.cash());
+            for (size_t bk = 0; bk < world.player.bankTrust.size(); ++bk) {
+                bool customer = false;
+                bool troubled = false;
+                for (const Loan& l : world.loans) {
+                    if (l.closed || static_cast<size_t>(l.bank) != bk) continue;
+                    const Business* lo = l.borrowerBusiness == kNoId ? nullptr : world.findBusiness(l.borrowerBusiness);
+                    if (l.borrowerBusiness != kNoId && !(lo && lo->playerOwned)) continue;
+                    customer = true;
+                    troubled = troubled || l.notices > 0;
+                }
+                double& tr = world.player.bankTrust[bk];
+                if (customer && !troubled) tr += 2.0 + std::min(3.0, deposits / 20000.0);
+                tr = clampValue(tr, 0.0, 100.0);
+            }
         }
     }
 

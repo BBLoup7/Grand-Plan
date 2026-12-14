@@ -167,7 +167,7 @@ double World::marketPrice(int type, int product) const {
 Money World::creditAvailable(Id loanId) const {
     if (loanId < 0 || loanId >= static_cast<Id>(loans.size())) return 0;
     const Loan& l = loans[static_cast<size_t>(loanId)];
-    if (!l.creditLine || l.closed) return 0;
+    if (!l.creditLine || l.closed || l.frozen) return 0;
     return std::max<Money>(0, l.limit - l.balance);
 }
 
@@ -304,21 +304,33 @@ void World::placeOrder(Business& b, int product, double qty) {
 }
 
 void World::drawCredit(Business& b, Money needed) {
-    if (needed <= 0 || b.creditLine == kNoId) return;
-    Loan& line = loans[static_cast<size_t>(b.creditLine)];
-    const Money draw = std::min(needed, creditAvailable(b.creditLine));
-    if (draw <= 0) return;
-    line.balance += draw;
-    b.ledger.post(day, "Credit line draw", {{Account::Cash, draw}, {Account::LoansPayable, -draw}});
+    // The business line first, then the business card.
+    for (Id src : {b.creditLine, b.creditCard}) {
+        if (needed <= 0 || src == kNoId) continue;
+        Loan& line = loans[static_cast<size_t>(src)];
+        const Money draw = std::min(needed, creditAvailable(src));
+        if (draw <= 0) continue;
+        line.balance += draw;
+        b.ledger.post(day, line.card ? "Paid by card" : "Credit line draw", {{Account::Cash, draw}, {Account::LoansPayable, -draw}});
+        if (line.card) {
+            // 1% cash back on card spending.
+            const Money back = draw / 100;
+            if (back > 0) b.ledger.post(day, "Card cash back", {{Account::Cash, back}, {Account::Revenue, -back}});
+        }
+        needed -= draw;
+    }
 }
 
 void World::drawPersonalCredit(Money needed) {
-    if (needed <= 0 || player.creditLine == kNoId) return;
-    Loan& line = loans[static_cast<size_t>(player.creditLine)];
-    const Money draw = std::min(needed, creditAvailable(player.creditLine));
-    if (draw <= 0) return;
-    line.balance += draw;
-    player.ledger.post(day, "Personal credit line draw", {{Account::Cash, draw}, {Account::LoansPayable, -draw}});
+    for (Id src : {player.creditLine, player.creditCard}) {
+        if (needed <= 0 || src == kNoId) continue;
+        Loan& line = loans[static_cast<size_t>(src)];
+        const Money draw = std::min(needed, creditAvailable(src));
+        if (draw <= 0) continue;
+        line.balance += draw;
+        player.ledger.post(day, line.card ? "Paid by card" : "Personal credit line draw", {{Account::Cash, draw}, {Account::LoansPayable, -draw}});
+        needed -= draw;
+    }
 }
 
 Money World::payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo) {
@@ -396,41 +408,62 @@ LoanQuote World::quoteLoan(int bank, Id borrowerBusiness, Money amount, int term
     const Business* b = findBusiness(borrowerBusiness);
     if (riskType < 0) riskType = b ? b->type : 0;
     const BusinessTypeDef& t = data.types[static_cast<size_t>(clampValue(riskType, 0, static_cast<int>(data.types.size()) - 1))];
+    char buf[160];
+    auto check = [&q](const std::string& name, bool pass, const std::string& detail) { q.checks.push_back(LoanCheck{name, pass, detail}); };
 
-    double odds = 55.0 + bd.approvalBonus;
+    // Pricing: prime plus a margin for the product, the industry's risk and the borrower's score.
     double tierPremium = 1.5;
     switch (t.riskTier) {
-    case 'A': odds += 15; tierPremium = 0.0; break;
-    case 'B': odds += 8; tierPremium = 0.5; break;
+    case 'A': tierPremium = 0.0; break;
+    case 'B': tierPremium = 0.5; break;
     case 'C': tierPremium = 1.5; break;
-    case 'D': odds -= 10; tierPremium = 3.0; break;
-    default: odds -= 25; tierPremium = 5.0; break;
+    case 'D': tierPremium = 3.0; break;
+    default: tierPremium = 5.0; break;
     }
     const int score = player.creditScore;
-    odds += score >= 680 ? (score - 680) / 170.0 * 15.0 : (score - 680) / 380.0 * 25.0;
-    if (toDollars(amount) > t.startupCost * 1.2) odds -= 15;
-    odds -= std::min(40, player.latePayments * 15);
+    const double scoreAdj = score >= 760 ? -0.5 : (score >= 700 ? 0.0 : (score >= 660 ? 0.75 : 1.5));
+    q.rate = macro.primeRate + (creditLine ? 0.04 : 0.0275) + (tierPremium + scoreAdj) / 100.0 + bd.rateOffset;
+    q.monthlyPayment = creditLine ? 0 : amortizedPayment(amount, q.rate, termMonths);
 
-    // A first business with a plan behind it is a normal small-business loan.
-    bool hasOpenBusiness = false;
-    for (const Business& pb : businesses) {
-        if (pb.playerOwned && pb.state == BizState::Open) hasOpenBusiness = true;
-    }
-    if (!hasOpenBusiness) odds += 10;
-
-    const double rate = macro.primeRate + (creditLine ? 0.04 : 0.0275) + tierPremium / 100.0 + bd.rateOffset;
-    const Money payment = creditLine ? 0 : amortizedPayment(amount, rate, termMonths);
+    // 1. Credit score.
+    std::snprintf(buf, sizeof(buf), "you have %d, they need %d", score, bd.minScore);
+    check("Credit score", score >= bd.minScore, buf);
+    // 2. Payment history.
+    check("No missed payments lately", player.latePayments == 0,
+          player.latePayments == 0 ? "clean record" : std::to_string(player.latePayments) + " missed recently");
+    // 3. Industry.
+    std::snprintf(buf, sizeof(buf), "%s is tier %c; they lend up to tier %c", t.name.c_str(), t.riskTier, bd.maxTier);
+    check("Industry risk", t.riskTier <= bd.maxTier, buf);
+    // 4. Size.
+    std::snprintf(buf, sizeof(buf), "%s asked, their limit is %s", formatMoneyShort(amount).c_str(), formatMoneyShort(toCents(bd.maxLoan)).c_str());
+    check("Amount", toDollars(amount) <= bd.maxLoan + 0.5, buf);
+    // 5. Money in the bank: the borrower's own stake.
+    Money cash = player.ledger.cash();
+    if (b) cash += b->ledger.cash();
+    const Money down = toCents(toDollars(amount) * bd.minDown);
+    std::snprintf(buf, sizeof(buf), "%s in the bank, they want %s (%.0f%%)", formatMoneyShort(std::max<Money>(0, cash)).c_str(), formatMoneyShort(down).c_str(),
+                  bd.minDown * 100.0);
+    check("Money in the bank", cash >= down, buf);
+    // 6. Relationship.
+    const double trust = bank < static_cast<int>(player.bankTrust.size()) ? player.bankTrust[static_cast<size_t>(bank)] : 0.0;
+    std::snprintf(buf, sizeof(buf), "trust %.0f, they need %.0f", trust, bd.minTrust);
+    check("Relationship", trust + 1e-9 >= bd.minTrust, buf);
+    // 7. Ability to repay: trading businesses show profit; new ones need a plan of normal size.
+    const Money payment = creditLine ? amount * 3 / 100 : q.monthlyPayment;
     if (b && b->state == BizState::Open && b->history.size() >= 30) {
         Money profit30 = 0;
         for (size_t i = b->history.size() - 30; i < b->history.size(); ++i) profit30 += b->history[i].profit;
-        if (payment > 0 && toDollars(profit30) < 1.25 * toDollars(payment)) odds -= 20;
-        if (b->ledger.balance(Account::Equipment) + b->ledger.balance(Account::Inventory) >= amount) odds += 10;
-        const Day age = day - b->openedDay;
-        if (age > 730) odds += 10;
+        std::snprintf(buf, sizeof(buf), "profit %s a month covers %.1fx the %s payment (need 1.25x)", formatMoneyShort(profit30).c_str(),
+                      payment > 0 ? toDollars(profit30) / toDollars(payment) : 99.0, formatMoneyShort(payment).c_str());
+        check("Cash flow", toDollars(profit30) >= 1.25 * toDollars(payment), buf);
+    } else {
+        std::snprintf(buf, sizeof(buf), "%s for a %s; a typical one costs %s to start", formatMoneyShort(amount).c_str(), t.name.c_str(),
+                      formatMoneyShort(toCents(t.startupCost)).c_str());
+        check("Business plan", toDollars(amount) <= t.startupCost * 1.3, buf);
     }
-    q.approvalChance = clampValue(odds, 5.0, 95.0) / 100.0;
-    q.rate = rate;
-    q.monthlyPayment = payment;
+    q.approved = true;
+    for (const LoanCheck& c : q.checks) q.approved = q.approved && c.pass;
+    q.approvalChance = q.approved ? 1.0 : 0.0;
     return q;
 }
 
@@ -617,14 +650,13 @@ int World::fitoutDays(int type, Id spaceId) const {
 bool World::decideApplication(const LoanApplication& a, std::string& outcome) {
     const BankDef& bank = data.banks[static_cast<size_t>(a.bank)];
     const LoanQuote q = quoteLoan(a.bank, a.borrowerBusiness, a.amount, a.termMonths, a.creditLine, a.riskType);
-    Rng appRng(mixSeed(seed, static_cast<std::uint64_t>(a.id), 0xBA4C));
-    const bool approved = appRng.chance(q.approvalChance);
     player.creditScore = std::max(300, player.creditScore - 2); // hard inquiry
-    if (!approved) {
-        bankCooldowns.push_back(BankCooldown{a.bank, a.borrowerBusiness, day + 30});
-        outcome = bank.name + " declined " + formatMoneyShort(a.amount) + ". Its odds were about " +
-                  std::to_string(static_cast<int>(q.approvalChance * 100)) +
-                  "%. It will not look at a new application for 30 days. Try a smaller amount, another bank, or improve your credit first.";
+    if (!q.approved) {
+        std::string missing;
+        for (const LoanCheck& c : q.checks) {
+            if (!c.pass) missing += (missing.empty() ? "" : "; ") + c.name + " (" + c.detail + ")";
+        }
+        outcome = bank.name + " declined " + formatMoneyShort(a.amount) + ". Not met: " + missing + ".";
         addInbox("note", bank.name + " declined your application", outcome, {}, 0, day);
         return false;
     }
@@ -651,6 +683,7 @@ bool World::decideApplication(const LoanApplication& a, std::string& outcome) {
     }
     loans.push_back(l);
     if (a.creditLine && a.borrowerBusiness != kNoId) businesses[static_cast<size_t>(a.borrowerBusiness)].creditLine = l.id;
+    if (a.bank < static_cast<int>(player.bankTrust.size())) player.bankTrust[static_cast<size_t>(a.bank)] += 3.0;
     outcome = a.creditLine ? bank.name + " approved a credit line of " + formatMoneyShort(a.amount) + " at " + rateText + "."
                            : bank.name + " approved: " + formatMoneyShort(a.amount) + " is in the account. " + std::to_string(a.termMonths) +
                                  " monthly payments of " + formatMoney(q.monthlyPayment) + " at " + rateText +
@@ -658,6 +691,62 @@ bool World::decideApplication(const LoanApplication& a, std::string& outcome) {
     addInbox("note", bank.name + " approved your application", outcome, {}, 0, day);
     unlock("first_loan");
     return true;
+}
+
+CommandResult World::applyForCard(int bank, Id borrowerBusiness) {
+    if (bank < 0 || bank >= static_cast<int>(data.banks.size())) return CommandResult::fail("Unknown bank.");
+    Business* b = nullptr;
+    if (borrowerBusiness != kNoId) {
+        b = findBusiness(borrowerBusiness);
+        if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+        if (b->creditCard != kNoId) return CommandResult::fail(b->name + " already has a card.");
+    } else if (player.creditCard != kNoId) {
+        return CommandResult::fail("You already have a personal card.");
+    }
+    const int score = player.creditScore;
+    if (score < 600) return CommandResult::fail("Card issuers want a credit score of at least 600 (you have " + std::to_string(score) + ").");
+    CommandResult r;
+    if (!spendTime("apply_loan", false, r)) return r;
+    player.creditScore = std::max(300, player.creditScore - 2);
+    double limit = score >= 760 ? 20000 : (score >= 700 ? 10000 : (score >= 650 ? 5000 : 2000));
+    if (b) limit *= 2.0;
+    Loan l;
+    l.id = static_cast<Id>(loans.size());
+    l.bank = bank;
+    l.borrowerBusiness = borrowerBusiness;
+    l.creditLine = true;
+    l.card = true;
+    l.limit = toCents(limit);
+    l.rate = 0.2299;
+    l.guaranteed = b != nullptr;
+    l.purpose = b ? "Business credit card" : "Personal credit card";
+    loans.push_back(l);
+    if (b) b->creditCard = l.id;
+    else player.creditCard = l.id;
+    r.message = data.banks[static_cast<size_t>(bank)].name + " issued a " + (b ? "business" : "personal") + " card with a " + formatMoneyShort(l.limit) +
+                " limit at 22.99%. It pays bills when cash runs short, earns 1% back, and wants at least the minimum by each due date.";
+    return r;
+}
+
+CommandResult World::drawFromLine(Id loanId, Money amount) {
+    if (loanId < 0 || loanId >= static_cast<Id>(loans.size())) return CommandResult::fail("Unknown credit line.");
+    Loan& l = loans[static_cast<size_t>(loanId)];
+    if (!l.creditLine || l.card) return CommandResult::fail("Draw cash from a credit line, not a card.");
+    if (l.frozen) return CommandResult::fail("This line is frozen after missed payments.");
+    if (amount <= 0) return CommandResult::fail("Enter an amount.");
+    if (amount > creditAvailable(loanId)) return CommandResult::fail("That is more than the line has available (" + formatMoneyShort(creditAvailable(loanId)) + ").");
+    Ledger* ledger = &player.ledger;
+    if (l.borrowerBusiness != kNoId) {
+        Business* b = findBusiness(l.borrowerBusiness);
+        if (!b || !b->playerOwned) return CommandResult::fail("Not your line.");
+        ledger = &b->ledger;
+    }
+    l.balance += amount;
+    ledger->post(day, "Credit line draw", {{Account::Cash, amount}, {Account::LoansPayable, -amount}});
+    CommandResult r;
+    r.ok = true;
+    r.message = formatMoneyShort(amount) + " drawn from the line into the account.";
+    return r;
 }
 
 CommandResult World::repayLoan(Id loanId, Money amount) {

@@ -130,7 +130,7 @@ public:
     void io(Order& o) { io(o.business); io(o.product); io(o.qty); io(o.unitCost); io(o.arrives); }
     void io(Loan& l) {
         io(l.id); io(l.bank); io(l.borrowerBusiness); io(l.guaranteed); io(l.creditLine); io(l.limit); io(l.balance);
-        io(l.original); io(l.rate); io(l.termMonths); io(l.payment); io(l.nextDue); io(l.missed); io(l.closed); io(l.purpose);
+        io(l.original); io(l.rate); io(l.termMonths); io(l.payment); io(l.nextDue); io(l.missed); io(l.closed); io(l.purpose); io(l.card); io(l.frozen); io(l.minimumDue); io(l.dueDay); io(l.notices);
     }
     void io(LoanApplication& a) {
         io(a.id); io(a.bank); io(a.borrowerBusiness); io(a.amount); io(a.termMonths); io(a.creditLine); io(a.riskType); io(a.submitted);
@@ -165,12 +165,12 @@ public:
         io(b.reputation); io(b.awareness); io(b.service); io(b.ledger); io(b.monthlyRent); io(b.kitCost); io(b.permits);
         io(b.ads); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
         io(b.booksDone); io(b.accountingService); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
-        io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
+        io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.creditCard); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
         io(b.ownerRole); io(b.unionized); io(b.unionTerms); io(b.unionRenewal); io(b.strikeUntil); io(b.dealCarry); io(b.deals);
     }
     void io(Player& p) {
         io(p.name); io(p.ledger); io(p.creditScore); io(p.reputation); io(p.minutesLeft); io(p.creditLine);
-        io(p.firstBusinessUsed); io(p.ownerSkill); io(p.latePayments);
+        io(p.firstBusinessUsed); io(p.ownerSkill); io(p.latePayments); io(p.bankTrust); io(p.creditCard);
     }
 
     void world(World& w) {
