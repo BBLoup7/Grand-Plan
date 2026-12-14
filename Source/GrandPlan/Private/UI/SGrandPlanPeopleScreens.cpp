@@ -228,8 +228,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 		AddFill(Cols, SNew(SBox).WidthOverride(360.f)[Know], 16.f);
 	}
 
-	// Middle: interview questions and checks (candidates only).
-	if (bCandidate)
+	// Middle: interview questions and checks (candidates still available only).
+	if (bCandidate && bAvailable)
 	{
 		TSharedRef<SVerticalBox> Ask = Column();
 		TSharedRef<SHorizontalBox> ChecksRow = HBox();
@@ -282,8 +282,11 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 			{
 				Add(Offer, Para(TEXT("Their answer: ") + S(E->lastAnswer), GPStyle::Warn, 11), 8.f);
 			}
-			Add(Offer, Para(FString::Printf(TEXT("Patience: %d more round%s before they walk away."), E->patience, E->patience == 1 ? TEXT("") : TEXT("s")),
-				GPStyle::Muted, 10), 4.f);
+			if (bAvailable)
+			{
+				Add(Offer, Para(FString::Printf(TEXT("Patience: %d more round%s before they walk away."), E->patience, E->patience == 1 ? TEXT("") : TEXT("s")),
+					GPStyle::Muted, 10), 4.f);
+			}
 			// A read of their face as you lay out the terms: coarse, never the exact number.
 			if (bAvailable)
 			{
