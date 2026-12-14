@@ -418,7 +418,7 @@ LoanQuote World::quoteLoan(int bank, Id borrowerBusiness, Money amount, int term
     }
     if (!hasOpenBusiness) odds += 10;
 
-    const double rate = data.economy.primeRate + (creditLine ? 0.04 : 0.0275) + tierPremium / 100.0 + bd.rateOffset;
+    const double rate = macro.primeRate + (creditLine ? 0.04 : 0.0275) + tierPremium / 100.0 + bd.rateOffset;
     const Money payment = creditLine ? 0 : amortizedPayment(amount, rate, termMonths);
     if (b && b->state == BizState::Open && b->history.size() >= 30) {
         Money profit30 = 0;

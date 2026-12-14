@@ -133,6 +133,14 @@ public:
         io(a.id); io(a.bank); io(a.borrowerBusiness); io(a.amount); io(a.termMonths); io(a.creditLine); io(a.riskType); io(a.submitted);
     }
     void io(JobPosting& p) { io(p.business); io(p.role); }
+    void io(MacroState& m) {
+        io(m.period); io(m.phase); io(m.shock); io(m.primeRate); io(m.confidence); io(m.unemployment); io(m.spending); io(m.lastRateDecision);
+    }
+    void io(MacroPoint& m) { io(m.day); io(m.confidence); io(m.unemployment); io(m.primeRate); io(m.spending); }
+    void io(ScoutReport& s) {
+        io(s.business); io(s.day); io(s.revenue30); io(s.profit30); io(s.cash); io(s.debt); io(s.staff); io(s.avgWage);
+        io(s.quality); io(s.service); io(s.lostRatio); io(s.style); io(s.kitTier);
+    }
     void io(BankCooldown& c) { io(c.bank); io(c.borrowerBusiness); io(c.until); }
     void io(Space& s) { io(s.id); io(s.district); io(s.kind); io(s.sqft); io(s.landlord); io(s.tenant); io(s.rentPerSqftYear); io(s.lastType); }
     void io(Landlord& l) { io(l.id); io(l.name); }
@@ -149,7 +157,7 @@ public:
         io(b.reputation); io(b.awareness); io(b.service); io(b.ledger); io(b.monthlyRent); io(b.kitCost); io(b.permits);
         io(b.ads); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
         io(b.booksDone); io(b.accountingService); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
-        io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine);
+        io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.closedDay);
     }
     void io(Player& p) {
         io(p.name); io(p.ledger); io(p.creditScore); io(p.reputation); io(p.minutesLeft); io(p.creditLine);
@@ -167,7 +175,7 @@ public:
         }
         io(w.seed); io(w.day); io(w.startDay); io(w.player); io(w.businesses); io(w.people); io(w.spaces);
         io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.bankCooldowns); io(w.postings); io(w.news);
-        io(w.inbox); io(w.achievements); io(w.briefing); io(w.demandScale); io(w.nextId);
+        io(w.inbox); io(w.achievements); io(w.briefing); io(w.demandScale); io(w.macro); io(w.macroHistory); io(w.scouts); io(w.nextId);
         if (loading && ok) ok = pos_ == size_;
     }
 

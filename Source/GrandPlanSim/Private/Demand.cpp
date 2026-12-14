@@ -22,7 +22,8 @@ double basketIndex(const World& world, const Business& b) {
 }
 
 double priceFit(double basketIdx, const SegmentDef& segment) {
-    return clampValue(0.5 - segment.priceSensitivity * (basketIdx - 1.0), 0.0, 1.0);
+    // Above about +35% the fit goes negative, so very high prices keep losing customers.
+    return clampValue(0.5 - segment.priceSensitivity * (basketIdx - 1.0), -1.5, 1.0);
 }
 
 double baseScore(const World& world, const Business& b, int segment, double basketIdx) {

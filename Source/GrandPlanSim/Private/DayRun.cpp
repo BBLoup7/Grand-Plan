@@ -12,6 +12,7 @@ public:
     explicit DayRunner(World& w) : world(w), d(w.data), today(w.day), rng(mixSeed(w.seed, static_cast<std::uint64_t>(w.day), 0xDA7)) {}
 
     void run() {
+        world.stepEconomy(today, rng);
         resolveInboxDeadlines();
         receiveDeliveries();
         openReadyBusinesses();
@@ -32,6 +33,7 @@ public:
         generateCandidates();
         refreshLabourMarket();
         recordStats();
+        world.publishMonthlyReports(today);
         updatePlayer();
         buildBriefing();
         advance();
@@ -123,7 +125,7 @@ private:
         const int dayKind = weekday >= 5 ? 1 : 0;
         Rng typeRng(mixSeed(world.seed, static_cast<std::uint64_t>(today), 0x7700u + static_cast<std::uint64_t>(type)));
         const double noise = 1.0 + d.economy.dailyNoise * (2.0 * typeRng.uniform() - 1.0);
-        const double mult = d.seasonMult(t.seasonCurve, monthOf(today)) * d.weekdayMult(t.weekdayCurve, weekday) * noise;
+        const double mult = d.seasonMult(t.seasonCurve, monthOf(today)) * d.weekdayMult(t.weekdayCurve, weekday) * noise * world.typeDemandMult(type);
 
         std::vector<int> members;
         for (const Business& b : world.businesses) {
@@ -714,6 +716,22 @@ private:
         if (b.style == AiStyle::QualityFocused && sim::basketIndex(world, b) < 0.92) {
             for (ProductState& ps : b.products) ps.price = std::round(ps.price * 1.02 * 100.0) / 100.0;
             b.lastAiMove = today;
+            return;
+        }
+        // Doing well with cash to spare and a confident economy: renovate with better equipment.
+        if (b.kitTier < 3 && (b.style == AiStyle::QualityFocused || b.style == AiStyle::Aggressive) && world.macro.confidence > 98.0 &&
+            rev28 > 0.95 * t.typicalRevenue / 365.0 && rng.chance(0.08)) {
+            double next = 0;
+            for (const KitTierDef& k : t.kits) if (k.tier == b.kitTier + 1) next = k.cost;
+            const Money cost = toCents(next * 0.6); // part of the old kit is reused
+            if (next > 0 && b.ledger.cash() > cost * 2) {
+                b.ledger.post(today, "Renovation", {{Account::Equipment, cost}, {Account::Cash, -cost}});
+                b.kitCost += cost;
+                ++b.kitTier;
+                for (size_t s = 0; s < d.segments.size(); ++s) b.awareness[s] = std::min(0.95, b.awareness[s] + 0.05);
+                world.addNews(playerNearby ? "Rivals" : "Business", b.name + " in " + district + " renovated and upgraded its equipment.");
+                b.lastAiMove = today;
+            }
         }
     }
 
@@ -790,7 +808,7 @@ private:
             }
             if (count == 0) continue;
             const double avgDaily = total / 30.0 / count;
-            if (avgDaily < 1.15 * d.types[t].typicalRevenue / 365.0 || !rng.chance(0.5)) continue;
+            if (avgDaily < 1.15 * d.types[t].typicalRevenue / 365.0 || world.macro.confidence < 92.0 || !rng.chance(0.5)) continue;
             std::vector<Id> free = world.vacantSpaces(d.types[t].spaceType);
             if (free.empty()) continue;
             const Id spaceId = free[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(free.size()) - 1))];
@@ -837,6 +855,7 @@ private:
 
     void goBankrupt(Business& b) {
         b.state = BizState::Bankrupt;
+        b.closedDay = today;
         b.askingPrice = 0;
         for (Id pid : b.staff) {
             Employee& e = world.people[static_cast<size_t>(pid)];

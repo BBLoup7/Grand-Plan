@@ -56,6 +56,7 @@ struct BusinessTypeDef {
     int minStaff = 1;            // people on shift whenever the business is open
     std::vector<ProductDef> products;
     std::vector<KitTierDef> kits;
+    double cyclicality = 1.0;    // how strongly sales follow the economic cycle
 };
 
 struct SegmentDef {

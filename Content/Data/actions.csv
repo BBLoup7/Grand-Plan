@@ -25,3 +25,4 @@ accounting_service,Sign up for an accounting service,30,0
 buy_business,Buy an existing business,120,0
 answer_inbox,Answer an inbox item,5,0
 assistant_brief,Brief an assistant,5,0
+scout_business,Scout a business,30,1

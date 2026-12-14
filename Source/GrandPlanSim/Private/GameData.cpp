@@ -153,6 +153,7 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         b.utilitiesPerSqftYear = r.number("utilities_per_sqft_year");
         b.insurancePerMonth = r.number("insurance_per_month");
         b.fitoutDays = r.integer("fitout_days");
+        b.cyclicality = r.number("cyclicality");
         b.aiCount = r.integer("ai_count");
         b.visitMinutes = r.number("visit_minutes");
         b.defaultOpen = r.integer("default_open");

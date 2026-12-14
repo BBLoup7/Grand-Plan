@@ -74,6 +74,7 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
     }
     if (landlords.empty()) landlords.push_back(Landlord{0, "City Property Co"});
 
+    initEconomy(rng);
     generateAgents(rng);
     buildDerived();
     generateSpaces(rng);
@@ -131,7 +132,7 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
     line.borrowerBusiness = kNoId;
     line.creditLine = true;
     line.limit = toCents(data.economy.startCreditLine);
-    line.rate = data.economy.primeRate + data.economy.creditLinePremium;
+    line.rate = macro.primeRate + data.economy.creditLinePremium;
     line.purpose = "Personal credit line";
     loans.push_back(line);
     player.creditLine = line.id;
@@ -352,7 +353,7 @@ Id World::generateAiBusiness(Rng& rng, int type, Id spaceId) {
     line.borrowerBusiness = b.id;
     line.creditLine = true;
     line.limit = toCents(t.typicalRevenue * 0.08);
-    line.rate = data.economy.primeRate + 0.03;
+    line.rate = macro.primeRate + 0.03;
     line.purpose = "Business credit line";
     loans.push_back(line);
     b.creditLine = line.id;

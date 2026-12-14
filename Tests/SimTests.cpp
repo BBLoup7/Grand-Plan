@@ -273,10 +273,10 @@ void testPriceElasticity() {
     for (int i = 0; i < 7; ++i) {
         cheap.runMidnight();
         pricey.runMidnight();
-        servedCheap += cheap.businesses[static_cast<size_t>(target)].history.back().served;
-        servedPricey += pricey.businesses[static_cast<size_t>(target)].history.back().served;
+        servedCheap += cheap.businesses[static_cast<size_t>(target)].history.back().demand; // demand: queues can cap service
+        servedPricey += pricey.businesses[static_cast<size_t>(target)].history.back().demand;
     }
-    std::printf("    customers at normal prices %.0f, at double prices %.0f\n", servedCheap, servedPricey);
+    std::printf("    customers wanting to buy at normal prices %.0f, at double prices %.0f\n", servedCheap, servedPricey);
     CHECK(servedPricey < servedCheap * 0.6);
 }
 
@@ -369,6 +369,50 @@ void testFastStart() {
     CHECK(allBooksBalance(w));
 }
 
+void testMarketAndEconomy() {
+    World w = newWorld(33);
+    CHECK(w.macroHistory.size() >= 24);
+    CHECK(w.macro.primeRate > 0.02 && w.macro.primeRate < 0.12);
+    CHECK(!w.economyOutlook().empty());
+    for (int i = 0; i < 40; ++i) w.runMidnight();
+    const int cafe = w.data.typeIndex("cafe");
+    const IndustryStats s = w.industryStats(cafe);
+    CHECK(s.open > 10);
+    CHECK(s.revenue30 > 0);
+    CHECK(s.avgDailyRevenue > 300 && s.avgDailyRevenue < 5000);
+    std::printf("    cafes: %d open, $%.0f a day each, rating %.1f\n", s.open, s.avgDailyRevenue, s.rating);
+    Id rival = kNoId;
+    for (const Business& b : w.businesses) {
+        if (b.type == cafe && b.state == BizState::Open) {
+            rival = b.id;
+            break;
+        }
+    }
+    const PublicCard card = w.publicCard(w.businesses[static_cast<size_t>(rival)]);
+    CHECK(card.estRevenue30 > 0);
+    CHECK(w.scoutReport(rival) == nullptr);
+    const int before = w.minutesLeft();
+    CHECK(w.scoutBusiness(rival).ok);
+    CHECK(w.minutesLeft() == before - 30);
+    const ScoutReport* rep = w.scoutReport(rival);
+    CHECK(rep != nullptr && rep->revenue30 > 0);
+    // Economy news appears over a few months.
+    for (int i = 0; i < 70; ++i) w.runMidnight();
+    int economy = 0;
+    int market = 0;
+    for (const NewsItem& n : w.news) {
+        economy += n.category == "Economy" ? 1 : 0;
+        market += n.category == "Market" ? 1 : 0;
+    }
+    CHECK(economy >= 3);
+    CHECK(market >= 2);
+    const World copy = w;
+    World loaded;
+    std::string error;
+    CHECK(loaded.loadFromBytes(w.data, copy.saveToBytes(), error));
+    CHECK(loaded.scouts.size() == w.scouts.size() && loaded.macroHistory.size() == w.macroHistory.size());
+}
+
 void testPermitLapseClosesBusiness() {
     World w = newWorld(4);
     const int salon = w.data.typeIndex("salon");
@@ -417,6 +461,7 @@ int main() {
         {"stockouts", testStockoutsAreTracked},
         {"loans and catch-up", testLoansAndCatchUp},
         {"fast start", testFastStart},
+        {"market and economy", testMarketAndEconomy},
         {"permit lapse", testPermitLapseClosesBusiness},
         {"one-year stability", testLongRunStability},
     };

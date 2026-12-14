@@ -202,6 +202,71 @@ struct InboxItem {
     bool resolved = false;
 };
 
+// The city's economy. It follows a slow, predictable cycle with some noise; consumer
+// confidence leads spending by about three months, so a careful player can see turns coming.
+struct MacroState {
+    double period = 1800;        // days for one full cycle
+    double phase = 0;            // radians at the world's start day
+    double shock = 0;            // slow random drift added to the cycle
+    double primeRate = 0.0675;
+    double confidence = 100;     // consumer confidence index
+    double unemployment = 0.042;
+    double spending = 1.0;       // consumer spending, 1 = normal
+    Day lastRateDecision = 0;
+};
+
+struct MacroPoint {
+    Day day = 0;
+    double confidence = 100;
+    double unemployment = 0.042;
+    double primeRate = 0.0675;
+    double spending = 1.0;
+};
+
+// What the player learned by scouting a business, as of the day they looked.
+struct ScoutReport {
+    Id business = kNoId;
+    Day day = 0;
+    Money revenue30 = 0;
+    Money profit30 = 0;
+    Money cash = 0;
+    Money debt = 0;
+    int staff = 0;
+    double avgWage = 0;
+    double quality = 0;
+    double service = 0;
+    double lostRatio = 0;        // share of customers turned away by queues
+    int style = 0;               // AiStyle
+    int kitTier = 0;
+};
+
+// Public market figures for one industry.
+struct IndustryStats {
+    int type = 0;
+    int open = 0;
+    int setup = 0;
+    int forSale = 0;
+    int opened90 = 0;
+    int closed90 = 0;
+    int employees = 0;
+    Money revenue30 = 0;          // all businesses, last 30 days
+    Money revenuePrev30 = 0;      // the 30 days before
+    double avgDailyRevenue = 0;   // per open business, dollars
+    double priceIndex = 1.0;      // average basket price vs the reference price
+    double rating = 0;            // average review stars
+    double playerShare = 0;       // the player's share of the industry's sales
+};
+
+// What anyone in the city can see about a business without scouting it.
+struct PublicCard {
+    Money estRevenue30 = 0;       // rough estimate, within about 25%
+    double rating = 0;
+    int reviews = 0;
+    int staff = 0;
+    double priceIndex = 1.0;
+    int ageDays = 0;
+};
+
 struct Achievement {
     std::string id;
     std::string name;
@@ -255,6 +320,7 @@ struct Business {
     Money taxCarry = 0;          // profit not yet taxed (negative = losses carried forward)
     Money profitAtLastTax = 0;   // lifetime profit when tax was last settled
     Id creditLine = kNoId;
+    Day closedDay = -1;          // when it went bankrupt
     bool openToday(int weekday, int hour) const {
         return hour >= openHour[static_cast<size_t>(weekday)] && hour < closeHour[static_cast<size_t>(weekday)];
     }
@@ -334,6 +400,7 @@ public:
     CommandResult setAccountingService(Id business, bool enabled);
     CommandResult buyBusiness(Id business);
     CommandResult answerInbox(Id item, int option);
+    CommandResult scoutBusiness(Id business, bool viaAssistant = false);
 
     // ---- Queries -----------------------------------------------------------------------
     Business* findBusiness(Id id);
@@ -358,6 +425,11 @@ public:
     int fitoutDays(int type, Id space) const;  // days from signing the lease to the kit being installed
     bool quickDecision(int bank, Money amount, bool creditLine) const; // decided on the spot?
     Day bankCooldownUntil(int bank, Id borrowerBusiness) const;        // -1 when free to apply
+    IndustryStats industryStats(int type) const;
+    PublicCard publicCard(const Business& b) const;
+    const ScoutReport* scoutReport(Id business) const;
+    double typeDemandMult(int type) const;     // today's economic effect on this industry
+    std::string economyOutlook() const;        // one line, read from the leading indicators
 
     // ---- Save and load -----------------------------------------------------------------
     std::vector<std::uint8_t> saveToBytes() const;
@@ -386,6 +458,9 @@ public:
     std::vector<Achievement> achievements;
     std::vector<std::string> briefing;     // the morning briefing from last night's run
     std::vector<double> demandScale;       // per type, calibrated at creation
+    MacroState macro;
+    std::vector<MacroPoint> macroHistory;  // monthly, oldest first
+    std::vector<ScoutReport> scouts;
     Id nextId = 1;
 
 private:
@@ -422,6 +497,11 @@ private:
     void drawCredit(Business& b, Money needed);
     void drawPersonalCredit(Money needed);
     bool decideApplication(const LoanApplication& a, std::string& outcome); // true when approved
+    // Economy and market news (Market.cpp)
+    void initEconomy(Rng& rng);
+    double cycleAt(Day when) const;
+    void stepEconomy(Day today, Rng& rng);
+    void publishMonthlyReports(Day today);
 
 public:
     // Derived data rebuilt after create/load (not saved).
