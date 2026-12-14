@@ -7,6 +7,7 @@
 
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/Input/SCheckBox.h"
+#include "Widgets/SOverlay.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SWrapBox.h"
@@ -114,6 +115,9 @@ void SGrandPlanRoot::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
+		SNew(SOverlay)
+		+ SOverlay::Slot()
+		[
 		SNew(SBorder)
 		.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
 		.BorderBackgroundColor(GPStyle::Bg)
@@ -141,6 +145,11 @@ void SGrandPlanRoot::Construct(const FArguments& InArgs)
 					]
 				]
 			]
+		]
+		]
+		+ SOverlay::Slot()
+		[
+			SAssignNew(PopupArea, SBox)
 		]
 	];
 	Rebuild();
@@ -224,6 +233,40 @@ void SGrandPlanRoot::Rebuild()
 	if (SideArea.IsValid())
 	{
 		SideArea->SetContent(SNew(SScrollBox) + SScrollBox::Slot()[BuildSidePanel()]);
+	}
+	if (PopupArea.IsValid())
+	{
+		gp::World* W = Sim();
+		if (W && PersonFile != gp::kNoId && W->findEmployee(PersonFile))
+		{
+			// A dimmed backdrop with the person's file in a centred window.
+			PopupArea->SetVisibility(EVisibility::Visible);
+			PopupArea->SetContent(
+				SNew(SBorder)
+				.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
+				.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.62f))
+				.HAlign(HAlign_Center)
+				.VAlign(VAlign_Center)
+				[
+					SNew(SBox)
+					.MaxDesiredWidth(1280.f)
+					.MaxDesiredHeight(860.f)
+					[
+						SNew(SBorder)
+						.BorderImage(GPStyle::Brush(GPStyle::EBrush::Raised))
+						.Padding(FMargin(24.f))
+						[
+							SNew(SScrollBox) + SScrollBox::Slot()[BuildPersonFile()]
+						]
+					]
+				]);
+		}
+		else
+		{
+			PersonFile = gp::kNoId;
+			PopupArea->SetVisibility(EVisibility::Collapsed);
+			PopupArea->SetContent(SNullWidget::NullWidget);
+		}
 	}
 }
 
@@ -1039,6 +1082,36 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 			*M(Last.revenue), Last.served, Last.lostCapacity, *M(Last.lostStockRevenue), *M(Last.profit))), TEXT("Yesterday"), S(gp::formatDay(Last.day))), 8.f);
 	}
 
+	// When the customers come: the last four weeks by weekday and hour.
+	if (B->history.size() >= 7)
+	{
+		TArray<float> Served;
+		TArray<float> Lost;
+		Served.Init(0.f, 7 * 24);
+		Lost.Init(0.f, 7 * 24);
+		const int32 HistN = static_cast<int32>(B->history.size());
+		for (int32 K = FMath::Max(0, HistN - 28); K < HistN; ++K)
+		{
+			const gp::DayStats& St = B->history[static_cast<size_t>(K)];
+			const int32 Wd = gp::weekdayOf(St.day);
+			for (int32 H = 0; H < 24; ++H)
+			{
+				Served[Wd * 24 + H] += St.servedByHour[static_cast<size_t>(H)];
+				Lost[Wd * 24 + H] += St.lostByHour[static_cast<size_t>(H)];
+			}
+		}
+		const TArray<FString> Days = {TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun")};
+		TArray<FString> Hours;
+		for (int32 H = 0; H < 24; ++H)
+		{
+			Hours.Add(FString::Printf(TEXT("%02d"), H));
+		}
+		TSharedRef<SHorizontalBox> Maps = HBox();
+		AddFill(Maps, SNew(SGrandPlanHeatmap).Title(TEXT("Customers served, last 4 weeks")).Values(Served).RowLabels(Days).ColumnLabels(Hours).Color(GPStyle::Good));
+		AddFill(Maps, SNew(SGrandPlanHeatmap).Title(TEXT("Turned away by queues")).Values(Lost).RowLabels(Days).ColumnLabels(Hours).Color(GPStyle::Bad), 0.f);
+		Add(Box, Maps, 10.f);
+	}
+
 	TSharedRef<SHorizontalBox> TwoCols = HBox();
 	TSharedRef<SVerticalBox> LeftCol = Column();
 	TSharedRef<SVerticalBox> RightCol = Column();
@@ -1067,27 +1140,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	// Owner's shift
 	if (B->state == gp::BizState::Open || B->state == gp::BizState::Setup)
 	{
-		TSharedRef<SVerticalBox> Shift = Column();
-		if (B->ownerShiftStart >= 0)
-		{
-			Add(Shift, Para(FString::Printf(TEXT("You are on tonight's roster from %s to %s."), *HourText(B->ownerShiftStart), *HourText(B->ownerShiftEnd)), ColGood));
-		}
-		else
-		{
-			const FString StartKey = FString::Printf(TEXT("owner_start_%d"), Id);
-			const FString EndKey = FString::Printf(TEXT("owner_end_%d"), Id);
-			TSharedRef<SHorizontalBox> Row2 = HBox();
-			AddRow(Row2, Text(TEXT("From"), 11, false, ColDim));
-			AddRow(Row2, Input(StartKey, FString::FromInt(B->openHour[static_cast<size_t>(gp::weekdayOf(W->today()))]), 50.f));
-			AddRow(Row2, Text(TEXT("to"), 11, false, ColDim));
-			AddRow(Row2, Input(EndKey, FString::FromInt(FMath::Min(24, B->openHour[static_cast<size_t>(gp::weekdayOf(W->today()))] + 8)), 50.f));
-			AddRow(Row2, Button(TEXT("Work this shift"), [this, Id, StartKey, EndKey]()
-			{
-				Run(Sim()->workShift(Id, static_cast<int>(InputNumber(StartKey)), static_cast<int>(InputNumber(EndKey))));
-			}));
-			Add(Shift, Row2);
-		}
-		Add(RightCol, Panel(Shift, TEXT("Work a shift yourself"), TEXT("costs those hours of your day")), 0.f);
+		Add(RightCol, Panel(BuildShiftPlanner(*B), TEXT("Work a shift yourself"), TEXT("pick what you do and when; costs those hours of your day")), 0.f);
 	}
 
 	// Books
@@ -1282,7 +1335,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 	// Team
 	TSharedRef<SGridPanel> Team = SNew(SGridPanel);
 	const TCHAR* Headers[] = {TEXT("Name"), TEXT("Role"), TEXT("Skill"), TEXT("Wage $/h"), TEXT(""), TEXT("Morale"), TEXT("Fatigue"), TEXT("Loyalty"),
-		TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun"), TEXT(""), TEXT("")};
+		TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun"), TEXT(""), TEXT(""), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
 	{
 		HeaderCell(Team, C, Headers[C]);
@@ -1352,6 +1405,11 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 			}));
 		}
 		Cell(Team, 16, Row, Button(TEXT("Let go ") + TimeCost("fire"), [this, Pid]() { Run(Sim()->fire(Pid)); }));
+		Cell(Team, 17, Row, Button(TEXT("File and contract"), [this, Pid]()
+		{
+			PersonFile = Pid;
+			bNeedsRebuild = true;
+		}));
 	}
 	if (Row == 0)
 	{
@@ -1362,7 +1420,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 	// Candidates
 	TSharedRef<SVerticalBox> CandBox = Column();
 	TSharedRef<SGridPanel> Cands = SNew(SGridPanel);
-	const TCHAR* CandHeaders[] = {TEXT("Name"), TEXT("Role"), TEXT("Skill (what you know)"), TEXT("Asks $/h"), TEXT(""), TEXT("Offer $/h"), TEXT("")};
+	const TCHAR* CandHeaders[] = {TEXT("Name"), TEXT("Role"), TEXT("Skill (what you know)"), TEXT("Asks $/h"), TEXT("Learned"), TEXT("Their last answer"), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(CandHeaders)); ++C)
 	{
 		HeaderCell(Cands, C, CandHeaders[C]);
@@ -1377,9 +1435,16 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		Cell(Cands, 1, Row, Text(S(D.roles[static_cast<size_t>(E.role)].name), 10, false, ColDim));
 		Cell(Cands, 2, Row, Text(FString::Printf(TEXT("%.0f-%.0f"), E.shownLo * 100.0, E.shownHi * 100.0)));
 		Cell(Cands, 3, Row, Text(Dollars(E.expectedWage)));
-		Cell(Cands, 4, Row, Button(TEXT("Interview ") + TimeCost("interview", bUseAssistant), [this, Pid]() { Run(Sim()->interview(Pid, bUseAssistant)); }));
-		Cell(Cands, 5, Row, Input(OfferKey, Dollars(E.expectedWage), 60.f));
-		Cell(Cands, 6, Row, Button(TEXT("Hire ") + TimeCost("hire"), [this, Id, Pid, OfferKey]() { Run(Sim()->hire(Id, Pid, InputNumber(OfferKey))); }));
+		Cell(Cands, 4, Row, Text(FString::Printf(TEXT("%d notes%s%s"), static_cast<int32>(E.notes.size()), E.referencesChecked ? TEXT(", refs") : TEXT(""),
+			E.backgroundChecked ? (E.redFlag ? TEXT(", RED FLAG") : TEXT(", clean")) : TEXT("")), 10, false, E.redFlag && E.backgroundChecked ? ColBad : ColDim));
+		Cell(Cands, 5, Row, Text(E.lastAnswer.empty() ? FString(TEXT("-")) : S(E.lastAnswer), 10, false, ColDim));
+		Cell(Cands, 6, Row, PrimaryButton(TEXT("Open file: interview and offer"), [this, Pid]()
+		{
+			PersonFile = Pid;
+			bNeedsRebuild = true;
+		}));
+		(void)OfferKey;
+		(void)Id;
 	}
 	if (Row == 0)
 	{

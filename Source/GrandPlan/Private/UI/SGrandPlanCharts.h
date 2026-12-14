@@ -224,3 +224,26 @@ private:
 	int32 Columns = 24;
 	FLinearColor Color;
 };
+
+/** What the player knows about a 0..1 trait: a shaded range, narrowing as they learn more. */
+class SGrandPlanRangeBar : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanRangeBar) : _Lo(0.f), _Hi(1.f), _Width(160.f), _Color(FLinearColor(0.36f, 0.55f, 1.f)) {}
+		SLATE_ARGUMENT(float, Lo)
+		SLATE_ARGUMENT(float, Hi)
+		SLATE_ARGUMENT(float, Width)
+		SLATE_ARGUMENT(FLinearColor, Color)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	float Lo = 0.f;
+	float Hi = 1.f;
+	float Width = 160.f;
+	FLinearColor Color;
+};

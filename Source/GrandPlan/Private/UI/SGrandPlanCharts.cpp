@@ -626,3 +626,36 @@ int32 SGrandPlanHeatmap::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	}
 	return LayerId + 1;
 }
+
+// ---- Range bar ------------------------------------------------------------------------------
+
+void SGrandPlanRangeBar::Construct(const FArguments& InArgs)
+{
+	Lo = FMath::Clamp(InArgs._Lo, 0.f, 1.f);
+	Hi = FMath::Clamp(InArgs._Hi, Lo, 1.f);
+	Width = InArgs._Width;
+	Color = InArgs._Color;
+}
+
+FVector2D SGrandPlanRangeBar::ComputeDesiredSize(float) const
+{
+	return FVector2D(Width, 10.0);
+}
+
+int32 SGrandPlanRangeBar::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, 2.f, Size.X, Size.Y - 4.f), ChartRounded(), ESlateDrawEffect::None,
+		FLinearColor(1.f, 1.f, 1.f, 0.07f));
+	for (int32 T = 1; T < 4; ++T)
+	{
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, Size.X * T / 4.f, 0.f, 1.f, Size.Y), ChartFill(), ESlateDrawEffect::None,
+			FLinearColor(1.f, 1.f, 1.f, 0.1f));
+	}
+	// Narrow ranges read as solid knowledge; wide ones stay faint.
+	const float Known = 1.f - (Hi - Lo);
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, Size.X * Lo, 1.f, FMath::Max(Size.X * (Hi - Lo), 3.f), Size.Y - 2.f), ChartRounded(),
+		ESlateDrawEffect::None, Color.CopyWithNewOpacity(0.25f + 0.75f * Known));
+	return LayerId + 2;
+}

@@ -91,9 +91,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarket()
 		const double Trend = St.revenuePrev30 > 0 ? static_cast<double>(St.revenue30) / static_cast<double>(St.revenuePrev30) - 1.0 : 0.0;
 		const double Typical = Def.typicalRevenue / 365.0;
 		TSharedRef<SHorizontalBox> NameCell = HBox();
-		NameCell->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))
+		NameCell->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
 		[
-			SNew(SBox).WidthOverride(9.f).HeightOverride(9.f)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(GPStyle::TypeColor(St.type))]
+			SNew(SGrandPlanTypeIcon).TypeId(S(Def.id)).Size(26.f).Color(GPStyle::TypeColor(St.type))
 		];
 		NameCell->AddSlot().AutoWidth().VAlign(VAlign_Center)[TextLabel(S(Def.name), 11, true, FLinearColor::White)];
 		Cell(Grid, 0, RowIndex, NameCell);
@@ -266,9 +266,15 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 		Cur = HBox();
 		const gp::Business& B = *E.B;
 		const gp::Id Bid = B.id;
-		TSharedRef<SVerticalBox> NameCell = Column();
-		NameCell->AddSlot().AutoHeight()[TextLabel(S(B.name), 11, true, B.playerOwned ? GPStyle::Accent : FLinearColor::White)];
-		NameCell->AddSlot().AutoHeight()[TextLabel(S(D.types[static_cast<size_t>(B.type)].name), 9, false, GPStyle::TypeColor(B.type))];
+		TSharedRef<SVerticalBox> NameText = Column();
+		NameText->AddSlot().AutoHeight()[TextLabel(S(B.name), 11, true, B.playerOwned ? GPStyle::Accent : FLinearColor::White)];
+		NameText->AddSlot().AutoHeight()[TextLabel(S(D.types[static_cast<size_t>(B.type)].name), 9, false, GPStyle::TypeColor(B.type))];
+		TSharedRef<SHorizontalBox> NameCell = HBox();
+		NameCell->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
+		[
+			SNew(SGrandPlanTypeIcon).TypeId(S(D.types[static_cast<size_t>(B.type)].id)).Size(28.f).Color(GPStyle::TypeColor(B.type))
+		];
+		NameCell->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[NameText];
 		DCell(0, RowIndex, NameCell);
 		DCell(1, RowIndex, TextLabel(S(D.districts[static_cast<size_t>(B.district)].name), 10, false, GPStyle::Muted));
 		DCell(2, RowIndex, TextLabel(Age(E.Card_.ageDays), 10, false, GPStyle::Muted));
@@ -322,18 +328,41 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 TSharedRef<SWidget> SGrandPlanRoot::BuildScoutReport(const gp::Business& B, const gp::ScoutReport& Report) const
 {
 	gp::World* W = Sim();
-	const int32 DaysOld = W ? W->today() - Report.day : 0;
-	const double Margin = Report.revenue30 > 0 ? static_cast<double>(Report.profit30) / static_cast<double>(Report.revenue30) : 0.0;
+	const gp::GameData& D = W->data;
+	const gp::BusinessTypeDef& T = D.types[static_cast<size_t>(B.type)];
+	const int32 DaysOld = W->today() - Report.day;
+	auto Word = [](double V, const TCHAR* Low, const TCHAR* Mid, const TCHAR* High) { return FString(V < 0.4 ? Low : (V < 0.7 ? Mid : High)); };
 	TArray<TSharedRef<SWidget>> Tiles;
-	Tiles.Add(Tile(TEXT("Sales, 30 days"), MS(Report.revenue30), FString::Printf(TEXT("%s a day"), *MS(Report.revenue30 / 30))));
-	Tiles.Add(Tile(TEXT("Profit, 30 days"), MS(Report.profit30), Pct(Margin) + TEXT(" margin"), GPStyle::Muted, Report.profit30 >= 0 ? GPStyle::Good : GPStyle::Bad));
-	Tiles.Add(Tile(TEXT("Cash / debt"), MS(Report.cash) + TEXT(" / ") + MS(Report.debt), Report.cash < 0 ? FString(TEXT("overdrawn")) : FString(), GPStyle::Bad));
-	Tiles.Add(Tile(TEXT("Staff"), FString::FromInt(Report.staff), FString::Printf(TEXT("avg $%.2f/h"), Report.avgWage)));
+	Tiles.Add(Tile(FString::Printf(TEXT("Customers at %s"), *HourText(Report.visitHour)), FString::Printf(TEXT("~%.0f an hour"), Report.customersPerHour),
+		Report.gaveUp > 0.05 ? FString::Printf(TEXT("%s gave up in the queue"), *Pct(Report.gaveUp)) : FString(TEXT("no one left the queue")),
+		Report.gaveUp > 0.05 ? GPStyle::Warn : GPStyle::Muted));
+	Tiles.Add(Tile(TEXT("Staff on the floor"), FString::FromInt(Report.staffSeen), Report.hiring ? FString(TEXT("help-wanted sign in the window")) : FString()));
+	Tiles.Add(Tile(TEXT("Service"), Word(Report.serviceSeen, TEXT("Slow, careless"), TEXT("Fine"), TEXT("Sharp and friendly")), TEXT("your impression")));
+	Tiles.Add(Tile(TEXT("Place and products"), Word(Report.qualitySeen, TEXT("Tired"), TEXT("Decent"), TEXT("Impressive")),
+		Report.kitTier >= 3 ? FString(TEXT("premium equipment")) : (Report.kitTier <= 1 ? FString(TEXT("basic equipment")) : FString(TEXT("standard equipment")))));
 	TSharedRef<SVerticalBox> Box = Column();
 	Add(Box, TileRow(Tiles), 0.f);
-	const FString Style = S(gp::aiStyleName(static_cast<gp::AiStyle>(Report.style)));
-	Add(Box, Para(FString::Printf(TEXT("Owner style: %s. Equipment tier %d, quality %.0f, service %.0f. %s of customers were turned away by queues. Scouted %s%s."),
-		*Style, Report.kitTier, Report.quality * 100.0, Report.service * 100.0, *Pct(Report.lostRatio), *S(gp::formatDay(Report.day)),
+
+	// Prices on the board, next to the city average.
+	TSharedRef<SGridPanel> Prices = SNew(SGridPanel);
+	HeaderRow(Prices, {TEXT("On the menu"), TEXT("Their price"), TEXT("City average"), TEXT("")});
+	int32 Row = 0;
+	for (int32 P = 0; P < static_cast<int32>(Report.prices.size()) && P < static_cast<int32>(T.products.size()); ++P)
+	{
+		const double Theirs = Report.prices[static_cast<size_t>(P)];
+		const double Avg = W->marketPrice(B.type, P);
+		const double Diff = Avg > 0 ? Theirs / Avg - 1.0 : 0.0;
+		++Row;
+		Cell(Prices, 0, Row, TextLabel(S(T.products[static_cast<size_t>(P)].name), 10));
+		Cell(Prices, 1, Row, TextLabel(FString::Printf(TEXT("$%.2f"), Theirs), 10, true));
+		Cell(Prices, 2, Row, TextLabel(FString::Printf(TEXT("$%.2f"), Avg), 10, false, GPStyle::Muted));
+		Cell(Prices, 3, Row, TextLabel(FMath::Abs(Diff) < 0.02 ? FString(TEXT("about average")) : SignedPct(Diff), 10, false,
+			Diff > 0.02 ? GPStyle::Warn : (Diff < -0.02 ? GPStyle::Good : GPStyle::Muted)));
+	}
+	Add(Box, Prices, 10.f);
+	const int32 Wd = gp::weekdayOf(W->today());
+	Add(Box, Para(FString::Printf(TEXT("Open %s to %s today. Visited %s%s. You only see what a customer sees: their books stay private."),
+		*HourText(Report.openHour[static_cast<size_t>(Wd)]), *HourText(Report.closeHour[static_cast<size_t>(Wd)]), *S(gp::formatDay(Report.day)),
 		DaysOld > 0 ? *FString::Printf(TEXT(" (%d days ago)"), DaysOld) : TEXT(" (today)")), GPStyle::Muted, 10), 8.f);
 	if (B.askingPrice > 0)
 	{

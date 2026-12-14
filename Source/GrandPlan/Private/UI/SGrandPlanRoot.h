@@ -72,6 +72,11 @@ private:
 	TSharedRef<SWidget> BuildDirectory();
 	TSharedRef<SWidget> BuildEconomy();
 	TSharedRef<SWidget> BuildScoutReport(const gp::Business& B, const gp::ScoutReport& Report) const;
+	// People (SGrandPlanPeopleScreens.cpp)
+	TSharedRef<SWidget> BuildPersonFile();
+	TSharedRef<SWidget> BuildTermsEditor(const FString& Prefix, const gp::JobTerms& Defaults);
+	TSharedRef<SWidget> BuildShiftPlanner(const gp::Business& B);
+	gp::JobTerms ReadTerms(const FString& Prefix, const gp::JobTerms& Defaults) const;
 
 	// Helpers
 	gp::World* Sim() const;
@@ -91,6 +96,9 @@ private:
 	TSharedPtr<SBox> ContentArea;
 	TSharedPtr<SBox> SideArea;
 	TSharedPtr<SBox> MenuArea;
+	TSharedPtr<SBox> PopupArea;
+	gp::Id PersonFile = gp::kNoId;  // the person whose file is open in the popup
+	int32 OwnerRolePick = 0;        // role chosen for the owner's next shift
 	EGrandPlanScreen Screen = EGrandPlanScreen::Briefing;
 	gp::Id SelectedBusiness = gp::kNoId;
 	TMap<FString, FString> Inputs;
