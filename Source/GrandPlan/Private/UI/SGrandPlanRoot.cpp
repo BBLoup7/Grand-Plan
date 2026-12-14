@@ -2621,9 +2621,19 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 	gp::World* W = Sim();
 	const gp::GameData& D = W->data;
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("City plan"), TEXT("Calder, lot by lot. Zoning decides what can go where; more homes nearby means more customers.")), 4.f);
+	Add(Box, Heading(TEXT("City plan"), TEXT("Pick what you want to open and the map lights up the places that fit.")), 4.f);
 
 	const int32 SelLot = Inputs.Contains(TEXT("city_lot")) ? FCString::Atoi(*Inputs.FindRef(TEXT("city_lot"))) : -1;
+	const int32 NumTypes = static_cast<int32>(D.types.size());
+	const int32 FindType = Inputs.Contains(TEXT("city_find")) ? FMath::Clamp(FCString::Atoi(*Inputs.FindRef(TEXT("city_find"))), -1, NumTypes - 1) : -1;
+	TSet<int32> FitSpaces;
+	if (FindType >= 0)
+	{
+		for (const gp::Id Sid : W->vacantSpacesFor(FindType))
+		{
+			FitSpaces.Add(static_cast<int32>(Sid));
+		}
+	}
 	const int32 Zoom = Inputs.Contains(TEXT("city_zoom")) ? FCString::Atoi(*Inputs.FindRef(TEXT("city_zoom"))) : 2;
 	const float CellPx = Zoom <= 1 ? 12.f : (Zoom == 2 ? 18.f : 28.f);
 
@@ -2647,16 +2657,23 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 		for (const gp::Id Sid : L.units)
 		{
 			const gp::Space& Sp = W->spaces[static_cast<size_t>(Sid)];
-			FLinearColor C(0.30f, 0.32f, 0.36f, 1.f);
+			// Three unit colours only: empty, someone else's business, yours.
+			FLinearColor C(0.08f, 0.09f, 0.11f, 1.f);
 			if (Sp.tenant != gp::kNoId)
 			{
 				const gp::Business& T = W->businesses[static_cast<size_t>(Sp.tenant)];
-				C = GPStyle::TypeColor(T.type);
+				C = T.playerOwned ? GPStyle::Good : (FindType >= 0 && T.type == FindType ? FLinearColor(0.85f, 0.35f, 0.32f, 1.f) : FLinearColor(0.52f, 0.57f, 0.65f, 1.f));
 				Ml.bMyBusiness = Ml.bMyBusiness || T.playerOwned;
+			}
+			else if (FitSpaces.Contains(static_cast<int32>(Sid)))
+			{
+				C = GPStyle::Accent;
+				Ml.bMatch = true;
 			}
 			Ml.Units.Add(C);
 			Ml.UnitBuilding.Add(Sp.readyDay > W->today());
 		}
+		Ml.bDim = FindType >= 0 && !Ml.bMatch && !Ml.bMyBusiness && L.zone != gp::Zone::Residential;
 		MapLots.Add(Ml);
 	}
 	TArray<FGrandPlanMapDistrict> Names;
@@ -2675,13 +2692,98 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 	{
 		Legend->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Pill(Label, C)];
 	};
-	LegendPill(TEXT("Homes (brighter = denser)"), FLinearColor(0.75f, 0.55f, 0.38f, 1.f));
-	LegendPill(TEXT("Commercial"), FLinearColor(0.40f, 0.60f, 0.95f, 1.f));
-	LegendPill(TEXT("Mixed-use: shops under apartments"), FLinearColor(0.70f, 0.52f, 0.95f, 1.f));
-	LegendPill(TEXT("Industrial"), FLinearColor(0.85f, 0.80f, 0.40f, 1.f));
-	LegendPill(TEXT("Park"), FLinearColor(0.40f, 0.80f, 0.45f, 1.f));
-	LegendPill(TEXT("Grey unit = vacant, amber = being built"), GPStyle::Muted);
-	LegendPill(TEXT("White edge = yours, green edge = your business, $ = for sale"), FLinearColor::White);
+	LegendPill(TEXT("Homes"), FLinearColor(0.62f, 0.50f, 0.38f, 1.f));
+	LegendPill(TEXT("Shop street"), FLinearColor(0.35f, 0.50f, 0.75f, 1.f));
+	LegendPill(TEXT("Warehouses"), FLinearColor(0.60f, 0.58f, 0.45f, 1.f));
+	LegendPill(TEXT("Park"), FLinearColor(0.35f, 0.65f, 0.40f, 1.f));
+	LegendPill(TEXT("Yours"), GPStyle::Good);
+	LegendPill(TEXT("Other business"), FLinearColor(0.52f, 0.57f, 0.65f, 1.f));
+	if (FindType >= 0)
+	{
+		LegendPill(TEXT("Fits you"), GPStyle::Accent);
+		LegendPill(TEXT("Competitor"), FLinearColor(0.85f, 0.35f, 0.32f, 1.f));
+	}
+	LegendPill(TEXT("$ for sale"), GPStyle::Warn);
+
+	// "What do you want to open?" picker: the simplest way in.
+	TSharedRef<SHorizontalBox> FindRow = HBox();
+	AddRow(FindRow, Text(TEXT("Find a place for"), 12, true), 8.f);
+	auto SetFind = [this](int32 T) { Inputs.Add(TEXT("city_find"), FString::FromInt(T)); Inputs.Remove(TEXT("city_lot")); bNeedsRebuild = true; };
+	const int32 PrevType = FindType < 0 ? NumTypes - 1 : (FindType + NumTypes - 1) % NumTypes;
+	const int32 NextType = FindType < 0 ? 0 : (FindType + 1) % NumTypes;
+	AddRow(FindRow, Btn(TEXT("<"), [SetFind, PrevType]() { SetFind(PrevType); }, GPStyle::EButton::Ghost), 4.f);
+	AddRow(FindRow, SNew(SBox).WidthOverride(190.f).HAlign(HAlign_Center)[Text(FindType >= 0 ? S(D.types[static_cast<size_t>(FindType)].name) : FString(TEXT("anything (show all)")), 12, true,
+		FindType >= 0 ? FLinearColor::White : ColDim)], 4.f);
+	AddRow(FindRow, Btn(TEXT(">"), [SetFind, NextType]() { SetFind(NextType); }, GPStyle::EButton::Ghost), 12.f);
+	if (FindType >= 0)
+	{
+		AddRow(FindRow, Btn(TEXT("Show everything"), [SetFind]() { SetFind(-1); }, GPStyle::EButton::Ghost), 12.f);
+		AddRow(FindRow, Text(FString::Printf(TEXT("%d empty places fit"), FitSpaces.Num()), 11, false, FitSpaces.Num() > 0 ? ColGood : ColWarn), 0.f);
+	}
+	Add(Box, Panel(FindRow), 8.f);
+
+	// Best spots for the chosen type, as short cards.
+	if (FindType >= 0 && FitSpaces.Num() > 0)
+	{
+		struct FSpot { gp::Id Space; double Score; int32 Rivals; double Homes; gp::Money Rent; bool bReady; };
+		TArray<FSpot> Spots;
+		TArray<int32> RivalsIn;
+		RivalsIn.Init(0, static_cast<int32>(D.districts.size()));
+		for (const gp::Business& Ob : W->businesses)
+		{
+			if (Ob.type == FindType && (Ob.state == gp::BizState::Open || Ob.state == gp::BizState::Setup))
+			{
+				RivalsIn[Ob.district] += 1;
+			}
+		}
+		for (const int32 Sid : FitSpaces)
+		{
+			const gp::Space& Sp = W->spaces[static_cast<size_t>(Sid)];
+			const gp::DistrictDef& Dd = D.districts[static_cast<size_t>(Sp.district)];
+			FSpot Spot;
+			Spot.Space = Sid;
+			Spot.Rivals = RivalsIn[Sp.district];
+			Spot.Homes = Dd.residents;
+			Spot.Rent = gp::toCents((Sp.rentPerSqftYear + D.economy.camPerSqftYear) * Sp.sqft / 12.0);
+			Spot.bReady = Sp.fittedType == FindType;
+			Spot.Score = (Dd.residents + Dd.jobs * 0.5) / (1.0 + Spot.Rivals) / FMath::Max(500.0, gp::toDollars(Spot.Rent)) * (Spot.bReady ? 1.3 : 1.0);
+			Spots.Add(Spot);
+		}
+		Spots.Sort([](const FSpot& A, const FSpot& B) { return A.Score > B.Score; });
+		TSharedRef<SWrapBox> Cards = SNew(SWrapBox).UseAllottedSize(true);
+		for (int32 Si = 0; Si < FMath::Min(6, Spots.Num()); ++Si)
+		{
+			const FSpot& Spot = Spots[Si];
+			const gp::Space& Sp = W->spaces[static_cast<size_t>(Spot.Space)];
+			const gp::Id SpaceId = Spot.Space;
+			const int32 SpotDistrict = Sp.district;
+			const int32 SpotLot = static_cast<int32>(Sp.lot);
+			TSharedRef<SVerticalBox> CardBox = Column();
+			Add(CardBox, Text(S(D.districts[static_cast<size_t>(Sp.district)].name), 12, true, FLinearColor::White), 2.f);
+			Add(CardBox, Text(FString::Printf(TEXT("%s/month, %s sq ft"), *MS(Spot.Rent), *Num(Sp.sqft)), 11, false, ColText), 2.f);
+			Add(CardBox, Text(Spot.Rivals == 0 ? FString(TEXT("No competitor in the district")) : FString::Printf(TEXT("%d competitor%s in the district"), Spot.Rivals, Spot.Rivals == 1 ? TEXT("") : TEXT("s")),
+				10, false, Spot.Rivals == 0 ? ColGood : (Spot.Rivals >= 3 ? ColBad : ColDim)), 2.f);
+			Add(CardBox, Text(FString::Printf(TEXT("%s residents nearby"), *Num(Spot.Homes)), 10, false, ColDim), 4.f);
+			if (Spot.bReady)
+			{
+				Add(CardBox, Pill(TEXT("Equipment ready"), GPStyle::Good), 4.f);
+			}
+			TSharedRef<SHorizontalBox> CardActs = HBox();
+			AddRow(CardActs, Btn(TEXT("Open here"), [this, SpaceId, SpotDistrict, FindType]()
+			{
+				PlanType = FindType;
+				PlanDistrict = SpotDistrict;
+				PlanSpace = SpaceId;
+				SelectedBusiness = -2;
+				Screen = EGrandPlanScreen::Business;
+				bNeedsRebuild = true;
+			}, GPStyle::EButton::Primary), 4.f);
+			AddRow(CardActs, Btn(TEXT("Show"), [this, SpotLot]() { Inputs.Add(TEXT("city_lot"), FString::FromInt(SpotLot)); bNeedsRebuild = true; }, GPStyle::EButton::Ghost), 0.f);
+			Add(CardBox, CardActs, 0.f);
+			Cards->AddSlot().Padding(FMargin(0.f, 0.f, 8.f, 8.f))[SNew(SBox).WidthOverride(210.f)[Panel(CardBox)]];
+		}
+		Add(Box, Panel(Cards, TEXT("Best places to open"), TEXT("more people, fewer rivals, lower rent first")), 8.f);
+	}
 	TSharedRef<SHorizontalBox> ZoomRow = HBox();
 	AddRow(ZoomRow, Text(TEXT("Zoom"), 10, false, ColDim), 6.f);
 	for (int32 Z = 1; Z <= 3; ++Z)
@@ -2792,7 +2894,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 					Add(Unit, Text(Fitted, 10, false, ColDim), 4.f);
 					TSharedRef<SWrapBox> Acts = SNew(SWrapBox).UseAllottedSize(true);
 					// Plan a new business here: pick the first type the space fits.
-					int32 FirstFit = -1;
+					int32 FirstFit = FindType >= 0 && W->spaceFits(FindType, Sid) ? FindType : -1;
 					for (int32 T = 0; T < static_cast<int32>(D.types.size()) && FirstFit < 0; ++T)
 					{
 						if (W->spaceFits(T, Sid))
@@ -2802,7 +2904,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 					}
 					if (FirstFit >= 0)
 					{
-						Acts->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(TEXT("Plan a business here"), [this, Sid, FirstFit, LotDistrict = L.district]()
+						Acts->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(FirstFit == FindType ? TEXT("Open a ") + S(D.types[static_cast<size_t>(FirstFit)].name) + TEXT(" here") : FString(TEXT("Plan a business here")), [this, Sid, FirstFit, LotDistrict = L.district]()
 						{
 							PlanType = FirstFit;
 							PlanDistrict = LotDistrict;

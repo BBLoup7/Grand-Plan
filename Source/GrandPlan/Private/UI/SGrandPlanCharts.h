@@ -115,6 +115,8 @@ struct FGrandPlanLot
 	bool bMyBusiness = false;// one of your businesses is here
 	bool bForSale = false;
 	bool bSelected = false;
+	bool bDim = false;       // "find a place" mode: nothing here fits
+	bool bMatch = false;     // "find a place" mode: an empty unit here fits
 };
 
 /** The city plan: lots coloured by zoning, units by tenant, roads between blocks. Click a lot to pick it. */

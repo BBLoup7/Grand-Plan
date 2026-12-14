@@ -412,12 +412,13 @@ int32 SGrandPlanLotMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 	// Asphalt under everything; lots sit on top like city blocks.
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, 0.f, Size.X, Size.Y), ChartPanel(), ESlateDrawEffect::None,
 		FLinearColor(0.10f, 0.11f, 0.13f, 1.f));
+	// Four calm ground colours: homes, shops (commercial and mixed-use alike), industry, parks.
 	static const FLinearColor ZoneColors[] = {
-		FLinearColor(0.42f, 0.33f, 0.24f, 1.f), // residential
-		FLinearColor(0.20f, 0.34f, 0.55f, 1.f), // commercial
-		FLinearColor(0.38f, 0.28f, 0.52f, 1.f), // mixed-use
-		FLinearColor(0.42f, 0.40f, 0.22f, 1.f), // industrial
-		FLinearColor(0.18f, 0.42f, 0.22f, 1.f)  // park
+		FLinearColor(0.30f, 0.26f, 0.22f, 1.f), // residential
+		FLinearColor(0.17f, 0.24f, 0.36f, 1.f), // commercial
+		FLinearColor(0.17f, 0.24f, 0.36f, 1.f), // mixed-use
+		FLinearColor(0.26f, 0.25f, 0.20f, 1.f), // industrial
+		FLinearColor(0.15f, 0.30f, 0.18f, 1.f)  // park
 	};
 	const FSlateFontInfo Small = GPStyle::Font(FMath::Clamp(FMath::RoundToInt(Cell * 0.45f), 7, 11), true);
 	for (const FGrandPlanLot& L : Lots)
@@ -434,10 +435,24 @@ int32 SGrandPlanLotMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, X, Y, Cell, Cell), ChartRounded(), ESlateDrawEffect::None, Base);
 		// Units as small buildings along the lot.
 		const int32 N = L.Units.Num();
+		if (L.Zone == 0 && Cell >= 14.f)
+		{
+			// Rows of little houses, more of them where more people live.
+			const int32 Houses = FMath::Clamp(FMath::RoundToInt(1.f + L.Density * 3.f), 1, 4);
+			const float HS = Cell * 0.22f;
+			for (int32 Hh = 0; Hh < Houses; ++Hh)
+			{
+				const float HX = X + Cell * 0.14f + (Hh % 2) * Cell * 0.42f;
+				const float HY = Y + Cell * 0.14f + (Hh / 2) * Cell * 0.42f;
+				FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, HX, HY, HS, HS), ChartRounded(), ESlateDrawEffect::None,
+					FLinearColor(0.62f, 0.50f, 0.38f, 1.f));
+			}
+		}
 		if (N > 0)
 		{
 			const float Pad = FMath::Max(1.5f, Cell * 0.1f);
-			const int32 PerRow = N <= 2 ? N : 2;
+			// Industrial units are warehouses: one wide shed per row. Shops sit two to a row.
+			const int32 PerRow = L.Zone == 3 ? 1 : (N <= 2 ? N : 2);
 			const int32 RowsN = (N + PerRow - 1) / PerRow;
 			const float W = (Cell - Pad * (PerRow + 1)) / PerRow;
 			const float H = (Cell - Pad * (RowsN + 1)) / RowsN;
@@ -451,7 +466,17 @@ int32 SGrandPlanLotMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 					C = FLinearColor(0.85f, 0.65f, 0.2f, 0.55f);
 				}
 				FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, UX, UY, W, H), ChartRounded(), ESlateDrawEffect::None, C);
+				if (L.Zone == 3 && H >= 6.f)
+				{
+					// A roof ridge tells a warehouse from an empty shop unit.
+					FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 3, ChartRect(AllottedGeometry, UX, UY + H * 0.45f, W, FMath::Max(1.f, H * 0.12f)), ChartPanel(), ESlateDrawEffect::None,
+						FLinearColor(0.f, 0.f, 0.f, 0.35f));
+				}
 			}
+		}
+		if (L.bDim)
+		{
+			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 3, ChartRect(AllottedGeometry, X, Y, Cell, Cell), ChartRounded(), ESlateDrawEffect::None, FLinearColor(0.06f, 0.07f, 0.08f, 0.72f));
 		}
 		auto Outline = [&](const FLinearColor& C, float Thick, int32 Layer)
 		{
@@ -465,6 +490,10 @@ int32 SGrandPlanLotMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 		if (L.bMyBusiness)
 		{
 			Outline(GPStyle::Good, 2.f, LayerId + 3);
+		}
+		if (L.bMatch)
+		{
+			Outline(GPStyle::Warn, 2.5f, LayerId + 4);
 		}
 		if (L.bSelected)
 		{
