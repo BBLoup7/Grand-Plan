@@ -196,7 +196,9 @@ PublicCard World::publicCard(const Business& b) const {
     const double factor = est.range(0.78, 1.22);
     const double rev = toDollars(revenueBetween(b, 0, 30)) * factor;
     c.estRevenue30 = toCents(std::round(rev / 1000.0) * 1000.0);
-    c.rating = averageRating(b, c.reviews);
+    int recent = 0;
+    c.rating = averageRating(b, recent);
+    c.reviews = b.reviewCount;
     c.staff = static_cast<int>(b.staff.size());
     c.priceIndex = b.products.empty() ? 1.0 : sim::basketIndex(*this, b);
     c.ageDays = std::max(0, day - b.openedDay);

@@ -29,6 +29,7 @@ public:
             if (!b.playerOwned && b.state == BizState::Open) aiDecide(b);
         }
         maybeNewEntrants();
+        changeOwners();
         checkSolvency();
         generateCandidates();
         refreshLabourMarket();
@@ -422,6 +423,7 @@ private:
             r.stars = clampValue(static_cast<int>(std::lround(1.0 + 4.0 * clampValue((experience - 0.2) / 0.6, 0.0, 1.0))), 1, 5);
             r.text = reviewText(r.stars, ratio, fit, quality, lostStockShare);
             b.reviews.push_back(r);
+            ++b.reviewCount;
             if (b.playerOwned && r.stars == 5) world.unlock("five_star");
         }
         if (b.reviews.size() > 60) b.reviews.erase(b.reviews.begin(), b.reviews.begin() + static_cast<std::ptrdiff_t>(b.reviews.size() - 60));
@@ -694,10 +696,12 @@ private:
                 if (b.style == AiStyle::Cautious || b.style == AiStyle::QualityFocused) {
                     b.ads.push_back(AdCampaign{0, toCents(d.adChannels.empty() ? 40.0 : d.adChannels[0].minPerDay), today + 14});
                     if (playerNearby) world.addNews("Rivals", b.name + " in " + district + " is advertising with flyers.");
+                    else if (rng.chance(0.2)) world.addNews("Business", b.name + " in " + district + " started a flyer campaign.");
                 } else {
                     const double cut = b.style == AiStyle::Aggressive ? 0.05 : 0.03;
                     for (ProductState& ps : b.products) ps.price = std::round(ps.price * (1.0 - cut) * 100.0) / 100.0;
                     if (playerNearby) world.addNews("Rivals", b.name + " in " + district + " cut prices by " + std::to_string(static_cast<int>(cut * 100)) + "%.");
+                    else if (rng.chance(0.3)) world.addNews("Business", b.name + " in " + district + " cut prices by " + std::to_string(static_cast<int>(cut * 100)) + "%.");
                 }
             } else {
                 trimStaff(b);
@@ -709,6 +713,7 @@ private:
         if (rev28 > 0 && rev7 > 1.08 * rev28 && lostRatio > 0.08) {
             for (ProductState& ps : b.products) ps.price = std::round(ps.price * 1.03 * 100.0) / 100.0;
             if (playerNearby) world.addNews("Rivals", b.name + " in " + district + " raised prices by 3%.");
+            else if (rng.chance(0.2)) world.addNews("Business", b.name + " in " + district + " is busy and raised prices by 3%.");
             b.lastAiMove = today;
             return;
         }
@@ -797,24 +802,31 @@ private:
     }
 
     void maybeNewEntrants() {
-        if (dayOfMonthOf(today) != 15) return;
+        // Entrepreneurs watch each market. Good sales and a confident economy bring new
+        // businesses; on average a couple open somewhere in the city every month.
+        const double conf = clampValue((world.macro.confidence - 85.0) / 15.0, 0.15, 1.4);
         for (size_t t = 0; t < d.types.size(); ++t) {
             double total = 0;
+            int days = 0;
             int count = 0;
             for (const Business& b : world.businesses) {
-                if (b.type != static_cast<int>(t) || b.state != BizState::Open || b.history.size() < 30) continue;
-                for (size_t i = b.history.size() - 30; i < b.history.size(); ++i) total += toDollars(b.history[i].revenue);
+                if (b.type != static_cast<int>(t) || b.state != BizState::Open || b.history.empty()) continue;
+                const size_t span = std::min<size_t>(30, b.history.size());
+                for (size_t i = b.history.size() - span; i < b.history.size(); ++i) total += toDollars(b.history[i].revenue);
+                days += static_cast<int>(span);
                 ++count;
             }
-            if (count == 0) continue;
-            const double avgDaily = total / 30.0 / count;
-            if (avgDaily < 1.15 * d.types[t].typicalRevenue / 365.0 || world.macro.confidence < 92.0 || !rng.chance(0.5)) continue;
+            if (count == 0 || days == 0) continue;
+            const double ratio = total / days / (d.types[t].typicalRevenue / 365.0);
+            const double monthly = clampValue(0.22 * ratio * ratio * ratio * conf, 0.0, 1.0);
+            if (!rng.chance(monthly / 30.0)) continue;
             std::vector<Id> free = world.vacantSpaces(d.types[t].spaceType);
             if (free.empty()) continue;
             const Id spaceId = free[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(free.size()) - 1))];
             const Id id = world.generateAiBusiness(rng, static_cast<int>(t), spaceId);
             Business& nb = world.businesses[static_cast<size_t>(id)];
             nb.openedDay = today;
+            nb.reviewCount = 0;
             for (size_t s = 0; s < d.segments.size(); ++s) nb.awareness[s] = 0.2;
             std::array<double, kHoursPerDay> shape{};
             int n = 0;
@@ -825,8 +837,55 @@ private:
             }
             for (int h = 0; h < kHoursPerDay; ++h) nb.expectedDemand[static_cast<size_t>(h)] = n > 0 ? shape[static_cast<size_t>(h)] / n * 0.6 : 0;
             world.setupAiOperations(nb, rng);
-            world.addNews("Openings", nb.name + " opens in " + d.districts[static_cast<size_t>(nb.district)].name + ".");
+            world.addNews("Openings", "New " + lower(d.types[t].name) + ": " + nb.name + " opens in " + d.districts[static_cast<size_t>(nb.district)].name + ".");
         }
+    }
+
+    static std::string lower(const std::string& text) {
+        std::string out = text;
+        if (!out.empty() && out[0] >= 'A' && out[0] <= 'Z') out[0] = static_cast<char>(out[0] - 'A' + 'a');
+        return out;
+    }
+
+    // Owners retire, give up on losing businesses, or sell to someone new.
+    void changeOwners() {
+        const size_t count = world.businesses.size();
+        for (size_t i = 0; i < count; ++i) {
+            Business& b = world.businesses[i];
+            if (b.playerOwned || b.state != BizState::Open || b.history.size() < 30) continue;
+            const std::string& district = d.districts[static_cast<size_t>(b.district)].name;
+            Money profit60 = 0;
+            const size_t span = std::min<size_t>(60, b.history.size());
+            for (size_t k = b.history.size() - span; k < b.history.size(); ++k) profit60 += b.history[k].profit;
+            if ((profit60 < 0 && span >= 55 && rng.chance(1.0 / 200.0)) || rng.chance(1.0 / 9000.0)) {
+                closeBusiness(b, profit60 < 0 ? b.name + " in " + district + " closed its doors after months of losses."
+                                              : b.name + " in " + district + " closed: the owner is retiring.");
+                continue;
+            }
+            if (b.askingPrice <= 0) {
+                if (rng.chance(1.0 / 2500.0)) {
+                    const double annualProfit = std::max(toDollars(profit60) * 6.0, 0.06 * d.types[static_cast<size_t>(b.type)].typicalRevenue);
+                    b.askingPrice = toCents(std::round(annualProfit * rng.range(2.2, 3.2) / 1000.0) * 1000.0);
+                    b.listedDay = today;
+                    world.addNews("Deals", b.name + " in " + district + " is up for sale, asking " + formatMoneyShort(b.askingPrice) + ".");
+                }
+            } else if (b.listedDay >= 0 && rng.chance(1.0 / 75.0)) {
+                b.askingPrice = 0;
+                b.listedDay = -1;
+                b.style = static_cast<AiStyle>(rng.rangeInt(0, 3));
+                b.lastAiMove = today;
+                world.addNews("Deals", b.name + " in " + district + " was bought by a new owner.");
+            } else if (b.listedDay >= 0 && today - b.listedDay > 240) {
+                b.askingPrice = 0;
+                b.listedDay = -1;
+                world.addNews("Deals", b.name + " is no longer for sale.");
+            }
+        }
+    }
+
+    void closeBusiness(Business& b, const std::string& headline) {
+        endBusiness(b);
+        world.addNews("Closures", headline);
     }
 
     // ---- Solvency and bankruptcy --------------------------------------------------------
@@ -854,6 +913,19 @@ private:
     }
 
     void goBankrupt(Business& b) {
+        endBusiness(b);
+        world.addNews("Closures", b.name + " in " + d.districts[static_cast<size_t>(b.district)].name + " has gone bankrupt.");
+        if (b.playerOwned) {
+            world.player.creditScore = std::max(300, world.player.creditScore - 150);
+            world.player.reputation = std::max(0.0, world.player.reputation - 0.15);
+            world.addInbox("note", b.name + " went bankrupt",
+                           "The business closed. Guaranteed loans are now your personal debt and your credit score fell sharply. "
+                           "You can start again.",
+                           {}, 0, today);
+        }
+    }
+
+    void endBusiness(Business& b) {
         b.state = BizState::Bankrupt;
         b.closedDay = today;
         b.askingPrice = 0;
@@ -865,7 +937,6 @@ private:
         b.staff.clear();
         world.spaces[static_cast<size_t>(b.space)].tenant = kNoId;
         world.spaces[static_cast<size_t>(b.space)].lastType = b.type;
-        world.addNews("Closures", b.name + " in " + d.districts[static_cast<size_t>(b.district)].name + " has gone bankrupt.");
         for (Loan& l : world.loans) {
             if (l.closed || l.borrowerBusiness != b.id) continue;
             if (b.playerOwned && l.guaranteed && l.balance > 0) {
@@ -876,14 +947,6 @@ private:
             } else {
                 l.closed = true;
             }
-        }
-        if (b.playerOwned) {
-            world.player.creditScore = std::max(300, world.player.creditScore - 150);
-            world.player.reputation = std::max(0.0, world.player.reputation - 0.15);
-            world.addInbox("note", b.name + " went bankrupt",
-                           "The business closed. Guaranteed loans are now your personal debt and your credit score fell sharply. "
-                           "You can start again.",
-                           {}, 0, today);
         }
     }
 

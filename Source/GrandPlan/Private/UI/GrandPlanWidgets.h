@@ -28,7 +28,7 @@ namespace GPUI
 	inline FString Pct(double Value) { return FString::Printf(TEXT("%.0f%%"), Value * 100.0); }
 	inline FString Pct1(double Value) { return FString::Printf(TEXT("%.1f%%"), Value * 100.0); }
 	inline FString SignedPct(double Value) { return FString::Printf(TEXT("%+.1f%%"), Value * 100.0); }
-	inline FString Num(double Value) { return FString::Printf(TEXT("%.0f"), Value); }
+	inline FString Num(double Value) { return FText::AsNumber(static_cast<int64>(FMath::RoundToDouble(Value))).ToString(); }
 	inline FString Dollars(double Value) { return FString::Printf(TEXT("%.2f"), Value); }
 	inline FString HourText(int32 Hour) { return FString::Printf(TEXT("%02d:00"), Hour); }
 

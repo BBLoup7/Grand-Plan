@@ -11,12 +11,12 @@ cafe,tea,Tea,0.40,3.50,0,1,0,2,0.10,1.1
 cafe,pastry,Pastry,1.40,3.95,1,1,2,1,0.35,1.2
 cafe,sandwich,Sandwich,3.60,9.50,1,1,3,3,0.15,1.0
 cafe,bottled_drink,Bottled drink,1.00,2.75,1,1,180,0.5,0.10,1.3
-store,snacks,Snacks,1.65,2.49,1,1,120,0.3,0.45,1.3
-store,cold_drinks,Cold drinks,1.35,2.29,1,1,180,0.3,0.50,1.3
+store,snacks,Snacks,1.55,2.49,1,1,120,0.3,0.45,1.3
+store,cold_drinks,Cold drinks,1.25,2.29,1,1,180,0.3,0.50,1.3
 store,dairy,Milk and dairy,2.90,4.29,1,1,10,0.3,0.25,1.0
-store,household,Household goods,4.60,6.99,1,1,365,0.3,0.15,1.1
+store,household,Household goods,4.30,6.99,1,1,365,0.3,0.15,1.1
 store,tobacco,Tobacco,9.20,11.50,1,1,365,0.5,0.15,0.6
-store,hot_food,Hot food,2.40,4.99,1,1,1,1.0,0.12,1.2
+store,hot_food,Hot food,2.10,4.99,1,1,1,1.0,0.12,1.2
 barber,haircut,Haircut,1.50,28.00,0,0,0,25,0.70,1.2
 barber,beard_trim,Beard trim,1.00,15.00,0,0,0,15,0.30,1.2
 barber,hot_shave,Hot towel shave,3.00,35.00,0,0,0,30,0.08,1.0

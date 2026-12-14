@@ -157,7 +157,7 @@ public:
         io(b.reputation); io(b.awareness); io(b.service); io(b.ledger); io(b.monthlyRent); io(b.kitCost); io(b.permits);
         io(b.ads); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
         io(b.booksDone); io(b.accountingService); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
-        io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.closedDay);
+        io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
     }
     void io(Player& p) {
         io(p.name); io(p.ledger); io(p.creditScore); io(p.reputation); io(p.minutesLeft); io(p.creditLine);

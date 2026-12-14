@@ -53,8 +53,11 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
     *this = World();
     data = gameData;
     seed = worldSeed;
-    day = firstDay;
-    startDay = firstDay;
+    // The city starts two months before the player arrives and runs on its own until then,
+    // so every business has a track record, reviews and news on the player's first day.
+    const Day warmup = 60;
+    day = firstDay - warmup;
+    startDay = day;
     if (data.types.empty() || data.districts.empty() || data.segments.empty()) {
         error = "Game data is empty";
         return false;
@@ -122,6 +125,7 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
         if (rng.chance(0.06)) {
             const double annualProfit = std::max(0.08 * data.types[static_cast<size_t>(b.type)].typicalRevenue, 10000.0);
             b.askingPrice = toCents(annualProfit * rng.range(2.2, 3.2) + toDollars(b.ledger.balance(Account::Inventory)));
+            b.listedDay = day;
         }
     }
 
@@ -138,6 +142,15 @@ bool World::create(const GameData& gameData, std::uint64_t worldSeed, Day firstD
     player.creditLine = line.id;
 
     initAchievements();
+    const int startScore = player.creditScore;
+    while (day < firstDay) runMidnight();
+    player = Player();
+    player.creditScore = startScore;
+    player.minutesLeft = data.economy.budgetMinutes;
+    player.creditLine = line.id;
+    for (Business& b : businesses) b.ownerShiftStart = b.ownerShiftEnd = -1;
+    inbox.clear();
+    briefing.clear();
     addNews("City", "Welcome to Calder. " + std::to_string(businesses.size()) + " businesses are trading across " +
                         std::to_string(data.districts.size()) + " districts.");
     briefing.push_back("Your first day. You have no money yet, a fair credit score and a " +
@@ -321,6 +334,7 @@ Id World::generateAiBusiness(Rng& rng, int type, Id spaceId) {
     }
     b.service = rng.range(0.6, 0.8);
     b.openedDay = day - rng.rangeInt(120, 3650);
+    b.reviewCount = rng.rangeInt(5, 30) + (day - b.openedDay) / rng.rangeInt(8, 25);
 
     space.tenant = b.id;
     space.lastType = type;
@@ -365,7 +379,11 @@ Id World::generateAiBusiness(Rng& rng, int type, Id spaceId) {
 void World::setupAiOperations(Business& b, Rng& rng) {
     const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
     const int role = data.roleIndex(t.staffRole);
-    const int headcount = std::max(2, (shiftsNeeded(b) + 4) / 5);
+    // Owners staff differently: cost-cutters run lean, quality-focused owners keep a spare.
+    int headcount = (shiftsNeeded(b) + 4) / 5 + rng.rangeInt(-1, 1);
+    if (b.style == AiStyle::CostCutter) --headcount;
+    if (b.style == AiStyle::QualityFocused) ++headcount;
+    headcount = std::max(2, headcount);
     for (int n = 0; n < headcount; ++n) {
         const Id pid = generatePerson(rng, role, 0.0);
         Employee& e = people[static_cast<size_t>(pid)];

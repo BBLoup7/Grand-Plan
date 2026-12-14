@@ -523,15 +523,17 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
 		return Box;
 	}
 	const int32 Free = W->assistantMinutesFree();
-	Add(Box, Panel(
-		SNew(SCheckBox)
+	TSharedRef<SVerticalBox> Assist = Column();
+	Add(Assist, SNew(SCheckBox)
 		.IsEnabled(Free > 0)
 		.IsChecked_Lambda([this]() { return bUseAssistant ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
 		.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { bUseAssistant = State == ECheckBoxState::Checked; bNeedsRebuild = true; })
 		[
-			Para(Free > 0 ? FString::Printf(TEXT("Give tasks to my assistant: 5 minutes each. %dh %02dm of their day left."), Free / 60, Free % 60)
-				: FString(TEXT("No assistant yet. Hire one on the Staff screen to turn hours of work into 5-minute requests.")), ColDim, 10)
-		], TEXT("Assistant")), 10.f);
+			TextLabel(TEXT("Give tasks to my assistant"), 10, true, Free > 0 ? GPStyle::Text : GPStyle::Faint)
+		], 0.f);
+	Add(Assist, Para(Free > 0 ? FString::Printf(TEXT("5 minutes of your time per task. %dh %02dm of their day left."), Free / 60, Free % 60)
+		: FString(TEXT("No assistant yet. Hire one on the Staff screen to turn hours of work into 5-minute requests.")), ColDim, 10), 4.f);
+	Add(Box, Panel(Assist, TEXT("Assistant")), 10.f);
 
 	TSharedRef<SVerticalBox> InboxBox = Column();
 	int32 Shown = 0;
@@ -1732,7 +1734,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 	Add(Box, Panel(MapBox), 10.f);
 
 	TSharedRef<SVerticalBox> Sale = Column();
-	TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
 	const TCHAR* Headers[] = {TEXT("Name"), TEXT("Type"), TEXT("District"), TEXT("Sales, last 30 days"), TEXT("Asking"), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
 	{

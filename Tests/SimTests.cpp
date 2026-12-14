@@ -2,6 +2,7 @@
 // CHECK records failures, and main returns non-zero if anything failed.
 #include "GrandPlanSim/World.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -261,7 +262,7 @@ void testPriceElasticity() {
     const int cafe = cheap.data.typeIndex("cafe");
     Id target = kNoId;
     for (const Business& b : cheap.businesses) {
-        if (b.type == cafe) {
+        if (b.type == cafe && b.state == BizState::Open) {
             target = b.id;
             break;
         }
@@ -285,7 +286,7 @@ void testStockoutsAreTracked() {
     const int cafe = w.data.typeIndex("cafe");
     Id target = kNoId;
     for (const Business& b : w.businesses) {
-        if (b.type == cafe) {
+        if (b.type == cafe && b.state == BizState::Open) {
             target = b.id;
             break;
         }
@@ -295,7 +296,9 @@ void testStockoutsAreTracked() {
         b.products[p].lots.clear();
         b.products[p].reorderPoint = 0;
         b.products[p].orderUpTo = 0;
+        b.products[p].onOrder = 0;
     }
+    w.orders.erase(std::remove_if(w.orders.begin(), w.orders.end(), [target](const Order& o) { return o.business == target; }), w.orders.end());
     w.runMidnight();
     const DayStats& st = w.businesses[static_cast<size_t>(target)].history.back();
     CHECK(st.lostStockUnits > 1);
@@ -418,7 +421,7 @@ void testPermitLapseClosesBusiness() {
     const int salon = w.data.typeIndex("salon");
     Id target = kNoId;
     for (const Business& b : w.businesses) {
-        if (b.type == salon) {
+        if (b.type == salon && b.state == BizState::Open) {
             target = b.id;
             break;
         }

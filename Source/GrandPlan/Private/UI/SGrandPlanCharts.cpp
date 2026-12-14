@@ -126,7 +126,14 @@ int32 SGrandPlanBarChart::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 		const int32 Every = Values.Num() <= 12 ? 1 : (Values.Num() <= 24 ? 3 : 5);
 		if (Labels.IsValidIndex(Index) && Index % Every == 0)
 		{
-			ChartText(OutDrawElements, LayerId + 2, AllottedGeometry, X, Size.Y - Bottom + 4.f, Labels[Index], Small, GPStyle::Faint);
+			// Cut the label to what fits in its slot so neighbours never overlap.
+			const int32 MaxChars = FMath::Max(2, FMath::FloorToInt(Slot * Every / 5.5f));
+			FString Label = Labels[Index];
+			if (Label.Len() > MaxChars)
+			{
+				Label = Label.Left(MaxChars - 1) + TEXT(".");
+			}
+			ChartText(OutDrawElements, LayerId + 2, AllottedGeometry, Left + Index * Slot, Size.Y - Bottom + 4.f, Label, Small, GPStyle::Faint);
 		}
 	}
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 3, ChartRect(AllottedGeometry, Left, ZeroY, PlotW, 1.f), ChartFill(), ESlateDrawEffect::None,

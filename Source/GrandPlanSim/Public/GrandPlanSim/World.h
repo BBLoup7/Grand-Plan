@@ -320,7 +320,9 @@ struct Business {
     Money taxCarry = 0;          // profit not yet taxed (negative = losses carried forward)
     Money profitAtLastTax = 0;   // lifetime profit when tax was last settled
     Id creditLine = kNoId;
-    Day closedDay = -1;          // when it went bankrupt
+    Day closedDay = -1;          // when it went bankrupt or closed
+    int reviewCount = 0;         // all reviews ever, including ones older than the kept list
+    Day listedDay = -1;          // when it was put up for sale
     bool openToday(int weekday, int hour) const {
         return hour >= openHour[static_cast<size_t>(weekday)] && hour < closeHour[static_cast<size_t>(weekday)];
     }

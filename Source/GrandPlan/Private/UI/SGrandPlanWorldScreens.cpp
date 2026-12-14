@@ -7,6 +7,7 @@
 #include "UI/GrandPlanWidgets.h"
 #include "UI/SGrandPlanCharts.h"
 
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SWrapBox.h"
 
 #include <algorithm>
@@ -79,7 +80,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarket()
 	Tiles.Add(Tile(TEXT("Consumer spending"), SignedPct(W->macro.spending - 1.0), TEXT("vs a normal year"), GPStyle::Muted, TrendColor(W->macro.spending - 1.0)));
 	Add(Box, TileRow(Tiles), 12.f);
 
-	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
+	TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
 	HeaderRow(Grid, {TEXT("Industry"), TEXT("Open"), TEXT("New / closed (90d)"), TEXT("Sales per business"), TEXT("30-day trend"), TEXT("Prices"),
 		TEXT("Rating"), TEXT("For sale"), TEXT("Follows economy"), TEXT("Your share"), TEXT("")});
 	int32 RowIndex = 0;
@@ -125,7 +126,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarket()
 	for (const gp::IndustryStats& St : All)
 	{
 		Values.Add(static_cast<float>(gp::toDollars(St.revenue30)));
-		Labels.Add(S(D.types[static_cast<size_t>(St.type)].name).Left(9));
+		Labels.Add(S(D.types[static_cast<size_t>(St.type)].name));
 	}
 	Add(Box, SNew(SGrandPlanBarChart).Values(Values).Labels(Labels).Title(TEXT("Market size: sales over the last 30 days")).ValuePrefix(TEXT("$")).Height(200.f), 10.f);
 	return Box;
@@ -217,6 +218,17 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 
 	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
 	HeaderRow(Grid, {TEXT("Business"), TEXT("District"), TEXT("Age"), TEXT("Staff"), TEXT("Prices"), TEXT("Rating"), TEXT("Sales, 30 days (est.)"), TEXT("Status"), TEXT("")});
+	// Fixed widths for every column but the name, so opening a scout report never shifts the table.
+	static const float ColW[9] = {0.f, 120.f, 70.f, 50.f, 80.f, 110.f, 150.f, 160.f, 110.f};
+	auto DCell = [&Grid](int32 Col, int32 Row, const TSharedRef<SWidget>& Widget)
+	{
+		if (Col == 0)
+		{
+			Cell(Grid, Col, Row, Widget);
+			return;
+		}
+		Cell(Grid, Col, Row, SNew(SBox).WidthOverride(ColW[Col])[Widget]);
+	};
 	int32 RowIndex = 0;
 	const int32 Limit = 80;
 	for (const FEntry& E : Entries)
@@ -231,21 +243,21 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 		TSharedRef<SVerticalBox> NameCell = Column();
 		NameCell->AddSlot().AutoHeight()[TextLabel(S(B.name), 11, true, B.playerOwned ? GPStyle::Accent : FLinearColor::White)];
 		NameCell->AddSlot().AutoHeight()[TextLabel(S(D.types[static_cast<size_t>(B.type)].name), 9, false, GPStyle::TypeColor(B.type))];
-		Cell(Grid, 0, RowIndex, NameCell);
-		Cell(Grid, 1, RowIndex, TextLabel(S(D.districts[static_cast<size_t>(B.district)].name), 10, false, GPStyle::Muted));
-		Cell(Grid, 2, RowIndex, TextLabel(Age(E.Card_.ageDays), 10, false, GPStyle::Muted));
-		Cell(Grid, 3, RowIndex, TextLabel(FString::FromInt(E.Card_.staff)));
-		Cell(Grid, 4, RowIndex, TextLabel(PriceLevel(E.Card_.priceIndex), 10, false, GPStyle::Muted));
-		Cell(Grid, 5, RowIndex, TextLabel(RatingText(E.Card_.rating, E.Card_.reviews), 10, false,
+		DCell(0, RowIndex, NameCell);
+		DCell(1, RowIndex, TextLabel(S(D.districts[static_cast<size_t>(B.district)].name), 10, false, GPStyle::Muted));
+		DCell(2, RowIndex, TextLabel(Age(E.Card_.ageDays), 10, false, GPStyle::Muted));
+		DCell(3, RowIndex, TextLabel(FString::FromInt(E.Card_.staff)));
+		DCell(4, RowIndex, TextLabel(PriceLevel(E.Card_.priceIndex), 10, false, GPStyle::Muted));
+		DCell(5, RowIndex, TextLabel(RatingText(E.Card_.rating, E.Card_.reviews), 10, false,
 			E.Card_.rating >= 4.0 ? GPStyle::Good : (E.Card_.rating > 0 && E.Card_.rating < 3.0 ? GPStyle::Bad : GPStyle::Text)));
-		Cell(Grid, 6, RowIndex, TextLabel(B.state == gp::BizState::Setup ? FString(TEXT("-")) : TEXT("~") + MS(E.Card_.estRevenue30)));
+		DCell(6, RowIndex, TextLabel(B.state == gp::BizState::Setup ? FString(TEXT("-")) : TEXT("~") + MS(E.Card_.estRevenue30)));
 		TSharedRef<SWidget> Status = B.playerOwned ? Pill(TEXT("Yours"), GPStyle::Accent)
 			: (B.state == gp::BizState::Setup ? Pill(TEXT("Opening soon"), GPStyle::Warn)
 				: (B.askingPrice > 0 ? Pill(TEXT("For sale ") + MS(B.askingPrice), GPStyle::Warn) : Pill(TEXT("Open"), GPStyle::Good)));
-		Cell(Grid, 7, RowIndex, Status);
+		DCell(7, RowIndex, Status);
 		const gp::ScoutReport* Report = W->scoutReport(Bid);
 		const bool bOpenRow = DirOpen == Bid;
-		Cell(Grid, 8, RowIndex, B.playerOwned ? TextLabel(TEXT("")) : Btn(Report ? (bOpenRow ? TEXT("Hide") : TEXT("Report")) : TEXT("Scout ") + TimeCost("scout_business", bUseAssistant),
+		DCell(8, RowIndex, B.playerOwned ? TextLabel(TEXT("")) : Btn(Report ? (bOpenRow ? TEXT("Hide") : TEXT("Report")) : TEXT("Scout ") + TimeCost("scout_business", bUseAssistant),
 			[this, Bid]()
 			{
 				gp::World* Wn = Sim();
@@ -268,7 +280,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 		if (bOpenRow && Report)
 		{
 			++RowIndex;
-			Grid->AddSlot(0, RowIndex).ColumnSpan(9).Padding(FMargin(10.f, 4.f, 10.f, 10.f))[BuildScoutReport(B, *Report)];
+			Grid->AddSlot(0, RowIndex).ColumnSpan(9).Padding(FMargin(10.f, 4.f, 10.f, 10.f))[SNew(SBox).MaxDesiredWidth(760.f)[BuildScoutReport(B, *Report)]];
 		}
 	}
 	if (Entries.empty())
@@ -334,18 +346,36 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildEconomy()
 	TArray<float> Unemployment;
 	TArray<float> Prime;
 	TArray<FString> Labels;
-	for (const gp::MacroPoint& P : H)
+	// Monthly history plus today's values, so the last point always matches the cards above.
+	std::vector<gp::MacroPoint> Points = H;
+	{
+		gp::MacroPoint Now;
+		Now.day = W->today();
+		Now.confidence = W->macro.confidence;
+		Now.spending = W->macro.spending;
+		Now.unemployment = W->macro.unemployment;
+		Now.primeRate = W->macro.primeRate;
+		if (Points.empty() || Points.back().day != Now.day)
+		{
+			Points.push_back(Now);
+		}
+		else
+		{
+			Points.back() = Now;
+		}
+	}
+	for (const gp::MacroPoint& P : Points)
 	{
 		Confidence.Add(static_cast<float>(P.confidence));
-		Spending.Add(static_cast<float>((P.spending - 1.0) * 100.0));
+		Spending.Add(static_cast<float>(P.spending * 100.0));
 		Unemployment.Add(static_cast<float>(P.unemployment * 100.0));
 		Prime.Add(static_cast<float>(P.primeRate * 100.0));
 		Labels.Add(S(gp::isoDay(P.day)).Left(7));
 	}
 	TArray<FGrandPlanSeries> Lead;
 	Lead.Add(FGrandPlanSeries{TEXT("Confidence (leads)"), Confidence, GPStyle::Accent});
-	Lead.Add(FGrandPlanSeries{TEXT("Spending (follows)"), Spending, GPStyle::Good});
-	Add(Box, SNew(SGrandPlanLineChart).Series(Lead).Labels(Labels).Title(TEXT("Confidence leads spending")).bNormalize(true).Height(220.f), 10.f);
+	Lead.Add(FGrandPlanSeries{TEXT("Spending index, 100 = normal (follows)"), Spending, GPStyle::Good});
+	Add(Box, SNew(SGrandPlanLineChart).Series(Lead).Labels(Labels).Title(TEXT("Confidence leads spending")).Height(220.f), 10.f);
 
 	TSharedRef<SHorizontalBox> Charts = HBox();
 	TArray<FGrandPlanSeries> Jobs;
