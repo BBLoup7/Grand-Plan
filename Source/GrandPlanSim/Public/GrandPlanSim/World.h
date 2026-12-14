@@ -125,6 +125,23 @@ struct AdCampaign {
     int channel = 0;
     Money perDay = 0;
     Day endDay = 0;        // last day the campaign runs (inclusive)
+    // Audience focus for channels you can target (bit masks): segments, age bands (young, middle, older), gender (men, women).
+    std::uint8_t segMask = 0xFF;
+    std::uint8_t ageMask = 7;
+    std::uint8_t genderMask = 3;
+};
+
+// How well an ad reaches this business's customers.
+struct AdReach {
+    double fit = 1.0;                              // age and gender match with the business's customers
+    double concentration = 1.0;                    // a narrow targeted audience gets more for the money
+    std::array<double, kMaxSegments> perHundred{}; // awareness gained per $100, by segment
+};
+
+struct FixtureState {
+    int fixture = 0;         // index into GameData::fixtures
+    double condition = 1.0;  // 0..1; effects scale with it
+    Day built = 0;
 };
 
 // Personality traits, 0..1. Hidden; interviews, checks and working together reveal them.
@@ -439,6 +456,10 @@ struct Business {
     Money kitCost = 0;           // book value at purchase, depreciated over 8 years
     std::vector<PermitState> permits;
     std::vector<AdCampaign> ads;
+    std::vector<FixtureState> fixtures;  // signs, displays, accessibility
+    double kitCondition = 1.0;   // equipment and decor wear: 1 new, 0 worn out
+    Day renovatedDay = -1000;
+    bool wearWarned = false;
     std::vector<DayStats> history;
     std::vector<Review> reviews;
     std::vector<Id> candidates;
@@ -578,7 +599,15 @@ public:
     CommandResult autoSchedule(Id business, bool viaAssistant = false);
     CommandResult setWage(Id employee, double wage);
     CommandResult workShift(Id business, int startHour, int endHour);
-    CommandResult startAdCampaign(Id business, int channel, double perDay, int days, bool viaAssistant = false);
+    CommandResult startAdCampaign(Id business, int channel, double perDay, int days, bool viaAssistant = false,
+                                  std::uint8_t segMask = 0xFF, std::uint8_t ageMask = 7, std::uint8_t genderMask = 3);
+    AdReach adReach(const Business& b, int channel, std::uint8_t segMask = 0xFF, std::uint8_t ageMask = 7, std::uint8_t genderMask = 3) const;
+    CommandResult buildFixture(Id business, int fixture, bool viaAssistant = false);
+    CommandResult repairFixture(Id business, int slot);
+    // full = false: repairs (+35% condition, 6% of the kit's cost); true: full renovation (like new, 30%, and a buzz).
+    CommandResult renovate(Id business, bool full, bool viaAssistant = false);
+    Money repairCost(const Business& b, bool full) const;
+    double fixtureDemandBoost(const Business& b) const;
     CommandResult renewPermit(Id business, int permitSlot, bool viaAssistant = false);
     CommandResult doBooks(Id business, bool viaAssistant = false);
     CommandResult setAccountingService(Id business, bool enabled);

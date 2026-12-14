@@ -102,6 +102,9 @@ void allocateHour(const World& world, int type, int dayKind, int hour, double mu
     const std::vector<double>& present = world.presence[static_cast<size_t>(dayKind)][static_cast<size_t>(hour)];
 
     std::vector<double> attract(openIdx.size(), 0.0);
+    // Signs, displays and accessibility bring in people who would otherwise pass by.
+    std::vector<double> boost(openIdx.size(), 1.0);
+    for (size_t i = 0; i < openIdx.size(); ++i) boost[i] = 1.0 + world.fixtureDemandBoost(world.businesses[static_cast<size_t>(openIdx[i])]);
     for (size_t s = 0; s < segCount; ++s) {
         const SegmentDef& seg = d.segments[s];
         const double rate = segmentRate(world, static_cast<int>(s), type) * hourShare * mult * scale;
@@ -115,7 +118,7 @@ void allocateHour(const World& world, int type, int dayKind, int hour, double mu
                 const double km = world.distanceKm(static_cast<int>(dist), b.district);
                 const double location = std::exp(-km / std::max(seg.travelKm, 0.1));
                 const double score = base[i][s] + seg.wLocation * location;
-                attract[i] = b.awareness[s] * std::exp(k * score);
+                attract[i] = b.awareness[s] * boost[i] * std::exp(k * score);
                 sum += attract[i];
             }
             for (size_t i = 0; i < openIdx.size(); ++i) {

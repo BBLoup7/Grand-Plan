@@ -1,5 +1,17 @@
-# Awareness gained per $100 at full affinity; affinity per segment.
-id,name,min_per_day,efficiency,students,families,office,tourists,wealthy
-flyers,Flyers,40,0.010,0.3,0.8,0.4,0.1,0.5
-radio,Radio,250,0.006,0.2,0.7,0.6,0.3,0.6
-social,Social media,80,0.012,1.0,0.5,0.8,0.6,0.3
+# Awareness gained per $100 at full affinity; affinity per segment. young/middle/older and men/women = who the channel reaches (shares).
+# targetable=1: you pick the audience (segments, ages, gender). kind groups channels on the marketing screen.
+id,name,kind,min_per_day,efficiency,students,families,office,tourists,wealthy,young,middle,older,men,women,targetable
+flyers,Door-to-door flyers,local,40,0.010,0.3,0.8,0.4,0.1,0.5,0.25,0.40,0.35,0.45,0.55,0
+newspaper,Calder Courier (newspaper),print,120,0.007,0.1,0.6,0.5,0.2,0.8,0.08,0.27,0.65,0.62,0.38,0
+magazine,Calder Living (magazine),print,150,0.007,0.1,0.5,0.4,0.3,1.0,0.15,0.45,0.40,0.30,0.70,0
+radio_talk,Radio: CKLD 680 News Talk,radio,250,0.006,0.1,0.6,0.7,0.2,0.7,0.10,0.35,0.55,0.65,0.35,0
+radio_hits,Radio: Hits 98.5,radio,250,0.007,0.6,0.7,0.6,0.3,0.4,0.50,0.40,0.10,0.42,0.58,0
+social,Social media,social,20,0.013,1.0,1.0,1.0,1.0,1.0,0.34,0.33,0.33,0.50,0.50,1
+search,Search ads,search,25,0.011,0.6,0.7,0.8,0.9,0.7,0.35,0.40,0.25,0.50,0.50,0
+influencer,Local influencer post,social,150,0.012,1.0,0.3,0.3,0.6,0.4,0.80,0.18,0.02,0.30,0.70,0
+billboard,Rented billboard,outdoor,180,0.006,0.6,0.7,0.8,0.8,0.5,0.30,0.40,0.30,0.52,0.48,0
+transit,Bus and transit ads,outdoor,90,0.007,1.0,0.5,0.9,0.6,0.1,0.50,0.35,0.15,0.48,0.52,0
+tv_news,TV: Calder 6 News,tv,700,0.0065,0.1,0.8,0.6,0.2,0.8,0.07,0.28,0.65,0.55,0.45,0
+tv_sports,TV: SportsNet Calder,tv,900,0.0065,0.5,0.6,0.7,0.3,0.6,0.35,0.48,0.17,0.78,0.22,0
+tv_family,TV: Family Channel,tv,600,0.0065,0.2,1.0,0.3,0.2,0.4,0.25,0.60,0.15,0.35,0.65,0
+tv_lifestyle,TV: Lifestyle HD,tv,650,0.0065,0.3,0.6,0.5,0.3,1.0,0.25,0.50,0.25,0.25,0.75,0

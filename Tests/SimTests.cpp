@@ -346,7 +346,7 @@ void testOrdering() {
     }
     Business& ob = w.businesses[static_cast<size_t>(open)];
     StockLot lot;
-    lot.qty = 50;
+    lot.qty = 5000;
     lot.expires = w.today() + 1;
     lot.unitCost = 2.9;
     ob.products[static_cast<size_t>(dairy)].lots.push_back(lot);
@@ -385,6 +385,45 @@ void testBooksByHand() {
     CHECK(w.fileBooks(id, 0, 0).ok);
     CHECK(b2.books.lastErrors > 0);
     CHECK(b2.ledger.balance(Account::Fees) > before);
+}
+
+void testMarketingAndWear() {
+    World w = newWorld(25);
+    const int nails = w.data.typeIndex("nails");
+    const Id id = w.startBusiness(nails, firstVacant(w, nails), 2, "Ad Nails").createdId;
+    const Business& b = w.businesses[static_cast<size_t>(id)];
+    int social = -1, sports = -1, paper = -1;
+    for (size_t c = 0; c < w.data.adChannels.size(); ++c) {
+        if (w.data.adChannels[c].id == "social") social = static_cast<int>(c);
+        if (w.data.adChannels[c].id == "tv_sports") sports = static_cast<int>(c);
+        if (w.data.adChannels[c].id == "newspaper") paper = static_cast<int>(c);
+    }
+    CHECK(social >= 0 && sports >= 0 && paper >= 0);
+    // A nail salon reaching women does better than one reaching men.
+    const AdReach women = w.adReach(b, social, 0xFF, 7, 2);
+    const AdReach men = w.adReach(b, social, 0xFF, 7, 1);
+    CHECK(women.fit > men.fit * 3);
+    CHECK(women.concentration > 1.0);
+    // Sports TV is mostly men: a poor fit for nails; a newspaper ignores any focus you pick.
+    CHECK(w.adReach(b, sports).fit < 0.8);
+    CHECK(std::abs(w.adReach(b, paper, 1, 1, 1).fit - w.adReach(b, paper).fit) < 1e-9);
+    CHECK(!w.startAdCampaign(id, social, 50, 7, false, 0, 7, 3).ok);
+    CHECK(w.startAdCampaign(id, social, 50, 7, false, 0x1F, 3, 2).ok);
+    // Signs and accessibility.
+    int ramp = -1;
+    for (size_t f = 0; f < w.data.fixtures.size(); ++f) if (w.data.fixtures[f].id == "access2") ramp = static_cast<int>(f);
+    CHECK(w.fixtureDemandBoost(b) == 0);
+    w.businesses[static_cast<size_t>(id)].ledger.post(w.today(), "test cash", {{Account::Cash, toCents(40000)}, {Account::OwnerEquity, -toCents(40000)}});
+    CHECK(w.buildFixture(id, ramp).ok);
+    CHECK(w.fixtureDemandBoost(w.businesses[static_cast<size_t>(id)]) > 0.04);
+    CHECK(!w.buildFixture(id, ramp).ok);
+    // Wear lowers quality; a renovation restores it.
+    Business& mb = w.businesses[static_cast<size_t>(id)];
+    const double fresh = w.storeQuality(mb);
+    mb.kitCondition = 0.3;
+    CHECK(w.storeQuality(mb) < fresh);
+    CHECK(w.renovate(id, true).ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].kitCondition == 1.0);
 }
 
 void testLoansAndCatchUp() {
@@ -433,10 +472,13 @@ void testFastStart() {
     World w = newWorld(21);
     const int salon = w.data.typeIndex("salon");
     Id turnkey = kNoId;
-    for (Id sid : w.vacantSpaces("retail")) {
-        if (w.spaces[static_cast<size_t>(sid)].lastType == salon) {
-            turnkey = sid;
-            break;
+    for (std::uint64_t seed = 21; seed < 40 && turnkey == kNoId; ++seed) {
+        w = newWorld(seed);
+        for (Id sid : w.vacantSpaces("retail")) {
+            if (w.spaces[static_cast<size_t>(sid)].lastType == salon) {
+                turnkey = sid;
+                break;
+            }
         }
     }
     CHECK(turnkey != kNoId);
@@ -707,6 +749,7 @@ int main() {
         {"stockouts", testStockoutsAreTracked},
         {"ordering", testOrdering},
         {"books by hand", testBooksByHand},
+        {"marketing and wear", testMarketingAndWear},
         {"loans and catch-up", testLoansAndCatchUp},
         {"fast start", testFastStart},
         {"market and economy", testMarketAndEconomy},

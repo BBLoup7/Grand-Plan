@@ -1,0 +1,14 @@
+# Things you build at the shop. awareness = daily awareness gain (all segments) at full condition; demand = share of extra customers who now come.
+# wear = condition lost per year. Building a higher tier of the same kind replaces the old one.
+id,kind,tier,name,cost,awareness,demand,wear,note
+roadsign1,road_sign,1,Road sign: painted board,1500,0.0015,0.00,0.30,cheap and fades fast
+roadsign2,road_sign,2,Road sign: lit sign,6500,0.0030,0.00,0.18,seen day and night
+roadsign3,road_sign,3,Road sign: digital pylon,24000,0.0050,0.01,0.12,changes message by hour
+front1,storefront,1,Storefront: vinyl lettering,900,0.0008,0.01,0.25,basic name on the glass
+front2,storefront,2,Storefront: lit channel letters,7500,0.0018,0.02,0.12,looks established
+front3,storefront,3,Storefront: custom neon and awning,16000,0.0025,0.035,0.10,a landmark on the street
+access1,access,1,Accessibility: portable ramp,600,0.0,0.02,0.20,wheelchairs and strollers get in
+access2,access,2,Accessibility: ramp and automatic door,9000,0.0,0.045,0.08,about 1 in 8 adults has a mobility disability
+access3,access,3,Accessibility: full fit-out with accessible washroom,28000,0.0,0.065,0.05,meets the full building code
+window1,window,1,Window display: posters,400,0.0005,0.005,0.50,refresh them often
+window2,window,2,Window display: dressed and lit,3500,0.0012,0.015,0.25,changes with the seasons

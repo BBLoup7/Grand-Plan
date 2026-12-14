@@ -149,7 +149,9 @@ double World::storeQuality(const Business& b) const {
     }
     const double staffSkill = count > 0 ? skillSum / count : player.ownerSkill;
     const double variety = b.exclusive ? -0.04 : 0.0; // an exclusive supplier means fewer choices
-    return clampValue(0.5 * kit + 0.3 * staffSkill + 0.2 * s.quality + variety, 0.0, 1.0);
+    // Worn equipment and tired decor drag the kit's quality down, up to 40%.
+    const double kitNow = kit * (0.6 + 0.4 * clampValue(b.kitCondition, 0.0, 1.0));
+    return clampValue(0.5 * kitNow + 0.3 * staffSkill + 0.2 * s.quality + variety, 0.0, 1.0);
 }
 
 double World::marketPrice(int type, int product) const {
@@ -1110,18 +1112,138 @@ CommandResult World::workShift(Id id, int startH, int endH) {
     return r;
 }
 
-CommandResult World::startAdCampaign(Id id, int channel, double perDay, int days, bool viaAssistant) {
+AdReach World::adReach(const Business& b, int channel, std::uint8_t segMask, std::uint8_t ageMask, std::uint8_t genderMask) const {
+    AdReach out;
+    const AdChannelDef& c = data.adChannels[static_cast<size_t>(channel)];
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    std::array<double, 3> age = c.age;
+    std::array<double, 2> gender = c.gender;
+    const size_t segCount = data.segments.size();
+    if (c.targetable) {
+        int ages = 0;
+        int genders = 0;
+        for (int a = 0; a < 3; ++a) ages += (ageMask >> a) & 1;
+        for (int g = 0; g < 2; ++g) genders += (genderMask >> g) & 1;
+        for (int a = 0; a < 3; ++a) age[static_cast<size_t>(a)] = ages > 0 && ((ageMask >> a) & 1) ? 1.0 / ages : 0.0;
+        for (int g = 0; g < 2; ++g) gender[static_cast<size_t>(g)] = genders > 0 && ((genderMask >> g) & 1) ? 1.0 / genders : 0.0;
+        int segs = 0;
+        for (size_t s = 0; s < segCount; ++s) segs += (segMask >> s) & 1;
+        // Narrow targeting puts every dollar in front of fewer, better-matched people.
+        const double narrow = (3.0 - ages) * 0.15 + (2.0 - genders) * 0.15 + (segs > 0 ? (static_cast<double>(segCount) / segs - 1.0) * 0.2 : 0.0);
+        out.concentration = 1.0 + narrow;
+        if (ages == 0 || genders == 0 || segs == 0) out.concentration = 0.0;
+    }
+    double ageFit = 0;
+    double genderFit = 0;
+    for (size_t a = 0; a < 3; ++a) ageFit += age[a] * t.audAge[a];
+    for (size_t g = 0; g < 2; ++g) genderFit += gender[g] * t.audGender[g];
+    out.fit = clampValue(3.0 * ageFit, 0.15, 2.5) * clampValue(2.0 * genderFit, 0.15, 2.0);
+    for (size_t s = 0; s < segCount && s < static_cast<size_t>(kMaxSegments); ++s) {
+        const double aff = c.targetable ? (((segMask >> s) & 1) ? 1.0 : 0.05) : c.segmentAffinity[s];
+        out.perHundred[s] = c.efficiency * aff * out.concentration * out.fit;
+    }
+    return out;
+}
+
+CommandResult World::startAdCampaign(Id id, int channel, double perDay, int days, bool viaAssistant, std::uint8_t segMask, std::uint8_t ageMask,
+                                     std::uint8_t genderMask) {
     Business* b = findBusiness(id);
     if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
     if (channel < 0 || channel >= static_cast<int>(data.adChannels.size())) return CommandResult::fail("Unknown channel.");
     const AdChannelDef& c = data.adChannels[static_cast<size_t>(channel)];
     if (perDay < c.minPerDay) return CommandResult::fail(c.name + " needs at least $" + std::to_string(static_cast<int>(c.minPerDay)) + " a day.");
     if (days < 1 || days > 90) return CommandResult::fail("Campaigns run 1 to 90 days.");
+    if (c.targetable && (segMask == 0 || (ageMask & 7) == 0 || (genderMask & 3) == 0)) return CommandResult::fail("Pick at least one group, one age band and one gender.");
     CommandResult r;
     if (!spendTime("ad_campaign", viaAssistant, r)) return r;
-    b->ads.push_back(AdCampaign{channel, toCents(perDay), day + days - 1});
+    AdCampaign ad{channel, toCents(perDay), day + days - 1};
+    if (c.targetable) {
+        ad.segMask = segMask;
+        ad.ageMask = ageMask;
+        ad.genderMask = genderMask;
+    }
+    b->ads.push_back(ad);
     unlock("first_ad");
-    r.message = c.name + " campaign booked for " + std::to_string(days) + " days at " + formatMoneyShort(toCents(perDay)) + " a day.";
+    const AdReach reach = adReach(*b, channel, ad.segMask, ad.ageMask, ad.genderMask);
+    char buf[96];
+    std::snprintf(buf, sizeof buf, " Audience match %.0f%%.", reach.fit * 100.0);
+    r.message = c.name + " campaign booked for " + std::to_string(days) + " days at " + formatMoneyShort(toCents(perDay)) + " a day." + buf;
+    return r;
+}
+
+double World::fixtureDemandBoost(const Business& b) const {
+    double boost = 0;
+    for (const FixtureState& f : b.fixtures) boost += data.fixtures[static_cast<size_t>(f.fixture)].demand * f.condition;
+    return boost;
+}
+
+CommandResult World::buildFixture(Id id, int fixture, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (fixture < 0 || fixture >= static_cast<int>(data.fixtures.size())) return CommandResult::fail("Unknown item.");
+    const FixtureDef& f = data.fixtures[static_cast<size_t>(fixture)];
+    for (const FixtureState& have : b->fixtures) {
+        const FixtureDef& h = data.fixtures[static_cast<size_t>(have.fixture)];
+        if (h.kind == f.kind && h.tier >= f.tier && have.condition > 0.5) return CommandResult::fail("You already have " + h.name + ".");
+    }
+    const Money cost = toCents(f.cost);
+    if (b->ledger.cash() + creditAvailable(b->creditLine) + creditAvailable(b->creditCard) < cost) return CommandResult::fail("Not enough cash or credit for " + formatMoney(cost) + ".");
+    CommandResult r;
+    if (!spendTime("build_fixture", viaAssistant, r)) return r;
+    b->fixtures.erase(std::remove_if(b->fixtures.begin(), b->fixtures.end(),
+                                     [&](const FixtureState& have) { return data.fixtures[static_cast<size_t>(have.fixture)].kind == f.kind; }),
+                      b->fixtures.end());
+    b->fixtures.push_back(FixtureState{fixture, 1.0, day});
+    payFromBusiness(*b, cost, Account::Equipment, "Built: " + f.name);
+    b->kitCost += cost;
+    r.message = f.name + " is up. Cost " + formatMoney(cost) + ".";
+    return r;
+}
+
+CommandResult World::repairFixture(Id id, int slot) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (slot < 0 || slot >= static_cast<int>(b->fixtures.size())) return CommandResult::fail("Unknown item.");
+    FixtureState& fs = b->fixtures[static_cast<size_t>(slot)];
+    const FixtureDef& f = data.fixtures[static_cast<size_t>(fs.fixture)];
+    if (fs.condition > 0.9) return CommandResult::fail(f.name + " is still in good shape.");
+    const Money cost = toCents(f.cost * 0.4 * (1.0 - fs.condition));
+    CommandResult r;
+    if (!spendTime("build_fixture", true, r)) return r;
+    payFromBusiness(*b, cost, Account::OtherExpense, "Repair: " + f.name);
+    fs.condition = 1.0;
+    r.message = f.name + " repaired for " + formatMoney(cost) + ".";
+    return r;
+}
+
+Money World::repairCost(const Business& b, bool full) const {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    double kit = 0;
+    for (const KitTierDef& k : t.kits) if (k.tier == b.kitTier) kit = k.cost;
+    return toCents(kit * (full ? 0.30 : 0.06));
+}
+
+CommandResult World::renovate(Id id, bool full, bool viaAssistant) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (!full && b->kitCondition > 0.9) return CommandResult::fail("The equipment is in good shape; nothing to repair yet.");
+    const Money cost = repairCost(*b, full);
+    if (b->ledger.cash() + creditAvailable(b->creditLine) + creditAvailable(b->creditCard) < cost) return CommandResult::fail("Not enough cash or credit for " + formatMoney(cost) + ".");
+    CommandResult r;
+    if (!spendTime("renovate", viaAssistant, r)) return r;
+    if (full) {
+        payFromBusiness(*b, cost, Account::Equipment, "Renovation");
+        b->kitCost += cost;
+        b->kitCondition = 1.0;
+        b->renovatedDay = day;
+        for (size_t s = 0; s < data.segments.size(); ++s) b->awareness[s] = std::min(0.95, b->awareness[s] + 0.04);
+        r.message = "Renovated for " + formatMoney(cost) + ": like new, and people noticed.";
+    } else {
+        payFromBusiness(*b, cost, Account::OtherExpense, "Repairs and maintenance");
+        b->kitCondition = std::min(1.0, b->kitCondition + 0.35);
+        r.message = "Repairs done for " + formatMoney(cost) + ".";
+    }
+    b->wearWarned = false;
     return r;
 }
 

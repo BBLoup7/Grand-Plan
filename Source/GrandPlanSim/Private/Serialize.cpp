@@ -12,7 +12,7 @@ namespace gp {
 
 namespace {
 constexpr std::uint32_t kMagic = 0x47504C4Eu; // "GPLN"
-constexpr std::uint32_t kVersion = 4;
+constexpr std::uint32_t kVersion = 5;
 } // namespace
 
 class Archive {
@@ -116,7 +116,8 @@ public:
     }
     void io(Review& r) { io(r.day); io(r.stars); io(r.segment); io(r.text); }
     void io(PermitState& p) { io(p.permit); io(p.expires); io(p.readyDay); io(p.pending); io(p.remindedOn); }
-    void io(AdCampaign& a) { io(a.channel); io(a.perDay); io(a.endDay); }
+    void io(AdCampaign& a) { io(a.channel); io(a.perDay); io(a.endDay); io(a.segMask); io(a.ageMask); io(a.genderMask); }
+    void io(FixtureState& f) { io(f.fixture); io(f.condition); io(f.built); }
     void io(JournalLine& l) { io(l.account); io(l.amount); }
     void io(JournalEntry& e) { io(e.day); io(e.memo); io(e.lines); }
     void io(Ledger& l) { io(l.balancesMutable()); io(l.journalMutable()); }
@@ -168,7 +169,7 @@ public:
         io(b.id); io(b.name); io(b.type); io(b.playerOwned); io(b.style); io(b.state); io(b.space); io(b.district);
         io(b.kitTier); io(b.supplier); io(b.exclusive); io(b.openHour); io(b.closeHour); io(b.products); io(b.staff);
         io(b.reputation); io(b.awareness); io(b.service); io(b.ledger); io(b.monthlyRent); io(b.kitCost); io(b.permits);
-        io(b.ads); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
+        io(b.ads); io(b.fixtures); io(b.kitCondition); io(b.renovatedDay); io(b.wearWarned); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
         io(b.booksDone); io(b.accountingService); io(b.booksByHand); io(b.books); io(b.cleanBooksWeeks); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
         io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.creditCard); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
         io(b.ownerRole); io(b.unionized); io(b.unionTerms); io(b.unionRenewal); io(b.strikeUntil); io(b.dealCarry); io(b.deals);

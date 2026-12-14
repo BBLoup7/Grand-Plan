@@ -5,6 +5,7 @@
 #include "GrandPlanSim/Core.h"
 
 #include <map>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -60,6 +61,8 @@ struct BusinessTypeDef {
     double spendPerCapita = 0;   // city-wide annual spend per resident on this kind of business
     double sqft = 1500;
     std::string spaceType;       // which commercial spaces fit (retail, restaurant)
+    std::array<double, 3> audAge{{1.0 / 3, 1.0 / 3, 1.0 / 3}};  // customers by age band
+    std::array<double, 2> audGender{{0.5, 0.5}};                // customers by gender
     std::string staffRole;       // core role that serves customers
     std::vector<std::string> permits;
     double utilitiesPerSqftYear = 3.0;
@@ -160,6 +163,23 @@ struct AdChannelDef {
     double minPerDay = 20;
     double efficiency = 0.01;              // awareness gained per $100 at full affinity
     std::vector<double> segmentAffinity;   // indexed like segments
+    std::string kind;                      // local, print, radio, social, search, outdoor, tv
+    std::array<double, 3> age{{1.0 / 3, 1.0 / 3, 1.0 / 3}}; // young, middle, older
+    std::array<double, 2> gender{{0.5, 0.5}};             // men, women
+    bool targetable = false;               // the buyer picks the audience
+};
+
+// Something built at the shop: signs, displays, accessibility.
+struct FixtureDef {
+    std::string id;
+    std::string kind;
+    int tier = 1;
+    std::string name;
+    double cost = 0;
+    double awareness = 0;   // daily awareness gain at full condition
+    double demand = 0;      // extra share of customers at full condition
+    double wear = 0.2;      // condition lost per year
+    std::string note;
 };
 
 struct ActionDef {
@@ -224,6 +244,7 @@ public:
     std::vector<BankDef> banks;
     std::vector<PermitDef> permits;
     std::vector<AdChannelDef> adChannels;
+    std::vector<FixtureDef> fixtures;
     std::vector<ActionDef> actions;
     std::vector<std::string> firstNames;
     std::vector<std::string> lastNames;

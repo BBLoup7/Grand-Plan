@@ -2093,40 +2093,183 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarketing()
 	}
 	Add(Box, Panel(Seg, TEXT("Customer segments"), TEXT("awareness and reputation by segment")), 10.f);
 
-	TSharedRef<SVerticalBox> Ads = Column();
-	for (int32 Ci = 0; Ci < static_cast<int32>(D.adChannels.size()); ++Ci)
+	const gp::BusinessTypeDef& MType = D.types[static_cast<size_t>(B->type)];
+	Add(Box, Para(FString::Printf(TEXT("Your customers: %.0f%% aged 18-34, %.0f%% 35-54, %.0f%% 55+; %.0f%% men, %.0f%% women. Ads that reach other people work less."),
+		MType.audAge[0] * 100.0, MType.audAge[1] * 100.0, MType.audAge[2] * 100.0, MType.audGender[0] * 100.0, MType.audGender[1] * 100.0), ColDim, 10), 6.f);
+
+	// Advertising: pick a kind of media, then the outlet, then the audience.
 	{
-		const gp::AdChannelDef& Ch = D.adChannels[static_cast<size_t>(Ci)];
-		const FString SpendKey = FString::Printf(TEXT("ad_spend_%d"), Ci);
-		const FString DaysKey = FString::Printf(TEXT("ad_days_%d"), Ci);
-		FString Best;
-		double BestAffinity = -1.0;
-		for (int32 Si = 0; Si < static_cast<int32>(D.segments.size()); ++Si)
+		TSharedRef<SVerticalBox> Ads = Column();
+		struct FKind { const TCHAR* Id; const TCHAR* Label; };
+		static const FKind Kinds[] = {{TEXT("social"), TEXT("Social media")}, {TEXT("search"), TEXT("Search")}, {TEXT("local"), TEXT("Flyers")}, {TEXT("print"), TEXT("Newspaper and magazines")},
+			{TEXT("radio"), TEXT("Radio")}, {TEXT("tv"), TEXT("TV")}, {TEXT("outdoor"), TEXT("Billboards and transit")}};
+		if (!Inputs.Contains(TEXT("mk_kind")))
 		{
-			if (Ch.segmentAffinity[static_cast<size_t>(Si)] > BestAffinity)
-			{
-				BestAffinity = Ch.segmentAffinity[static_cast<size_t>(Si)];
-				Best = S(D.segments[static_cast<size_t>(Si)].name);
-			}
+			Inputs.Add(TEXT("mk_kind"), TEXT("social"));
 		}
-		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
-		AddRow(Row, SNew(SBox).WidthOverride(260.f)[Text(FString::Printf(TEXT("%s (from %s/day, best for %s)"), *S(Ch.name), *MS(gp::toCents(Ch.minPerDay)), *Best))]);
-		AddRow(Row, Text(TEXT("$/day")));
-		AddRow(Row, Input(SpendKey, Num(Ch.minPerDay), 60.f));
-		AddRow(Row, Text(TEXT("days")));
-		AddRow(Row, Input(DaysKey, TEXT("14"), 40.f));
-		AddRow(Row, Button(TEXT("Launch"), [this, Id, Ci, SpendKey, DaysKey]()
+		const FString Kind = Inputs.FindRef(TEXT("mk_kind"));
+		TSharedRef<SWrapBox> KindRow = SNew(SWrapBox).UseAllottedSize(true);
+		for (const FKind& K : Kinds)
 		{
-			Run(Sim()->startAdCampaign(Id, Ci, InputNumber(SpendKey), static_cast<int>(InputNumber(DaysKey)), bUseAssistant));
-		}));
-		Add(Ads, Row);
+			const FString KId = K.Id;
+			KindRow->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(K.Label, [this, KId]() { Inputs.Add(TEXT("mk_kind"), KId); Inputs.Remove(TEXT("mk_ch")); bNeedsRebuild = true; },
+				Kind == KId ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost)];
+		}
+		Add(Ads, KindRow, 4.f);
+		// Outlets of that kind.
+		int32 Chosen = Inputs.Contains(TEXT("mk_ch")) ? FCString::Atoi(*Inputs.FindRef(TEXT("mk_ch"))) : -1;
+		TSharedRef<SWrapBox> Outlets = SNew(SWrapBox).UseAllottedSize(true);
+		for (int32 Ci = 0; Ci < static_cast<int32>(D.adChannels.size()); ++Ci)
+		{
+			const gp::AdChannelDef& Ch = D.adChannels[static_cast<size_t>(Ci)];
+			if (S(Ch.kind) != Kind)
+			{
+				continue;
+			}
+			if (Chosen < 0 || S(D.adChannels[static_cast<size_t>(Chosen)].kind) != Kind)
+			{
+				Chosen = Ci;
+			}
+			Outlets->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(FString::Printf(TEXT("%s  (from %s/day)"), *S(Ch.name), *MS(gp::toCents(Ch.minPerDay))),
+				[this, Ci]() { Inputs.Add(TEXT("mk_ch"), FString::FromInt(Ci)); bNeedsRebuild = true; }, GPStyle::EButton::Secondary)];
+		}
+		Add(Ads, Outlets, 8.f);
+		if (Chosen >= 0)
+		{
+			const gp::AdChannelDef& Ch = D.adChannels[static_cast<size_t>(Chosen)];
+			const int32 Ci = Chosen;
+			auto Mask = [this](const TCHAR* Key, int32 Default) { return Inputs.Contains(Key) ? FCString::Atoi(*Inputs.FindRef(Key)) : Default; };
+			const int32 SegMask = Ch.targetable ? Mask(TEXT("mk_seg"), 0x1F) : 0xFF;
+			const int32 AgeMask = Ch.targetable ? Mask(TEXT("mk_age"), 7) : 7;
+			const int32 GenMask = Ch.targetable ? Mask(TEXT("mk_gen"), 3) : 3;
+			Add(Ads, Text(S(Ch.name), 13, true, FLinearColor::White), 2.f);
+			Add(Ads, Para(Ch.targetable ? FString(TEXT("You choose who sees it. A narrow audience gets more for the money, if it is the right one."))
+				: FString(TEXT("This outlet's audience is fixed: the focus below shows who it reaches.")), ColDim, 10), 6.f);
+			// Focus chips: clickable when targetable, greyed and preset otherwise.
+			auto ChipRow = [&](const TCHAR* Label, int32 Count, TFunction<FString(int32)> Name, TFunction<bool(int32)> On, const TCHAR* Key, int32 Current)
+			{
+				TSharedRef<SHorizontalBox> RowBox = HBox();
+				AddRow(RowBox, SNew(SBox).WidthOverride(90.f)[Text(Label, 10, false, ColDim)], 4.f);
+				for (int32 I = 0; I < Count; ++I)
+				{
+					const FString KeyStr = Key;
+					AddRow(RowBox, Btn(Name(I), [this, KeyStr, Current, I]() { Inputs.Add(KeyStr, FString::FromInt(Current ^ (1 << I))); bNeedsRebuild = true; },
+						On(I) ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost, Ch.targetable), 4.f);
+				}
+				Add(Ads, RowBox, 4.f);
+			};
+			ChipRow(TEXT("Groups"), static_cast<int32>(D.segments.size()), [&D](int32 I) { return S(D.segments[static_cast<size_t>(I)].name); },
+				[&](int32 I) { return Ch.targetable ? ((SegMask >> I) & 1) != 0 : Ch.segmentAffinity[static_cast<size_t>(I)] >= 0.6; }, TEXT("mk_seg"), SegMask);
+			static const TCHAR* AgeNames[] = {TEXT("18-34"), TEXT("35-54"), TEXT("55+")};
+			ChipRow(TEXT("Ages"), 3, [](int32 I) { return FString(AgeNames[I]); },
+				[&](int32 I) { return Ch.targetable ? ((AgeMask >> I) & 1) != 0 : Ch.age[static_cast<size_t>(I)] >= 0.35; }, TEXT("mk_age"), AgeMask);
+			static const TCHAR* GenNames[] = {TEXT("Men"), TEXT("Women")};
+			ChipRow(TEXT("Gender"), 2, [](int32 I) { return FString(GenNames[I]); },
+				[&](int32 I) { return Ch.targetable ? ((GenMask >> I) & 1) != 0 : Ch.gender[static_cast<size_t>(I)] >= 0.55; }, TEXT("mk_gen"), GenMask);
+			const gp::AdReach Reach = W->adReach(*B, Ci, static_cast<std::uint8_t>(SegMask), static_cast<std::uint8_t>(AgeMask), static_cast<std::uint8_t>(GenMask));
+			double Avg = 0;
+			for (size_t Si = 0; Si < D.segments.size(); ++Si)
+			{
+				Avg += Reach.perHundred[Si] / static_cast<double>(D.segments.size());
+			}
+			TArray<TSharedRef<SWidget>> ReachTiles;
+			ReachTiles.Add(Tile(TEXT("Audience match"), FString::Printf(TEXT("%.0f%%"), Reach.fit * 100.0), TEXT("with your customers"), GPStyle::Muted,
+				Reach.fit >= 1.1 ? GPStyle::Good : (Reach.fit >= 0.8 ? GPStyle::Text : GPStyle::Bad)));
+			ReachTiles.Add(Tile(TEXT("Focus"), FString::Printf(TEXT("x%.2f"), Reach.concentration), Ch.targetable ? FString(TEXT("narrower = stronger")) : FString(TEXT("fixed audience"))));
+			ReachTiles.Add(Tile(TEXT("Awareness per $100"), FString::Printf(TEXT("+%.2f pts"), Avg * 100.0), TEXT("average over all groups")));
+			Add(Ads, TileRow(ReachTiles), 8.f);
+			const FString SpendKey = FString::Printf(TEXT("ad_spend_%d"), Ci);
+			const FString DaysKey = FString::Printf(TEXT("ad_days_%d"), Ci);
+			TSharedRef<SHorizontalBox> Launch = HBox();
+			AddRow(Launch, Text(TEXT("$ a day"), 10, false, ColDim), 4.f);
+			AddRow(Launch, Input(SpendKey, Num(Ch.minPerDay), 70.f));
+			AddRow(Launch, Text(TEXT("for days"), 10, false, ColDim), 4.f);
+			AddRow(Launch, Input(DaysKey, TEXT("14"), 40.f));
+			AddRow(Launch, PrimaryButton(TEXT("Book the campaign"), [this, Id, Ci, SpendKey, DaysKey, SegMask, AgeMask, GenMask]()
+			{
+				Run(Sim()->startAdCampaign(Id, Ci, InputNumber(SpendKey), static_cast<int>(InputNumber(DaysKey)), bUseAssistant,
+					static_cast<std::uint8_t>(SegMask), static_cast<std::uint8_t>(AgeMask), static_cast<std::uint8_t>(GenMask)));
+			}));
+			Add(Ads, Launch, 6.f);
+		}
+		for (const gp::AdCampaign& Ad : B->ads)
+		{
+			const gp::AdReach R = W->adReach(*B, Ad.channel, Ad.segMask, Ad.ageMask, Ad.genderMask);
+			Add(Ads, Text(FString::Printf(TEXT("Running: %s, %s a day until %s (match %.0f%%)"), *S(D.adChannels[static_cast<size_t>(Ad.channel)].name), *MS(Ad.perDay),
+				*S(gp::formatDay(Ad.endDay)), R.fit * 100.0), 10, false, ColGood));
+		}
+		Add(Box, Panel(Ads, TEXT("Advertising"), TimeCost("ad_campaign", bUseAssistant) + TEXT("; awareness fades without it")), 10.f);
 	}
-	for (const gp::AdCampaign& Ad : B->ads)
+
+	// Signs, displays and accessibility: built once, they wear and keep working.
 	{
-		Add(Ads, Text(FString::Printf(TEXT("Running: %s, %s a day until %s"), *S(D.adChannels[static_cast<size_t>(Ad.channel)].name), *MS(Ad.perDay),
-			*S(gp::formatDay(Ad.endDay))), 10, false, ColGood));
+		TSharedRef<SVerticalBox> Build = Column();
+		struct FFixKind { const char* Id; const TCHAR* Label; };
+		static const FFixKind FixKinds[] = {{"road_sign", TEXT("Road sign")}, {"storefront", TEXT("Storefront")}, {"window", TEXT("Window display")}, {"access", TEXT("Accessibility")}};
+		for (const FFixKind& FK : FixKinds)
+		{
+			TSharedRef<SHorizontalBox> RowBox = HBox();
+			AddRow(RowBox, SNew(SBox).WidthOverride(120.f)[Text(FK.Label, 11, true)], 6.f);
+			int32 HaveSlot = -1;
+			for (int32 Fs = 0; Fs < static_cast<int32>(B->fixtures.size()); ++Fs)
+			{
+				if (D.fixtures[static_cast<size_t>(B->fixtures[static_cast<size_t>(Fs)].fixture)].kind == FK.Id)
+				{
+					HaveSlot = Fs;
+				}
+			}
+			if (HaveSlot >= 0)
+			{
+				const gp::FixtureState& FS = B->fixtures[static_cast<size_t>(HaveSlot)];
+				const gp::FixtureDef& FD = D.fixtures[static_cast<size_t>(FS.fixture)];
+				AddRow(RowBox, SNew(SBox).WidthOverride(300.f)[Text(FString::Printf(TEXT("%s, %.0f%% condition"), *S(FD.name), FS.condition * 100.0), 10, false,
+					FS.condition < 0.5 ? ColBad : ColText)], 6.f);
+				AddRow(RowBox, Btn(FString::Printf(TEXT("Repair %s"), *MS(gp::toCents(FD.cost * 0.4 * (1.0 - FS.condition)))), [this, Id, HaveSlot]() { Run(Sim()->repairFixture(Id, HaveSlot)); },
+					GPStyle::EButton::Ghost, FS.condition <= 0.9), 10.f);
+			}
+			else
+			{
+				AddRow(RowBox, SNew(SBox).WidthOverride(300.f)[Text(TEXT("none"), 10, false, ColDim)], 6.f);
+			}
+			for (int32 F = 0; F < static_cast<int32>(D.fixtures.size()); ++F)
+			{
+				const gp::FixtureDef& FD = D.fixtures[static_cast<size_t>(F)];
+				if (FD.kind != FK.Id)
+				{
+					continue;
+				}
+				FString Effect = FD.demand > 0 ? FString::Printf(TEXT("+%.1f%% customers"), FD.demand * 100.0) : FString();
+				if (FD.awareness > 0)
+				{
+					Effect += (Effect.IsEmpty() ? TEXT("") : TEXT(", ")) + FString::Printf(TEXT("+%.1f awareness/wk"), FD.awareness * 700.0);
+				}
+				AddRow(RowBox, Btn(FString::Printf(TEXT("Tier %d %s: %s"), FD.tier, *MS(gp::toCents(FD.cost)), *Effect), [this, Id, F]() { Run(Sim()->buildFixture(Id, F, bUseAssistant)); },
+					GPStyle::EButton::Secondary), 4.f);
+			}
+			Add(Build, RowBox, 6.f);
+		}
+		Add(Build, Para(TEXT("Road signs and storefronts keep people aware of you; displays and accessibility bring in people who would walk past. "
+			"Everything fades with weather and use: repair it or it stops working."), ColDim, 10), 4.f);
+		Add(Box, Panel(Build, TEXT("Signs, displays and accessibility"), TimeCost("build_fixture", bUseAssistant) + TEXT(" to order one")), 10.f);
 	}
-	Add(Box, Panel(Ads, TEXT("Advertising"), TimeCost("ad_campaign", bUseAssistant) + TEXT("; awareness fades without it")), 10.f);
+
+	// Upkeep
+	{
+		TSharedRef<SVerticalBox> Upkeep = Column();
+		TArray<TSharedRef<SWidget>> UpTiles;
+		UpTiles.Add(Tile(TEXT("Equipment and decor"), FString::Printf(TEXT("%.0f%%"), B->kitCondition * 100.0), TEXT("condition"), GPStyle::Muted,
+			B->kitCondition >= 0.7 ? GPStyle::Good : (B->kitCondition >= 0.45 ? GPStyle::Warn : GPStyle::Bad)));
+		UpTiles.Add(Tile(TEXT("Store quality"), FString::Printf(TEXT("%.0f"), W->storeQuality(*B) * 100.0), TEXT("wear drags it down")));
+		UpTiles.Add(Tile(TEXT("Last renovation"), B->renovatedDay > -1000 ? S(gp::isoDay(B->renovatedDay)) : FString(TEXT("never"))));
+		Add(Upkeep, TileRow(UpTiles), 8.f);
+		TSharedRef<SHorizontalBox> UpRow = HBox();
+		AddRow(UpRow, Button(FString::Printf(TEXT("Repairs, %s (+35%%) "), *MS(W->repairCost(*B, false))) + TimeCost("renovate", bUseAssistant),
+			[this, Id]() { Run(Sim()->renovate(Id, false, bUseAssistant)); }, B->kitCondition <= 0.9));
+		AddRow(UpRow, Button(FString::Printf(TEXT("Full renovation, %s (like new) "), *MS(W->repairCost(*B, true))) + TimeCost("renovate", bUseAssistant),
+			[this, Id]() { Run(Sim()->renovate(Id, true, bUseAssistant)); }));
+		Add(Upkeep, UpRow, 4.f);
+		Add(Box, Panel(Upkeep, TEXT("Upkeep and renovation"), TEXT("busy places wear faster")), 10.f);
+	}
 
 	TSharedRef<SVerticalBox> Reviews = Column();
 	int32 Shown = 0;

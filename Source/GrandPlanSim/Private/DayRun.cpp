@@ -367,8 +367,9 @@ private:
             if (ad.endDay < today) continue;
             const AdChannelDef& c = d.adChannels[static_cast<size_t>(ad.channel)];
             world.payFromBusiness(b, ad.perDay, Account::Marketing, "Advertising: " + c.name);
+            const AdReach reach = world.adReach(b, ad.channel, ad.segMask, ad.ageMask, ad.genderMask);
             for (size_t s = 0; s < d.segments.size(); ++s) {
-                const double gain = c.efficiency * c.segmentAffinity[s] * toDollars(ad.perDay) / 100.0;
+                const double gain = reach.perHundred[s] * toDollars(ad.perDay) / 100.0;
                 b.awareness[s] = std::min(0.95, b.awareness[s] + gain * (1.0 - b.awareness[s]));
             }
             if (ad.endDay > today) stillRunning.push_back(ad);
@@ -422,7 +423,10 @@ private:
             }
         }
 
-        if (b.state == BizState::Open) updateCustomersView(b);
+        if (b.state == BizState::Open) {
+            updateCustomersView(b);
+            wearAndFixtures(b);
+        }
 
         // Weekly books, owed every Sunday night.
         if (weekday == 6 && b.playerOwned && b.state == BizState::Open) {
@@ -483,6 +487,40 @@ private:
                 if (left == 0) {
                     world.addNews("Inspections", b.name + " was closed by an inspector: " + d.permits[static_cast<size_t>(ps.permit)].name + " lapsed.");
                 }
+            }
+        }
+    }
+
+    // Equipment wears with use; signs and displays fade and keep drawing attention while they last.
+    void wearAndFixtures(Business& b) {
+        const DayStats& st = stats[static_cast<size_t>(b.id)];
+        const BusinessTypeDef& t = d.types[static_cast<size_t>(b.type)];
+        const double ticket = std::max(1.0, sim::revenuePerVisit(world, b));
+        const double typicalVisits = std::max(1.0, t.typicalRevenue / 365.0 / ticket);
+        const double use = std::min(2.0, st.served / typicalVisits);
+        b.kitCondition = std::max(0.0, b.kitCondition - (0.08 + 0.08 * use) / 365.0);
+        for (FixtureState& f : b.fixtures) {
+            const FixtureDef& fd = d.fixtures[static_cast<size_t>(f.fixture)];
+            f.condition = std::max(0.0, f.condition - fd.wear / 365.0);
+            if (fd.awareness > 0) {
+                for (size_t s = 0; s < d.segments.size(); ++s) {
+                    b.awareness[s] = std::min(0.95, b.awareness[s] + fd.awareness * f.condition * (1.0 - b.awareness[s]));
+                }
+            }
+        }
+        if (b.playerOwned && !b.wearWarned && b.kitCondition < 0.5) {
+            b.wearWarned = true;
+            world.addInbox("note", b.name + ": the place is looking worn",
+                           "Equipment and decor are at " + std::to_string(static_cast<int>(b.kitCondition * 100)) +
+                               "% condition and customers notice. Repairs or a renovation on the business page bring it back.",
+                           {}, 0, today);
+        }
+        // AI owners repair when it gets bad and they can afford it.
+        if (!b.playerOwned && b.kitCondition < 0.45) {
+            const Money cost = world.repairCost(b, b.kitCondition < 0.3);
+            if (b.ledger.cash() > cost * 3) {
+                world.payFromBusiness(b, cost, Account::OtherExpense, "Repairs and maintenance");
+                b.kitCondition = b.kitCondition < 0.3 ? 1.0 : std::min(1.0, b.kitCondition + 0.35);
             }
         }
     }

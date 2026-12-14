@@ -359,6 +359,16 @@ Id World::generateAiBusiness(Rng& rng, int type, Id spaceId) {
         b.awareness[s] = clampValue(rng.range(0.35, 0.65), 0.05, 0.95);
     }
     b.service = rng.range(0.6, 0.8);
+    // Established shops show their age, and many have built signs and ramps over the years.
+    b.kitCondition = rng.range(0.45, 1.0);
+    auto addFixture = [&](const char* id) {
+        for (size_t f = 0; f < data.fixtures.size(); ++f) {
+            if (data.fixtures[f].id == id) b.fixtures.push_back(FixtureState{static_cast<int>(f), rng.range(0.4, 1.0), day - rng.rangeInt(30, 1500)});
+        }
+    };
+    if (rng.chance(0.7)) addFixture(rng.chance(0.6) ? "front1" : "front2");
+    if (rng.chance(0.25)) addFixture(rng.chance(0.7) ? "roadsign1" : "roadsign2");
+    if (rng.chance(0.4)) addFixture(rng.chance(0.6) ? "access1" : "access2");
     b.openedDay = day - rng.rangeInt(120, 3650);
     b.reviewCount = rng.rangeInt(5, 30) + (day - b.openedDay) / rng.rangeInt(8, 25);
 

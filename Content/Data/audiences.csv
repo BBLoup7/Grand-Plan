@@ -1,0 +1,17 @@
+# Who each kind of business sells to: shares by age (young 18-34, middle 35-54, older 55+) and gender. Ads reaching the wrong people work less.
+type,young,middle,older,men,women
+salon,0.30,0.40,0.30,0.25,0.75
+cafe,0.45,0.35,0.20,0.45,0.55
+store,0.40,0.35,0.25,0.55,0.45
+barber,0.40,0.38,0.22,0.92,0.08
+nails,0.40,0.40,0.20,0.08,0.92
+bakery,0.25,0.40,0.35,0.40,0.60
+pizzeria,0.48,0.37,0.15,0.55,0.45
+pub,0.50,0.35,0.15,0.62,0.38
+drycleaner,0.20,0.45,0.35,0.50,0.50
+florist,0.20,0.40,0.40,0.35,0.65
+gym,0.55,0.35,0.10,0.52,0.48
+realestate,0.30,0.45,0.25,0.50,0.50
+liquor,0.40,0.38,0.22,0.58,0.42
+petstore,0.30,0.42,0.28,0.35,0.65
+hardware,0.18,0.45,0.37,0.68,0.32

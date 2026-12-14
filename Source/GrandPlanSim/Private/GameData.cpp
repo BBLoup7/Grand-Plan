@@ -309,7 +309,37 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         a.minPerDay = r.number("min_per_day");
         a.efficiency = r.number("efficiency");
         for (const SegmentDef& s : segments) a.segmentAffinity.push_back(r.number(s.id.c_str()));
+        a.kind = r.text("kind");
+        a.age = {r.number("young"), r.number("middle"), r.number("older")};
+        a.gender = {r.number("men"), r.number("women")};
+        a.targetable = r.flag("targetable");
         adChannels.push_back(a);
+    }
+
+    if (!loadTable(directory, "audiences.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        const int ti = typeIndex(r.text("type"));
+        if (ti < 0) continue;
+        BusinessTypeDef& bt = types[static_cast<size_t>(ti)];
+        bt.audAge = {r.number("young"), r.number("middle"), r.number("older")};
+        bt.audGender = {r.number("men"), r.number("women")};
+    }
+
+    if (!loadTable(directory, "fixtures.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        FixtureDef f;
+        f.id = r.text("id");
+        f.kind = r.text("kind");
+        f.tier = r.integer("tier");
+        f.name = r.text("name");
+        f.cost = r.number("cost");
+        f.awareness = r.number("awareness");
+        f.demand = r.number("demand");
+        f.wear = r.number("wear");
+        f.note = r.text("note");
+        fixtures.push_back(f);
     }
 
     if (!loadTable(directory, "actions.csv", t, error)) return false;
