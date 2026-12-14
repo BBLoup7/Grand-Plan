@@ -2026,6 +2026,98 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 // Banking and personal finances
 // ---------------------------------------------------------------------------------------
 
+TSharedRef<SWidget> SGrandPlanRoot::BuildMoneyPanel()
+{
+	gp::World* W = Sim();
+	const std::vector<gp::MoneyAccount> Accounts = W->moneyAccounts();
+	TSharedRef<SVerticalBox> Box = Column();
+	// Every account in one list: what you hold, what you owe, what you can still draw.
+	for (const gp::MoneyAccount& A : Accounts)
+	{
+		const bool bCash = A.kind == "cash";
+		TSharedRef<SHorizontalBox> RowBox = HBox();
+		const FLinearColor KindColor = bCash ? GPStyle::Good : (A.kind == "line" ? GPStyle::Accent : (A.kind == "card" ? GPStyle::Warn : GPStyle::Bad));
+		const FString KindName = bCash ? FString(TEXT("Cash")) : (A.kind == "line" ? FString(TEXT("Credit line")) : (A.kind == "card" ? FString(TEXT("Card")) : FString(TEXT("Loan"))));
+		RowBox->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(92.f)[Pill(KindName, KindColor)]];
+		RowBox->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Text(S(A.name) + (A.frozen ? TEXT("  (FROZEN)") : TEXT("")), 11, bCash, A.frozen ? ColBad : ColText)];
+		FString Main;
+		FString Sub;
+		if (bCash)
+		{
+			Main = M(A.balance);
+			Sub = TEXT("in the account");
+		}
+		else
+		{
+			Main = M(A.balance) + TEXT(" owed");
+			const FString DueText = A.minimumDue > 0 ? FString::Printf(TEXT(", %s due %s"), *M(A.minimumDue), *S(gp::isoDay(A.dueDay))) : FString();
+			Sub = A.kind == "loan" ? FString::Printf(TEXT("%.1f%%%s"), A.rate * 100.0, *DueText)
+				: FString::Printf(TEXT("%s left of %s, %.1f%%%s"), *MS(A.available), *MS(A.limit), A.rate * 100.0, *DueText);
+		}
+		RowBox->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(140.f).HAlign(HAlign_Right)[Text(Main, 12, true, bCash ? (A.balance >= 0 ? FLinearColor::White : ColBad) : (A.balance > 0 ? ColWarn : ColDim))]];
+		RowBox->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(12.f, 0.f, 0.f, 0.f))[SNew(SBox).WidthOverride(260.f)[Text(Sub, 10, false, ColDim)]];
+		Add(Box, RowBox, 5.f);
+	}
+
+	// Move money: from one account to another.
+	TArray<int32> FromIdx;
+	TArray<int32> ToIdx;
+	for (int32 I = 0; I < static_cast<int32>(Accounts.size()); ++I)
+	{
+		const gp::MoneyAccount& A = Accounts[static_cast<size_t>(I)];
+		if (A.kind == "cash" || (A.kind == "line" && A.available > 0 && !A.frozen))
+		{
+			FromIdx.Add(I);
+		}
+		if (A.kind == "cash" || A.balance > 0)
+		{
+			ToIdx.Add(I);
+		}
+	}
+	auto Pick = [this](const TCHAR* Key, const TArray<int32>& Options) -> int32
+	{
+		const int32 Want = Inputs.Contains(Key) ? FCString::Atoi(*Inputs.FindRef(Key)) : -1;
+		return Options.Contains(Want) ? Want : (Options.Num() > 0 ? Options[0] : -1);
+	};
+	const int32 From = Pick(TEXT("mv_from"), FromIdx);
+	int32 To = Pick(TEXT("mv_to"), ToIdx);
+	if (To == From && ToIdx.Num() > 1)
+	{
+		To = ToIdx[0] == From ? ToIdx[1] : ToIdx[0];
+	}
+	auto Cycle = [](const TArray<int32>& Options, int32 Current)
+	{
+		const int32 At = Options.Find(Current);
+		return Options.Num() == 0 ? -1 : Options[(At + 1) % Options.Num()];
+	};
+	if (From >= 0 && To >= 0)
+	{
+		const gp::MoneyAccount& FA = Accounts[static_cast<size_t>(From)];
+		const gp::MoneyAccount& TA = Accounts[static_cast<size_t>(To)];
+		TSharedRef<SHorizontalBox> MoveRow = HBox();
+		AddRow(MoveRow, Text(TEXT("Move"), 11, true), 6.f);
+		AddRow(MoveRow, Text(TEXT("$"), 11, false, ColDim), 2.f);
+		AddRow(MoveRow, Input(TEXT("mv_amount"), TEXT("1000"), 90.f), 8.f);
+		AddRow(MoveRow, Text(TEXT("from"), 10, false, ColDim), 4.f);
+		const int32 NextFrom = Cycle(FromIdx, From);
+		AddRow(MoveRow, Btn(S(FA.name), [this, NextFrom]() { Inputs.Add(TEXT("mv_from"), FString::FromInt(NextFrom)); bNeedsRebuild = true; }, GPStyle::EButton::Secondary), 8.f);
+		AddRow(MoveRow, Text(TEXT("to"), 10, false, ColDim), 4.f);
+		const int32 NextTo = Cycle(ToIdx, To);
+		AddRow(MoveRow, Btn((TA.kind == "cash" ? FString() : FString(TEXT("pay off "))) + S(TA.name), [this, NextTo]() { Inputs.Add(TEXT("mv_to"), FString::FromInt(NextTo)); bNeedsRebuild = true; },
+			GPStyle::EButton::Secondary), 8.f);
+		const gp::MoneyEnd FromEnd = FA.end;
+		const gp::MoneyEnd ToEnd = TA.end;
+		AddRow(MoveRow, PrimaryButton(TEXT("Move it ") + TimeCost("transfer_cash"), [this, FromEnd, ToEnd]()
+		{
+			Run(Sim()->moveMoney(FromEnd, ToEnd, gp::toCents(InputNumber(TEXT("mv_amount")))));
+		}));
+		Add(Box, MoveRow, 10.f);
+	}
+	Add(Box, Para(TEXT("Click the from and to buttons to switch accounts. Your personal account and starter line are yours; each business pays its own bills from its own account, "
+		"and only if it runs short does it use its own credit line, then its own card. Anything you send to a business counts as your investment in it."), ColDim, 10), 6.f);
+	return Panel(Box, TEXT("Your money"), TEXT("every account, and where each dollar sits"));
+}
+
 TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 {
 	gp::World* W = Sim();
@@ -2040,6 +2132,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 		W->player.creditScore >= 700 ? GPStyle::Good : GPStyle::Muted));
 	Tiles.Add(Tile(TEXT("Prime rate"), Pct1(W->macro.primeRate), TEXT("loans are priced off it")));
 	Add(Box, TileRow(Tiles), 12.f);
+	Add(Box, BuildMoneyPanel(), 10.f);
 
 	// Apply
 	const std::vector<gp::Id> Owned = W->playerBusinesses();
@@ -2134,7 +2227,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 		++CheckRow;
 	}
 	Add(Apply, Checks, 10.f);
-	Add(Apply, Para(TEXT("Each application is a hard inquiry (-2 score). Loans to a business need your personal guarantee. Money in the bank can come from your starter line."),
+	Add(Apply, Para(TEXT("Each application is a hard inquiry (-2 score). Loans to a business need your personal guarantee. Your own stake counts your cash plus what is left on your starter line."),
 		ColDim, 10), 8.f);
 	Add(Apply, PrimaryButton(bQuick ? TEXT("Apply and get an answer now") : TEXT("Send the application"), [this, Bank, Borrower, bLine, RiskType]()
 	{
@@ -2161,63 +2254,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 		Add(Cards, CardRow, 0.f);
 		Add(Cards, Para(TEXT("Cards (from the bank selected above) need a 600+ score; the limit grows with your score. They pay bills when cash runs short, give 1% back, "
 			"charge 22.99% and want at least 3% each month. Miss a minimum: reminder, final notice, then collections and a frozen account."), ColDim, 10), 6.f);
-		const FString DrawKey = TEXT("draw_line");
-		TSharedRef<SHorizontalBox> DrawRow = HBox();
-		AddRow(DrawRow, Text(TEXT("Draw from your starter line  $"), 11, false, ColDim), 4.f);
-		AddRow(DrawRow, Input(DrawKey, TEXT("10000"), 90.f));
-		AddRow(DrawRow, Btn(TEXT("Draw into your account"), [this, DrawKey]() { Run(Sim()->drawFromLine(Sim()->player.creditLine, gp::toCents(InputNumber(DrawKey)))); },
-			GPStyle::EButton::Ghost));
-		Add(Cards, DrawRow, 10.f);
-		Add(Box, Panel(Cards, TEXT("Credit cards and your starter line"), TimeCost("apply_loan") + TEXT(" per card")), 10.f);
+		Add(Box, Panel(Cards, TEXT("Credit cards"), TimeCost("apply_loan") + TEXT(" per card")), 10.f);
 	}
 
-	// Loans
-	TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
-	HeaderRow(Grid, {TEXT("Lender"), TEXT("Borrower"), TEXT("Kind"), TEXT("Owed"), TEXT("Rate"), TEXT("Payment"), TEXT("Next due"), TEXT("Repay"), TEXT("")});
-	int32 RowIndex = 0;
-	for (const gp::Loan& L : W->loans)
-	{
-		const gp::Business* LoanBiz = W->findBusiness(L.borrowerBusiness);
-		const bool bMine = L.borrowerBusiness == gp::kNoId || (LoanBiz && LoanBiz->playerOwned);
-		if (!bMine || L.closed || (L.creditLine && L.limit == 0))
-		{
-			continue;
-		}
-		++RowIndex;
-		const gp::Id LoanId = L.id;
-		const FString Key = FString::Printf(TEXT("repay_%d"), LoanId);
-		Cell(Grid, 0, RowIndex, Text(S(D.banks[static_cast<size_t>(L.bank)].name)));
-		Cell(Grid, 1, RowIndex, Text(LoanBiz ? S(LoanBiz->name) : FString(TEXT("You")), 10, false, ColDim));
-		Cell(Grid, 2, RowIndex, Text((L.card ? FString::Printf(TEXT("Card %s"), *MS(L.limit)) : (L.creditLine ? FString::Printf(TEXT("%s %s"), *S(L.purpose), *MS(L.limit)) : FString(TEXT("Term loan"))))
-			+ (L.frozen ? FString(TEXT("  FROZEN")) : (L.notices > 0 ? FString::Printf(TEXT("  %d missed"), L.notices) : FString())), 10, false, L.frozen || L.notices > 0 ? ColBad : ColText));
-		Cell(Grid, 3, RowIndex, Text(M(L.balance)));
-		Cell(Grid, 4, RowIndex, Text(FString::Printf(TEXT("%.2f%%"), L.rate * 100.0)));
-		Cell(Grid, 5, RowIndex, Text(L.creditLine ? (L.minimumDue > 0 ? M(L.minimumDue) + TEXT(" min") : FString(TEXT("statement on the 1st"))) : M(L.payment)));
-		Cell(Grid, 6, RowIndex, Text(L.creditLine ? (L.minimumDue > 0 ? S(gp::isoDay(L.dueDay)) : FString(TEXT("-"))) : S(gp::isoDay(L.nextDue)), 10, false, ColDim));
-		Cell(Grid, 7, RowIndex, Input(Key, TEXT("0"), 80.f));
-		Cell(Grid, 8, RowIndex, Btn(TEXT("Repay"), [this, LoanId, Key]() { Run(Sim()->repayLoan(LoanId, gp::toCents(InputNumber(Key)))); Inputs.Remove(Key); },
-			GPStyle::EButton::Ghost));
-	}
-	Add(Box, Panel(Grid, TEXT("Your loans and credit lines"), TimeCost("repay_loan") + TEXT(" to repay")), 10.f);
-
-	// Moving money
-	if (!Owned.empty())
-	{
-		TSharedRef<SGridPanel> Move = SNew(SGridPanel);
-		HeaderRow(Move, {TEXT("Business"), TEXT("Cash"), TEXT("Amount"), TEXT(""), TEXT("")});
-		int32 MoveRow = 0;
-		for (const gp::Id Bid : Owned)
-		{
-			++MoveRow;
-			const FString Key = FString::Printf(TEXT("move_%d"), Bid);
-			Cell(Move, 0, MoveRow, Text(S(W->businesses[static_cast<size_t>(Bid)].name)));
-			Cell(Move, 1, MoveRow, Text(M(W->businesses[static_cast<size_t>(Bid)].ledger.cash())));
-			Cell(Move, 2, MoveRow, Input(Key, TEXT("0"), 90.f));
-			Cell(Move, 3, MoveRow, Btn(TEXT("Invest from you"), [this, Bid, Key]() { Run(Sim()->investInBusiness(Bid, gp::toCents(InputNumber(Key)))); }, GPStyle::EButton::Ghost));
-			Cell(Move, 4, MoveRow, Btn(TEXT("Pay yourself"), [this, Bid, Key]() { Run(Sim()->payOwner(Bid, gp::toCents(InputNumber(Key)))); }, GPStyle::EButton::Ghost));
-		}
-		Add(Box, Panel(Move, TEXT("Move money"), TimeCost("transfer_cash")), 10.f);
-	}
 	return Box;
 }
 

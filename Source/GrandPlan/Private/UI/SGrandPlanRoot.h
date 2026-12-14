@@ -59,6 +59,7 @@ private:
 	TSharedRef<SWidget> BuildStaff();
 	TSharedRef<SWidget> BuildFinance();
 	TSharedRef<SWidget> BuildBanking();
+	TSharedRef<SWidget> BuildMoneyPanel();
 	TSharedRef<SWidget> BuildMarketing();
 	TSharedRef<SWidget> BuildCity();
 	TSharedRef<SWidget> BuildInbox();

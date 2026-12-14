@@ -331,6 +331,27 @@ struct Space {
     Day readyDay = 0;            // still under construction before this day
 };
 
+// One end of a money move.
+enum class MoneyKind : std::int8_t { Personal = 0, Business = 1, Debt = 2 };
+struct MoneyEnd {
+    MoneyKind kind = MoneyKind::Personal;
+    Id id = kNoId;           // business id or loan id
+};
+
+// A line on the money panel.
+struct MoneyAccount {
+    MoneyEnd end;
+    std::string name;
+    std::string kind;        // "cash", "line", "card", "loan"
+    Money balance = 0;       // cash held, or amount owed
+    Money available = 0;     // lines and cards: what can still be drawn
+    Money limit = 0;
+    double rate = 0;
+    Money minimumDue = 0;
+    Day dueDay = 0;
+    bool frozen = false;
+};
+
 // A profit and loss statement for a span of days, with the usual subtotals.
 struct Statement {
     Day from = 0, to = 0;
@@ -645,6 +666,10 @@ public:
     CommandResult drawFromLine(Id loan, Money amount);           // move credit into the account
     CommandResult investInBusiness(Id business, Money amount);  // personal cash -> business
     CommandResult payOwner(Id business, Money amount);          // business cash -> personal
+    // One way to move any money: from your personal account, a business account or a credit
+    // line, to your personal account, a business account, or a debt to pay down.
+    CommandResult moveMoney(const MoneyEnd& from, const MoneyEnd& to, Money amount);
+    std::vector<MoneyAccount> moneyAccounts() const;    // every account you have, for the money panel
     CommandResult setPrice(Id business, int product, double price);
     CommandResult setHours(Id business, int weekday, int openHour, int closeHour);
     CommandResult setReorderRule(Id business, int product, double reorderPoint, double orderUpTo);

@@ -528,23 +528,28 @@ void testLoansAndCatchUp() {
     World w = newWorld(12);
     const int salon = w.data.typeIndex("salon");
     const Id id = w.startBusiness(salon, firstVacant(w, salon), 2, "Loan Salon").createdId;
-    // No dice: with no money in the bank the requirement fails, and the quote says why.
+    // No dice: the bank lists what it needs. Your starter line counts toward your own stake,
+    // so a normal first loan works from $0, but a loan too big for your stake does not.
+    LoanQuote big = w.quoteLoan(1, id, toCents(400000), 84, false, salon);
+    CHECK(!big.approved);
+    bool sawStake = false;
+    for (const LoanCheck& c : big.checks) sawStake = sawStake || (c.name == "Your own stake" && !c.pass);
+    CHECK(sawStake);
     LoanQuote q = w.quoteLoan(1, id, toCents(90000), 84, false, salon);
-    CHECK(!q.approved);
     CHECK(q.monthlyPayment > 0);
-    bool sawMoney = false;
-    for (const LoanCheck& c : q.checks) sawMoney = sawMoney || (c.name == "Money in the bank" && !c.pass);
-    CHECK(sawMoney);
-    CHECK(w.applyForLoan(1, id, toCents(90000), 84, false).ok);
-    CHECK(w.businesses[static_cast<size_t>(id)].ledger.cash() == 0);  // declined
-    // Draw from the starter line, then the same application is approved.
-    CHECK(w.creditAvailable(w.player.creditLine) == toCents(75000));
-    CHECK(w.drawFromLine(w.player.creditLine, toCents(20000)).ok);
-    q = w.quoteLoan(1, id, toCents(90000), 84, false, salon);
     CHECK(q.approved);
     CHECK(w.applyForLoan(1, id, toCents(90000), 84, false).ok);
     CHECK(w.businesses[static_cast<size_t>(id)].ledger.cash() == toCents(90000));
     CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) == toCents(90000));
+    // Money moves: starter line to the business, then the business pays part of its loan.
+    CHECK(w.creditAvailable(w.player.creditLine) == toCents(75000));
+    CHECK(w.moveMoney(MoneyEnd{MoneyKind::Debt, w.player.creditLine}, MoneyEnd{MoneyKind::Business, id}, toCents(20000)).ok);
+    CHECK(w.creditAvailable(w.player.creditLine) == toCents(55000));
+    CHECK(w.businesses[static_cast<size_t>(id)].ledger.cash() == toCents(110000));
+    CHECK(w.moveMoney(MoneyEnd{MoneyKind::Debt, w.player.creditLine}, MoneyEnd{MoneyKind::Personal, kNoId}, toCents(20000)).ok);
+    CHECK(!w.moveMoney(MoneyEnd{MoneyKind::Personal, kNoId}, MoneyEnd{MoneyKind::Business, id}, toCents(999999)).ok);
+    CHECK(!w.moneyAccounts().empty());
+    CHECK(allBooksBalance(w));
 
     // A card, then statements: the starter line wants its minimum each month.
     CHECK(w.applyForCard(0, kNoId).ok);

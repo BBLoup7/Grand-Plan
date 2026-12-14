@@ -516,13 +516,13 @@ LoanQuote World::quoteLoan(int bank, Id borrowerBusiness, Money amount, int term
     // 4. Size.
     std::snprintf(buf, sizeof(buf), "%s asked, their limit is %s", formatMoneyShort(amount).c_str(), formatMoneyShort(toCents(bd.maxLoan)).c_str());
     check("Amount", toDollars(amount) <= bd.maxLoan + 0.5, buf);
-    // 5. Money in the bank: the borrower's own stake.
-    Money cash = player.ledger.cash();
+    // 5. Your own stake: cash you hold plus what is left on your starter line counts.
+    Money cash = player.ledger.cash() + creditAvailable(player.creditLine);
     if (b) cash += b->ledger.cash();
     const Money down = toCents(toDollars(amount) * bd.minDown);
-    std::snprintf(buf, sizeof(buf), "%s in the bank, they want %s (%.0f%%)", formatMoneyShort(std::max<Money>(0, cash)).c_str(), formatMoneyShort(down).c_str(),
-                  bd.minDown * 100.0);
-    check("Money in the bank", cash >= down, buf);
+    std::snprintf(buf, sizeof(buf), "%s you can put in (cash plus starter line), they want %s (%.0f%%)", formatMoneyShort(std::max<Money>(0, cash)).c_str(),
+                  formatMoneyShort(down).c_str(), bd.minDown * 100.0);
+    check("Your own stake", cash >= down, buf);
     // 6. Relationship.
     const double trust = bank < static_cast<int>(player.bankTrust.size()) ? player.bankTrust[static_cast<size_t>(bank)] : 0.0;
     std::snprintf(buf, sizeof(buf), "trust %.0f, they need %.0f", trust, bd.minTrust);
@@ -880,6 +880,150 @@ CommandResult World::investInBusiness(Id id, Money amount) {
     player.ledger.post(day, "Invest in " + b->name, {{Account::Investments, amount}, {Account::Cash, -amount}});
     b->ledger.post(day, "Owner investment", {{Account::Cash, amount}, {Account::OwnerEquity, -amount}});
     r.message = "Moved " + formatMoney(amount) + " into " + b->name + ".";
+    return r;
+}
+
+std::vector<MoneyAccount> World::moneyAccounts() const {
+    std::vector<MoneyAccount> out;
+    MoneyAccount me;
+    me.end = MoneyEnd{MoneyKind::Personal, kNoId};
+    me.name = "Your personal account";
+    me.kind = "cash";
+    me.balance = player.ledger.cash();
+    out.push_back(me);
+    for (Id bid : playerBusinesses()) {
+        const Business& b = businesses[static_cast<size_t>(bid)];
+        MoneyAccount a;
+        a.end = MoneyEnd{MoneyKind::Business, bid};
+        a.name = b.name + " account";
+        a.kind = "cash";
+        a.balance = b.ledger.cash();
+        out.push_back(a);
+    }
+    for (const Loan& l : loans) {
+        if (l.closed) continue;
+        const Business* b = l.borrowerBusiness != kNoId ? findBusiness(l.borrowerBusiness) : nullptr;
+        if (b && !b->playerOwned) continue;
+        if (!b && l.borrowerBusiness != kNoId) continue;
+        MoneyAccount a;
+        a.end = MoneyEnd{MoneyKind::Debt, l.id};
+        const std::string who = b ? b->name : std::string("You");
+        a.kind = l.card ? "card" : (l.creditLine ? "line" : "loan");
+        a.name = who + ": " + (l.card ? "credit card" : (l.creditLine ? (l.purpose.empty() ? std::string("credit line") : l.purpose) : "term loan")) + ", " +
+                 data.banks[static_cast<size_t>(l.bank)].name;
+        a.balance = l.balance;
+        a.limit = l.limit;
+        a.available = l.creditLine ? creditAvailable(l.id) : 0;
+        a.rate = l.rate;
+        a.minimumDue = l.creditLine ? l.minimumDue : l.payment;
+        a.dueDay = l.creditLine ? l.dueDay : l.nextDue;
+        a.frozen = l.frozen;
+        out.push_back(a);
+    }
+    return out;
+}
+
+CommandResult World::moveMoney(const MoneyEnd& from, const MoneyEnd& to, Money amount) {
+    if (amount <= 0) return CommandResult::fail("Enter an amount.");
+    auto bizOf = [&](const MoneyEnd& e) -> Business* {
+        Business* b = findBusiness(e.id);
+        return b && b->playerOwned ? b : nullptr;
+    };
+    // Where the money comes from.
+    Business* fromBiz = nullptr;
+    Loan* fromLine = nullptr;
+    if (from.kind == MoneyKind::Business) {
+        fromBiz = bizOf(from);
+        if (!fromBiz) return CommandResult::fail("Not your business.");
+        if (fromBiz->ledger.cash() < amount) return CommandResult::fail(fromBiz->name + " has only " + formatMoney(fromBiz->ledger.cash()) + ".");
+    } else if (from.kind == MoneyKind::Debt) {
+        if (from.id < 0 || from.id >= static_cast<Id>(loans.size())) return CommandResult::fail("Unknown account.");
+        fromLine = &loans[static_cast<size_t>(from.id)];
+        if (!fromLine->creditLine || fromLine->card) return CommandResult::fail("You can only draw cash from a line of credit, not a card or a loan.");
+        if (fromLine->frozen) return CommandResult::fail("That line is frozen after missed payments.");
+        if (creditAvailable(from.id) < amount) return CommandResult::fail("The line has only " + formatMoney(creditAvailable(from.id)) + " left.");
+        if (fromLine->borrowerBusiness != kNoId && !(to.kind == MoneyKind::Business && to.id == fromLine->borrowerBusiness)) {
+            return CommandResult::fail("A business line can only pay into that business.");
+        }
+    } else if (player.ledger.cash() < amount) {
+        return CommandResult::fail("Your personal account has only " + formatMoney(player.ledger.cash()) + ".");
+    }
+    // Where it goes.
+    Business* toBiz = nullptr;
+    Loan* toDebt = nullptr;
+    if (to.kind == MoneyKind::Business) {
+        toBiz = bizOf(to);
+        if (!toBiz) return CommandResult::fail("Not your business.");
+    } else if (to.kind == MoneyKind::Debt) {
+        if (to.id < 0 || to.id >= static_cast<Id>(loans.size())) return CommandResult::fail("Unknown account.");
+        toDebt = &loans[static_cast<size_t>(to.id)];
+        if (toDebt->closed || toDebt->balance <= 0) return CommandResult::fail("Nothing is owed there.");
+        if (toDebt == fromLine) return CommandResult::fail("Pick two different accounts.");
+        amount = std::min(amount, toDebt->balance);
+    }
+    if (from.kind == to.kind && from.id == to.id) return CommandResult::fail("Pick two different accounts.");
+    CommandResult r;
+    if (!spendTime("transfer_cash", false, r)) return r;
+    // Take it out.
+    std::string source;
+    if (fromBiz) {
+        source = fromBiz->name;
+    } else if (fromLine) {
+        fromLine->balance += amount;
+        source = fromLine->purpose.empty() ? "your credit line" : fromLine->purpose;
+    } else {
+        source = "your personal account";
+    }
+    // Put it in. Ledger postings keep every book balanced.
+    const Money amt = amount;
+    if (to.kind == MoneyKind::Personal) {
+        if (fromBiz) {
+            fromBiz->ledger.post(day, "Owner draw", {{Account::OwnerEquity, amt}, {Account::Cash, -amt}});
+            player.ledger.post(day, "Draw from " + fromBiz->name, {{Account::Cash, amt}, {Account::Revenue, -amt}});
+        } else if (fromLine) {
+            player.ledger.post(day, "Credit line draw", {{Account::Cash, amt}, {Account::LoansPayable, -amt}});
+        }
+        r.message = "Moved " + formatMoney(amt) + " from " + source + " to your personal account.";
+    } else if (toBiz) {
+        if (fromBiz) {
+            fromBiz->ledger.post(day, "Transfer to " + toBiz->name, {{Account::OwnerEquity, amt}, {Account::Cash, -amt}});
+            toBiz->ledger.post(day, "Transfer from " + fromBiz->name, {{Account::Cash, amt}, {Account::OwnerEquity, -amt}});
+        } else if (fromLine && fromLine->borrowerBusiness == toBiz->id) {
+            toBiz->ledger.post(day, "Credit line draw", {{Account::Cash, amt}, {Account::LoansPayable, -amt}});
+        } else {
+            // Personal money (or the personal line) invested in the business.
+            if (fromLine) player.ledger.post(day, "Credit line draw", {{Account::Cash, amt}, {Account::LoansPayable, -amt}});
+            player.ledger.post(day, "Invest in " + toBiz->name, {{Account::Investments, amt}, {Account::Cash, -amt}});
+            toBiz->ledger.post(day, "Owner investment", {{Account::Cash, amt}, {Account::OwnerEquity, -amt}});
+        }
+        r.message = "Moved " + formatMoney(amt) + " from " + source + " to " + toBiz->name + ".";
+    } else if (toDebt) {
+        Business* debtor = toDebt->borrowerBusiness != kNoId ? bizOf(MoneyEnd{MoneyKind::Business, toDebt->borrowerBusiness}) : nullptr;
+        Ledger& debtLedger = debtor ? debtor->ledger : player.ledger;
+        // First bring the money onto the debtor's books, then pay.
+        if (fromBiz && fromBiz != debtor) {
+            fromBiz->ledger.post(day, "Owner draw", {{Account::OwnerEquity, amt}, {Account::Cash, -amt}});
+            if (debtor) debtor->ledger.post(day, "Transfer from " + fromBiz->name, {{Account::Cash, amt}, {Account::OwnerEquity, -amt}});
+            else player.ledger.post(day, "Draw from " + fromBiz->name, {{Account::Cash, amt}, {Account::Revenue, -amt}});
+        } else if (fromLine) {
+            player.ledger.post(day, "Credit line draw", {{Account::Cash, amt}, {Account::LoansPayable, -amt}});
+            if (debtor) {
+                player.ledger.post(day, "Invest in " + debtor->name, {{Account::Investments, amt}, {Account::Cash, -amt}});
+                debtor->ledger.post(day, "Owner investment", {{Account::Cash, amt}, {Account::OwnerEquity, -amt}});
+            }
+        } else if (!fromBiz && debtor) {
+            player.ledger.post(day, "Invest in " + debtor->name, {{Account::Investments, amt}, {Account::Cash, -amt}});
+            debtor->ledger.post(day, "Owner investment", {{Account::Cash, amt}, {Account::OwnerEquity, -amt}});
+        }
+        debtLedger.post(day, toDebt->card ? "Card payment" : "Loan repayment", {{Account::LoansPayable, amt}, {Account::Cash, -amt}});
+        toDebt->balance -= amt;
+        if (toDebt->minimumDue > 0) toDebt->minimumDue = std::max<Money>(0, toDebt->minimumDue - amt);
+        if (toDebt->balance == 0 && !toDebt->creditLine) {
+            toDebt->closed = true;
+            unlock("loan_repaid");
+        }
+        r.message = "Paid " + formatMoney(amt) + " off " + (toDebt->card ? "the card" : "the debt") + " from " + source + ".";
+    }
     return r;
 }
 
