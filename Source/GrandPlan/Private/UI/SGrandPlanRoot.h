@@ -98,6 +98,10 @@ private:
 	TSharedPtr<SBox> SideArea;
 	TSharedPtr<SBox> MenuArea;
 	TSharedPtr<SBox> PopupArea;
+	// A short toast at the bottom of the screen after every action, so a click always answers.
+	FString ToastText;
+	double ToastUntil = 0.0;
+	bool bToastFailed = false;
 	TSharedPtr<class SScrollBox> MainScroll;
 	EGrandPlanScreen ScrolledScreen = EGrandPlanScreen::Briefing;
 	gp::Id PersonFile = gp::kNoId;  // the person whose file is open in the popup

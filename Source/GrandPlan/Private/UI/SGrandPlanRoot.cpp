@@ -151,6 +151,24 @@ void SGrandPlanRoot::Construct(const FArguments& InArgs)
 		[
 			SAssignNew(PopupArea, SBox)
 		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 0.f, 36.f))
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([this]() { return FPlatformTime::Seconds() < ToastUntil ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
+			.BorderBackgroundColor_Lambda([this]() { return bToastFailed ? FLinearColor(0.42f, 0.08f, 0.08f, 0.96f) : FLinearColor(0.06f, 0.30f, 0.16f, 0.96f); })
+			.Padding(FMargin(18.f, 12.f))
+			[
+				SNew(SBox).MaxDesiredWidth(640.f)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this]() { return FText::FromString((bToastFailed ? FString(TEXT("Not done: ")) : FString(TEXT("Done: "))) + ToastText); })
+					.Font(GPStyle::Font(12, true))
+					.ColorAndOpacity(FLinearColor::White)
+					.AutoWrapText(true)
+				]
+			]
+		]
 	];
 	Rebuild();
 }
@@ -195,6 +213,12 @@ void SGrandPlanRoot::Run(const gp::CommandResult& Result)
 	if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get())
 	{
 		Sub->ReportCommand(Result);
+	}
+	if (!Result.message.empty())
+	{
+		ToastText = S(Result.message);
+		bToastFailed = !Result.ok;
+		ToastUntil = FPlatformTime::Seconds() + 4.5;
 	}
 	bNeedsRebuild = true;
 }
@@ -1633,9 +1657,25 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 	Add(Box, Para(FString::Printf(TEXT("Expected demand needs about %d shifts a week; %d are scheduled. Shifts are typed as start-end hours, for example 9-17, or - for a day off."),
 		W->shiftsNeeded(*B), Scheduled), ColDim, 10));
 	TSharedRef<SHorizontalBox> Actions = SNew(SHorizontalBox);
-	AddRow(Actions, Button(FString::Printf(TEXT("Post a job: %s "), *S(D.roles[static_cast<size_t>(CoreRole)].name)) + TimeCost("post_job", bUseAssistant),
+	auto IsPosted = [W, Id](int32 Role)
+	{
+		for (const gp::JobPosting& Posting : W->postings)
+		{
+			if (Posting.business == Id && Posting.role == Role)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	const bool bCorePosted = IsPosted(CoreRole);
+	const bool bAssistantPosted = IsPosted(AssistantRole);
+	const FString CoreName = S(D.roles[static_cast<size_t>(CoreRole)].name);
+	AddRow(Actions, bCorePosted ? Btn(FString::Printf(TEXT("Posted: %s, applicants arrive overnight"), *CoreName), []() {}, GPStyle::EButton::Ghost, false)
+		: Button(FString::Printf(TEXT("Post a job: %s "), *CoreName) + TimeCost("post_job", bUseAssistant),
 		[this, Id, CoreRole]() { Run(Sim()->postJob(Id, CoreRole, bUseAssistant)); }));
-	AddRow(Actions, Button(TEXT("Post a job: assistant ") + TimeCost("post_job", bUseAssistant),
+	AddRow(Actions, bAssistantPosted ? Btn(TEXT("Posted: assistant, applicants arrive overnight"), []() {}, GPStyle::EButton::Ghost, false)
+		: Button(TEXT("Post a job: assistant ") + TimeCost("post_job", bUseAssistant),
 		[this, Id, AssistantRole]() { Run(Sim()->postJob(Id, AssistantRole, bUseAssistant)); }));
 	AddRow(Actions, Button(TEXT("Build the schedule for me ") + TimeCost("auto_schedule", bUseAssistant), [this, Id]() {
 		Run(Sim()->autoSchedule(Id, bUseAssistant));
