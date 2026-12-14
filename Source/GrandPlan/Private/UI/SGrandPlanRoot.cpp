@@ -670,7 +670,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
 	{
 		TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox);
 		Line->AddSlot().AutoWidth().VAlign(VAlign_Top).Padding(FMargin(0.f, 1.f, 8.f, 0.f))[Pill(S(It->category), NewsTone(S(It->category)))];
-		Line->AddSlot().FillWidth(1.f)[Para(S(It->text), ColDim, 10)];
+		Line->AddSlot().FillWidth(1.f)[Para((It->social ? TEXT("@") + S(It->handle) + TEXT(": ") : (It->outlet.empty() ? FString() : S(It->outlet) + TEXT(": "))) + S(It->text), ColDim, 10)];
 		Add(NewsBox, Line, 6.f);
 	}
 	Add(NewsBox, Btn(TEXT("All news"), [this]() { Go(EGrandPlanScreen::News); }, GPStyle::EButton::Ghost), 6.f);
@@ -2623,20 +2623,88 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildNews()
 {
 	gp::World* W = Sim();
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Heading(TEXT("News feed"), TEXT("Openings, closures, rivals, the economy and the monthly market reports.")), 4.f);
-	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(2, 1.f);
-	HeaderRow(Grid, {TEXT("Date"), TEXT("Topic"), TEXT("")});
-	int32 Shown = 0;
-	for (auto It = W->news.rbegin(); It != W->news.rend() && Shown < 150; ++It)
+	Add(Box, Heading(TEXT("Calder today"), TEXT("What the local press is reporting, and what people are saying about it.")), 4.f);
+	const FString Topic = Inputs.Contains(TEXT("news_topic")) ? Inputs.FindRef(TEXT("news_topic")) : FString();
+	TSharedRef<SWrapBox> Topics = SNew(SWrapBox).UseAllottedSize(true);
+	const TCHAR* TopicList[] = {TEXT(""), TEXT("Your business"), TEXT("Openings"), TEXT("Closures"), TEXT("Rivals"), TEXT("Deals"), TEXT("Economy"), TEXT("Market"), TEXT("People"), TEXT("Reviews")};
+	for (const TCHAR* Tp : TopicList)
 	{
-		++Shown;
-		const FString Category = S(It->category);
-		const FLinearColor Tone = NewsTone(Category);
-		Cell(Grid, 0, Shown, Text(S(gp::isoDay(It->day)), 10, false, ColDim));
-		Cell(Grid, 1, Shown, Pill(Category, Tone));
-		Cell(Grid, 2, Shown, Para(S(It->text), ColText, 10));
+		const FString TpS = Tp;
+		Topics->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(TpS.IsEmpty() ? FString(TEXT("Everything")) : TpS,
+			[this, TpS]() { Inputs.Add(TEXT("news_topic"), TpS); bNeedsRebuild = true; }, Topic == TpS ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost)];
 	}
-	Add(Box, Panel(Grid), 10.f);
+	Add(Box, Topics, 8.f);
+
+	TSharedRef<SVerticalBox> Press = Column();
+	TSharedRef<SVerticalBox> Social = Column();
+	int32 PressShown = 0;
+	int32 SocialShown = 0;
+	for (auto It = W->news.rbegin(); It != W->news.rend() && (PressShown < 60 || SocialShown < 80); ++It)
+	{
+		const FString Category = S(It->category);
+		if (!Topic.IsEmpty() && Category != Topic)
+		{
+			continue;
+		}
+		const FLinearColor Tone = NewsTone(Category);
+		if (!It->social && PressShown < 60)
+		{
+			++PressShown;
+			TSharedRef<SVerticalBox> Story = Column();
+			TSharedRef<SHorizontalBox> Top = HBox();
+			AddRow(Top, Text(S(It->outlet.empty() ? std::string("The Calder Courier") : It->outlet), 10, true, Tone), 8.f);
+			AddRow(Top, Text(S(gp::formatDay(It->day)), 9, false, ColDim), 8.f);
+			AddRow(Top, Pill(Category, Tone), 0.f);
+			Add(Story, Top, 0.f);
+			Add(Story, Para(S(It->headline.empty() ? It->text : It->headline), FLinearColor::White, 13), 3.f);
+			if (!It->headline.empty() && It->headline != It->text)
+			{
+				Add(Story, Para(S(It->text), ColDim, 10), 3.f);
+			}
+			Add(Story, Text(FString::Printf(TEXT("%d reactions   %d shares   %d comments"), It->likes, It->shares, It->replies), 9, false, GPStyle::Faint), 4.f);
+			Add(Press, Panel(Story), 6.f);
+		}
+		else if (It->social && SocialShown < 80)
+		{
+			++SocialShown;
+			TSharedRef<SHorizontalBox> Post = HBox();
+			const FString Who = S(It->outlet);
+			// Avatar: a coloured disc with the first letter.
+			const FLinearColor Avatar = GPStyle::TypeColor(static_cast<int32>(GetTypeHash(Who) % 16u));
+			Post->AddSlot().AutoWidth().VAlign(VAlign_Top).Padding(FMargin(0.f, 2.f, 8.f, 0.f))
+			[
+				SNew(SBox).WidthOverride(30.f).HeightOverride(30.f)
+				[
+					SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(Avatar).HAlign(HAlign_Center).VAlign(VAlign_Center)
+					[
+						TextLabel(Who.Left(1), 12, true, FLinearColor::White)
+					]
+				]
+			];
+			TSharedRef<SVerticalBox> Body = Column();
+			TSharedRef<SHorizontalBox> Name = HBox();
+			AddRow(Name, Text(Who, 10, true, FLinearColor::White), 6.f);
+			AddRow(Name, Text(TEXT("@") + S(It->handle), 9, false, ColDim), 6.f);
+			AddRow(Name, Text(S(gp::isoDay(It->day)), 9, false, GPStyle::Faint), 0.f);
+			Add(Body, Name, 0.f);
+			Add(Body, Para(S(It->text), ColText, 10), 2.f);
+			Add(Body, Text(FString::Printf(TEXT("%d likes   %d reposts   %d replies"), It->likes, It->shares, It->replies), 9, false, GPStyle::Faint), 2.f);
+			Post->AddSlot().FillWidth(1.f)[Body];
+			Add(Social, Post, 10.f);
+		}
+	}
+	if (PressShown == 0)
+	{
+		Add(Press, Para(TEXT("No stories on this topic yet."), ColDim, 10));
+	}
+	if (SocialShown == 0)
+	{
+		Add(Social, Para(TEXT("Nobody is talking about this yet."), ColDim, 10));
+	}
+	TSharedRef<SHorizontalBox> Cols = HBox();
+	Cols->AddSlot().FillWidth(1.f)[Panel(Press, TEXT("Press"), TEXT("local papers, radio, TV and blogs"))];
+	Cols->AddSlot().FillWidth(0.75f).Padding(FMargin(10.f, 0.f, 0.f, 0.f))[Panel(Social, TEXT("Social"), TEXT("what people are posting"))];
+	Add(Box, Cols, 10.f);
 	return Box;
 }
 

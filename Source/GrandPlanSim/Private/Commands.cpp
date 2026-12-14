@@ -407,11 +407,6 @@ Money World::payFromBusiness(Business& b, Money amount, Account expense, const s
     return amount;
 }
 
-void World::addNews(const std::string& category, const std::string& text) {
-    news.push_back(NewsItem{day, category, text});
-    if (news.size() > 400) news.erase(news.begin(), news.begin() + 100);
-}
-
 Id World::addInbox(const std::string& kind, const std::string& title, const std::string& body,
                    const std::vector<std::string>& options, int defaultOption, Day deadline,
                    Id refA, Id refB, double value) {

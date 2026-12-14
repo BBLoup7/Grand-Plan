@@ -345,10 +345,19 @@ struct Landlord {
     std::string name;
 };
 
+// The news feed reads like real media: press stories from local outlets and social posts
+// from residents reacting to them.
 struct NewsItem {
     Day day = 0;
     std::string category;
     std::string text;
+    bool social = false;     // a post rather than a press story
+    std::string outlet;      // press: the outlet's name; social: the poster's display name
+    std::string handle;      // social: @handle
+    std::string headline;    // press: the headline
+    int likes = 0;
+    int shares = 0;
+    int replies = 0;
 };
 
 struct InboxItem {
@@ -772,6 +781,7 @@ private:
     void placeOrder(Business& b, int product, double qty, int supplier = -1);
     Money payFromBusiness(Business& b, Money amount, Account expense, const std::string& memo);
     void addNews(const std::string& category, const std::string& text);
+    void addPost(const std::string& category, const std::string& text, int buzz = 1, const std::string& handle = std::string());
     Id addInbox(const std::string& kind, const std::string& title, const std::string& body,
                 const std::vector<std::string>& options, int defaultOption, Day deadline,
                 Id refA = kNoId, Id refB = kNoId, double value = 0);

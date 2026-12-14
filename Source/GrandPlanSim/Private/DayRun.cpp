@@ -604,6 +604,15 @@ private:
             r.text = reviewText(r.stars, ratio, fit, quality, lostStockShare);
             b.reviews.push_back(r);
             ++b.reviewCount;
+            // Strong opinions end up on social media, especially about your places.
+            if (r.stars == 1 || r.stars == 5) {
+                Rng pr(mixSeed(world.seed, static_cast<std::uint64_t>(today), static_cast<std::uint64_t>(b.id) * 31u + static_cast<std::uint64_t>(b.reviewCount)));
+                if (pr.chance(b.playerOwned ? 0.4 : 0.03)) {
+                    world.addPost(b.playerOwned ? "Your business" : "Reviews",
+                                  (r.stars == 5 ? "Shout-out to " : "Avoid ") + b.name + " in " + d.districts[static_cast<size_t>(b.district)].name + ". " + r.text,
+                                  r.stars == 1 ? 3 : 2);
+                }
+            }
             if (b.playerOwned && r.stars == 5) world.unlock("five_star");
         }
         if (b.reviews.size() > 60) b.reviews.erase(b.reviews.begin(), b.reviews.begin() + static_cast<std::ptrdiff_t>(b.reviews.size() - 60));

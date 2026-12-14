@@ -12,7 +12,7 @@ namespace gp {
 
 namespace {
 constexpr std::uint32_t kMagic = 0x47504C4Eu; // "GPLN"
-constexpr std::uint32_t kVersion = 6;
+constexpr std::uint32_t kVersion = 7;
 } // namespace
 
 class Archive {
@@ -164,7 +164,9 @@ public:
         io(l.id); io(l.district); io(l.gx); io(l.gy); io(l.zone); io(l.landSqft); io(l.owner); io(l.units); io(l.households); io(l.forSale); io(l.buildingReady);
     }
     void io(Landlord& l) { io(l.id); io(l.name); }
-    void io(NewsItem& n) { io(n.day); io(n.category); io(n.text); }
+    void io(NewsItem& n) {
+        io(n.day); io(n.category); io(n.text); io(n.social); io(n.outlet); io(n.handle); io(n.headline); io(n.likes); io(n.shares); io(n.replies);
+    }
     void io(InboxItem& i) {
         io(i.id); io(i.day); io(i.kind); io(i.title); io(i.body); io(i.options); io(i.defaultOption); io(i.choice);
         io(i.deadline); io(i.refA); io(i.refB); io(i.value); io(i.resolved);

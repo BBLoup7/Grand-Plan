@@ -490,6 +490,23 @@ void testCityPlan() {
     CHECK(allBooksBalance(w));
 }
 
+void testMediaFeed() {
+    World w = newWorld(29);
+    for (int i = 0; i < 20; ++i) w.runMidnight();
+    int press = 0, posts = 0;
+    for (const NewsItem& n : w.news) {
+        if (n.social) {
+            ++posts;
+            CHECK(!n.handle.empty());
+        } else {
+            ++press;
+            CHECK(!n.outlet.empty() && !n.headline.empty());
+        }
+    }
+    CHECK(press > 5);
+    CHECK(posts > 2);
+}
+
 void testLoansAndCatchUp() {
     World w = newWorld(12);
     const int salon = w.data.typeIndex("salon");
@@ -815,6 +832,7 @@ int main() {
         {"books by hand", testBooksByHand},
         {"marketing and wear", testMarketingAndWear},
         {"city plan", testCityPlan},
+        {"media feed", testMediaFeed},
         {"loans and catch-up", testLoansAndCatchUp},
         {"fast start", testFastStart},
         {"market and economy", testMarketAndEconomy},
