@@ -115,16 +115,17 @@ double World::weeklyHours(const Employee& e) const {
 double World::offerScore(const Employee& e, const JobTerms& o) const {
     const double payRatio = e.expectedWage > 0 ? o.wage / e.expectedWage : 1.0;
     double score = (payRatio - 1.0) * 4.0;
-    // Each benefit is compared with what is usual in the city; wants weight how much it moves them.
+    // Each benefit adds on top of the wage they asked for; wants weight how much it moves them.
+    // A plain offer at their ask scores zero (less a little for ambition), so "Asks about $X" means it.
     const double gain[kWantCount] = {
         0.0,
-        o.retirementMatch / 0.04 - 0.4,
-        (o.healthInsurance ? 1.0 : 0.0) - 0.4,
-        o.bonusPct / 0.06 - 0.3,
-        o.profitShare / 0.04 - 0.1,
+        o.retirementMatch / 0.04,
+        o.healthInsurance ? 1.0 : 0.0,
+        o.bonusPct / 0.06,
+        o.profitShare / 0.04,
         (o.overtimeMult - 1.5) / 0.5,
-        o.paidDaysOff / 10.0 - 0.6,
-        (o.fixedSchedule ? 0.6 : 0.0) + (o.weekendsOff ? 0.6 : 0.0) - 0.3,
+        o.paidDaysOff / 10.0,
+        (o.fixedSchedule ? 0.6 : 0.0) + (o.weekendsOff ? 0.6 : 0.0),
     };
     for (int w = 1; w < kWantCount; ++w) score += 1.6 * e.wants[static_cast<size_t>(w)] * gain[w] * (1.0 + static_cast<double>(kWantCount) * 0.1);
     // Ambitious people want a bit more than they say.
@@ -354,7 +355,8 @@ CommandResult World::makeOffer(Id id, Id candidate, const JobTerms& offerIn) {
             }
         }
         if (best <= WantPay) {
-            const double needed = std::ceil(e->expectedWage * (1.0 - score / 4.0) * 4.0) / 4.0;
+            // Each 1.0 of score is worth a quarter of their expected wage; close the gap from this offer.
+            const double needed = std::ceil((o.wage - e->expectedWage * score / 4.0) * 4.0) / 4.0;
             ask = "would sign at " + dollarsPerHour(needed) + ".";
         } else {
             e->wantsKnown |= (1u << best);

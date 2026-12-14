@@ -142,7 +142,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDirectory()
 	const gp::GameData& D = W->data;
 	TSharedRef<SVerticalBox> Box = Column();
 	Add(Box, Heading(TEXT("Business directory"),
-		TEXT("Every business in the city. Sales figures are word on the street, within about 25%. Scout a business to learn its real numbers.")), 4.f);
+		TEXT("Every business in the city. Sales figures are word on the street, within about 25%. Scout one to see it as a customer would: crowd, staff, service, prices and hours.")), 4.f);
 
 	// Filters
 	TSharedRef<SVerticalBox> Filters = Column();

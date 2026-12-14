@@ -1335,7 +1335,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 	// Team
 	TSharedRef<SGridPanel> Team = SNew(SGridPanel);
 	const TCHAR* Headers[] = {TEXT("Name"), TEXT("Role"), TEXT("Skill"), TEXT("Wage $/h"), TEXT(""), TEXT("Morale"), TEXT("Fatigue"), TEXT("Loyalty"),
-		TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun"), TEXT(""), TEXT(""), TEXT("")};
+		TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun"), TEXT(""), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
 	{
 		HeaderCell(Team, C, Headers[C]);
@@ -1346,7 +1346,12 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		const gp::Employee& E = W->people[static_cast<size_t>(Pid)];
 		++Row;
 		const FString WageKey = FString::Printf(TEXT("wage_%d"), Pid);
-		Cell(Team, 0, Row, Text(S(E.name) + (E.specialist ? TEXT(" *") : TEXT(""))));
+		// The name opens their file and contract (terms, benefits, notes).
+		Cell(Team, 0, Row, Button(S(E.name) + (E.specialist ? TEXT(" *") : TEXT("")), [this, Pid]()
+		{
+			PersonFile = Pid;
+			bNeedsRebuild = true;
+		}));
 		Cell(Team, 1, Row, Text(S(D.roles[static_cast<size_t>(E.role)].name), 10, false, ColDim));
 		Cell(Team, 2, Row, Text(FString::Printf(TEXT("%.0f-%.0f"), E.shownLo * 100.0, E.shownHi * 100.0)));
 		Cell(Team, 3, Row, Input(WageKey, Dollars(E.wage), 60.f));
@@ -1370,7 +1375,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		}
 		if (E.role != AssistantRole)
 		{
-			Cell(Team, 15, Row, Button(TEXT("Save shifts"), [this, Pid, ShiftKeys]()
+			Cell(Team, 15, Row, Button(TEXT("Save"), [this, Pid, ShiftKeys]()
 			{
 				gp::World* Wn = Sim();
 				const gp::Employee* Person = Wn->findEmployee(Pid);
@@ -1405,17 +1410,13 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 			}));
 		}
 		Cell(Team, 16, Row, Button(TEXT("Let go ") + TimeCost("fire"), [this, Pid]() { Run(Sim()->fire(Pid)); }));
-		Cell(Team, 17, Row, Button(TEXT("File and contract"), [this, Pid]()
-		{
-			PersonFile = Pid;
-			bNeedsRebuild = true;
-		}));
 	}
 	if (Row == 0)
 	{
 		Cell(Team, 0, 1, Text(TEXT("Nobody yet."), 11, false, ColDim));
 	}
-	Add(Box, Panel(Team, TEXT("Team"), TEXT("type shifts as 9-17, or - for a day off")), 10.f);
+	// The row is wide (seven shift days plus actions): scroll sideways rather than clip "Let go".
+	Add(Box, Panel(SNew(SScrollBox).Orientation(Orient_Horizontal) + SScrollBox::Slot()[Team], TEXT("Team"), TEXT("type shifts as 9-17, or - for a day off")), 10.f);
 
 	// Candidates
 	TSharedRef<SVerticalBox> CandBox = Column();
