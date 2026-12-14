@@ -60,6 +60,8 @@ private:
 	TSharedRef<SWidget> BuildFinance();
 	TSharedRef<SWidget> BuildBanking();
 	TSharedRef<SWidget> BuildMoneyPanel();
+	TSharedRef<SWidget> BuildAssetsPanel(const gp::Business& B);
+	TSharedRef<SWidget> BuildSpotReport(int32 Type, gp::Id Space, bool bCompact);
 	TSharedRef<SWidget> BuildMarketing();
 	TSharedRef<SWidget> BuildCity();
 	TSharedRef<SWidget> BuildInbox();

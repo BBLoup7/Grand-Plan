@@ -125,8 +125,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildTermsEditor(const FString& Prefix, cons
 	{
 		const double Hours = FMath::Min(40.0, static_cast<double>(Now.maxHoursWeek));
 		const double Yearly = Now.wage * Hours * 52.0 * (1.0 + W->data.economy.payrollLoad) + Now.benefitsPerDay(Hours) * 365.0;
-		Add(Box, Para(FString::Printf(TEXT("Costs about %s a year at %.0f hours a week, payroll taxes and benefits included (profit share extra)."),
-			*MS(gp::toCents(Yearly)), Hours), GPStyle::Muted, 10), 8.f);
+		Add(Box, HintPara(FString::Printf(TEXT("Costs about %s a year at %.0f hours a week, payroll taxes and benefits included (profit share extra)."),
+			*MS(gp::toCents(Yearly)), Hours)), 8.f);
 	}
 	return Box;
 }
@@ -210,8 +210,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 		}
 		if (!bCandidate)
 		{
-			Add(Know, Para(FString::Printf(TEXT("Fatigue %s, loyalty %s, %d absences, with you since %s."), *Pct(E->fatigue), *Pct(E->loyalty), E->absences,
-				*S(gp::formatDay(E->hiredDay))), GPStyle::Muted, 10), 6.f);
+			Add(Know, HintPara(FString::Printf(TEXT("Fatigue %s, loyalty %s, %d absences, with you since %s."), *Pct(E->fatigue), *Pct(E->loyalty), E->absences,
+				*S(gp::formatDay(E->hiredDay)))), 6.f);
 		}
 		// Interview log.
 		TSharedRef<SVerticalBox> Log = Column();
@@ -222,7 +222,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 		}
 		if (E->notes.empty())
 		{
-			Add(Log, Para(TEXT("Nothing yet. Ask questions to learn who they are."), GPStyle::Faint, 10), 0.f);
+			Add(Log, HintPara(TEXT("Nothing yet. Ask questions to learn who they are.")), 0.f);
 		}
 		Add(Know, Card(Log, TEXT("Notes"), TEXT("latest first")), 10.f);
 		AddFill(Cols, SNew(SBox).WidthOverride(360.f)[Know], 16.f);
@@ -284,8 +284,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 			}
 			if (bAvailable)
 			{
-				Add(Offer, Para(FString::Printf(TEXT("Patience: %d more round%s before they walk away."), E->patience, E->patience == 1 ? TEXT("") : TEXT("s")),
-					GPStyle::Muted, 10), 4.f);
+				Add(Offer, HintPara(FString::Printf(TEXT("Patience: %d more round%s before they walk away."), E->patience, E->patience == 1 ? TEXT("") : TEXT("s"))), 4.f);
 			}
 			// A read of their face as you lay out the terms: coarse, never the exact number.
 			if (bAvailable)
@@ -327,7 +326,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 			{
 				Run(Sim()->changeTerms(Pid, ReadTerms(Prefix, Defaults)));
 			}, GPStyle::EButton::Primary), 10.f);
-			Add(Offer, Para(TEXT("Raising pay or adding benefits lifts morale and loyalty; cutting them hurts more than you would think."), GPStyle::Muted, 10), 6.f);
+			Add(Offer, HintPara(TEXT("Raising pay or adding benefits lifts morale and loyalty; cutting them hurts more than you would think.")), 6.f);
 			// Position: staff, shift lead (organises the crew on their shift), manager (runs the weekly schedule).
 			Add(Offer, Caption(FString::Printf(TEXT("Position: %s"), *S(gp::rankName(E->rank)))), 14.f);
 			TSharedRef<SHorizontalBox> Ranks = HBox();
@@ -338,8 +337,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 					Rk > E->rank ? GPStyle::EButton::Secondary : GPStyle::EButton::Ghost));
 			}
 			Add(Offer, Ranks, 6.f);
-			Add(Offer, Para(TEXT("Shift leads speed up everyone on their shift (+10% pay). A manager rebuilds the schedule every week (+20% pay). Ambitious people want to move up; holding them back costs morale."),
-				GPStyle::Muted, 10), 4.f);
+			Add(Offer, HintPara(TEXT("Shift leads speed up everyone on their shift (+10% pay). A manager rebuilds the schedule every week (+20% pay). Ambitious people want to move up; holding them back costs morale.")), 4.f);
 			AddFill(Cols, Card(Offer, TEXT("Contract"), TEXT("their current terms")), 0.f);
 		}
 	}
@@ -392,7 +390,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildShiftPlanner(const gp::Business& B)
 		GPStyle::Muted, P.lostWith < P.lostWithout ? GPStyle::Good : GPStyle::Text));
 	Tiles.Add(Tile(TEXT("Your time"), FString::Printf(TEXT("%dh"), P.minutes / 60), FString::Printf(TEXT("%dh %02dm left today"), W->minutesLeft() / 60, W->minutesLeft() % 60)));
 	Add(Shift, TileRow(Tiles), 10.f);
-	Add(Shift, Para(S(P.note), GPStyle::Muted, 10), 6.f);
+	Add(Shift, HintPara(S(P.note)), 6.f);
 	const int32 Role = OwnerRolePick;
 	Add(Shift, Btn(TEXT("Work this shift"), [this, Id, StartKey, EndKey, Role, StartH, EndH]()
 	{

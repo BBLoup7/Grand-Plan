@@ -361,9 +361,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildScoutReport(const gp::Business& B, cons
 	}
 	Add(Box, Prices, 10.f);
 	const int32 Wd = gp::weekdayOf(W->today());
-	Add(Box, Para(FString::Printf(TEXT("Open %s to %s today. Visited %s%s. You only see what a customer sees: their books stay private."),
+	Add(Box, HintPara(FString::Printf(TEXT("Open %s to %s today. Visited %s%s. You only see what a customer sees: their books stay private."),
 		*HourText(Report.openHour[static_cast<size_t>(Wd)]), *HourText(Report.closeHour[static_cast<size_t>(Wd)]), *S(gp::formatDay(Report.day)),
-		DaysOld > 0 ? *FString::Printf(TEXT(" (%d days ago)"), DaysOld) : TEXT(" (today)")), GPStyle::Muted, 10), 8.f);
+		DaysOld > 0 ? *FString::Printf(TEXT(" (%d days ago)"), DaysOld) : TEXT(" (today)"))), 8.f);
 	if (B.askingPrice > 0)
 	{
 		Add(Box, Para(FString::Printf(TEXT("The owner is asking %s. Buy it from the City map screen."), *MS(B.askingPrice)), GPStyle::Warn, 10), 4.f);

@@ -646,7 +646,13 @@ int32 SGrandPlanTypeIcon::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 
 	const FString& T = TypeId;
 	// Interface glyphs (menu, headings, tiles) share the same pen.
-	if (T == TEXT("ui_sun"))
+	if (T == TEXT("ui_info"))
+	{
+		Circle(0.5f, 0.5f, 0.48f);
+		Line({P(0.5f, 0.45f), P(0.5f, 0.78f)});
+		Line({P(0.5f, 0.22f), P(0.5f, 0.28f)});
+	}
+	else if (T == TEXT("ui_sun"))
 	{
 		Circle(0.5f, 0.5f, 0.2f);
 		Line({P(0.5f, 0.f), P(0.5f, 0.15f)});

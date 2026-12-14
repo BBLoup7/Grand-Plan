@@ -51,6 +51,45 @@ namespace GPUI
 		return SNew(SGrandPlanTypeIcon).TypeId(Id).Size(Size).Color(Color);
 	}
 
+	/**
+	 * Explanations stay out of the way: the first short sentence shows in faint type with an info
+	 * icon, and the whole text appears when the mouse rests on it.
+	 */
+	inline TSharedRef<SWidget> HintPara(const FString& Value)
+	{
+		int32 Cut = INDEX_NONE;
+		for (int32 I = 0; I + 1 < Value.Len(); ++I)
+		{
+			if ((Value[I] == TEXT('.') || Value[I] == TEXT(':') || Value[I] == TEXT('!') || Value[I] == TEXT('?')) && Value[I + 1] == TEXT(' '))
+			{
+				Cut = I + 1;
+				break;
+			}
+		}
+		FString First = Cut == INDEX_NONE ? Value : Value.Left(Cut);
+		const bool bMore = First.Len() < Value.Len();
+		if (First.Len() > 80)
+		{
+			First = TEXT("Details");
+		}
+		return SNew(SBorder)
+			.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
+			.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.f))
+			.Padding(0.f)
+			.ToolTipText(FText::FromString(Value))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 6.f, 0.f))
+				[
+					SNew(SGrandPlanTypeIcon).TypeId(TEXT("ui_info")).Size(16.f).Color(bMore ? GPStyle::Accent : GPStyle::Faint)
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[
+					SNew(STextBlock).Text(FText::FromString(First)).Font(GPStyle::Font(10)).ColorAndOpacity(GPStyle::Faint).AutoWrapText(true)
+				]
+			];
+	}
+
 	/** Picks a friendly icon for a caption such as "Personal cash" or "Profit, 30 days". */
 	inline FString IconForCaption(const FString& Caption_)
 	{
@@ -135,7 +174,18 @@ namespace GPUI
 			Head->AddSlot().AutoWidth().VAlign(VAlign_Center)[TextLabel(Title, 14, true, FLinearColor::White)];
 			if (!Hint.IsEmpty())
 			{
-				Head->AddSlot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(FMargin(12.f, 0.f, 0.f, 0.f))[TextLabel(Hint, 10, false, GPStyle::Faint)];
+				// The hint waits under an info icon until hovered.
+				Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(10.f, 0.f, 0.f, 0.f))
+				[
+					SNew(SBorder)
+					.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
+					.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.f))
+					.Padding(0.f)
+					.ToolTipText(FText::FromString(Hint))
+					[
+						SNew(SGrandPlanTypeIcon).TypeId(TEXT("ui_info")).Size(18.f).Color(GPStyle::Faint)
+					]
+				];
 			}
 			Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 14.f))[Head];
 		}
