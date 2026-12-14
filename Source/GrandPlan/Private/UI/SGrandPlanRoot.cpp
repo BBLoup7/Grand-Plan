@@ -737,7 +737,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildSidePanel()
 			Headline = Headline.Left(87).TrimEnd() + TEXT("...");
 		}
 		TSharedRef<SVerticalBox> Item = Column();
-		Add(Item, Pill(S(It->category), NewsTone(S(It->category))), 0.f);
+		TSharedRef<SHorizontalBox> PillRow = HBox();
+		AddRow(PillRow, Pill(S(It->category), NewsTone(S(It->category))), 0.f);
+		Add(Item, PillRow, 0.f);
 		Add(Item, Para(Headline, GPStyle::Text, 10), 2.f);
 		Add(NewsBox, Item, 6.f);
 	}
