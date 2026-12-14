@@ -1152,6 +1152,7 @@ CommandResult World::doBooks(Id id, bool viaAssistant) {
     if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
     if (b->booksDone) return CommandResult::fail("This week's books are already done.");
     if (b->accountingService) return CommandResult::fail("Your accounting service already does the books.");
+    if (b->booksByHand) return CommandResult::fail("You chose to do the books by hand: open the worksheet.");
     CommandResult r;
     if (!spendTime("do_books", viaAssistant, r)) return r;
     b->booksDone = true;
@@ -1165,8 +1166,168 @@ CommandResult World::setAccountingService(Id id, bool enabled) {
     CommandResult r;
     if (!spendTime("accounting_service", false, r)) return r;
     b->accountingService = enabled;
+    if (enabled) b->booksByHand = false;
     r.message = enabled ? "An accounting firm now does the weekly books for " + formatMoneyShort(toCents(data.economy.accountingServiceWeekly)) + " a week."
                         : "Accounting service cancelled. Do the books yourself each week.";
+    return r;
+}
+
+const char* bookCategoryName(int category) {
+    switch (category) {
+        case BookSales: return "Sales";
+        case BookSupplies: return "Stock and supplies";
+        case BookWages: return "Wages and payroll";
+        case BookRent: return "Rent";
+        case BookUtilities: return "Utilities";
+        case BookMarketing: return "Marketing";
+        case BookInsurance: return "Insurance";
+        case BookFees: return "Fees, permits and taxes";
+        case BookLoan: return "Loans and interest";
+        case BookOwner: return "Owner money in or out";
+        default: return "?";
+    }
+}
+
+namespace {
+int bookCategoryFor(Account a) {
+    switch (a) {
+        case Account::Revenue: case Account::Receivables: case Account::SalesTaxPayable: return BookSales;
+        case Account::Inventory: case Account::CostOfGoods: case Account::Spoilage: return BookSupplies;
+        case Account::Wages: case Account::WagesPayable: return BookWages;
+        case Account::Rent: case Account::Deposits: return BookRent;
+        case Account::Utilities: return BookUtilities;
+        case Account::Marketing: return BookMarketing;
+        case Account::Insurance: return BookInsurance;
+        case Account::LoansPayable: case Account::Interest: return BookLoan;
+        case Account::OwnerEquity: case Account::Investments: return BookOwner;
+        default: return BookFees;
+    }
+}
+} // namespace
+
+CommandResult World::setBooksByHand(Id id, bool byHand) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    b->booksByHand = byHand;
+    if (byHand) b->accountingService = false;
+    CommandResult r;
+    r.ok = true;
+    r.message = byHand ? "You will sort and reconcile the books yourself each week. Open the worksheet before Sunday night."
+                       : "Back to quick books: one button, three hours.";
+    return r;
+}
+
+CommandResult World::openBooks(Id id) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (b->booksDone) return CommandResult::fail("This week's books are already filed.");
+    if (b->books.open) return CommandResult::fail("The worksheet is already open.");
+    CommandResult r;
+    if (!spendTime("do_books_hand", false, r)) return r;
+    BookWorksheet& w = b->books;
+    const int lastErrors = w.lastErrors;
+    w = BookWorksheet();
+    w.lastErrors = lastErrors;
+    w.open = true;
+    w.to = day;
+    w.from = day - 6;
+    Money flow = 0;
+    Money tax = 0;
+    for (const JournalEntry& e : b->ledger.journal()) {
+        if (e.day < w.from || e.day > w.to) continue;
+        Money cash = 0;
+        Account other = Account::OtherExpense;
+        Money otherSize = -1;
+        for (const JournalLine& l : e.lines) {
+            if (l.account == Account::Cash) cash += l.amount;
+            else if (std::llabs(l.amount) > otherSize) {
+                otherSize = std::llabs(l.amount);
+                other = l.account;
+            }
+            if (l.account == Account::SalesTaxPayable && l.amount < 0) tax -= l.amount;
+        }
+        if (cash == 0) continue;
+        flow += cash;
+        BookItem item;
+        item.day = e.day;
+        item.memo = e.memo;
+        item.amount = cash;
+        item.answer = bookCategoryFor(other);
+        // Same memo on the same day reads as one bank line.
+        if (!w.items.empty() && w.items.back().day == item.day && w.items.back().memo == item.memo) w.items.back().amount += cash;
+        else w.items.push_back(item);
+    }
+    // A bank statement lists only real money moves; keep the 24 largest so the sheet stays readable.
+    if (w.items.size() > 24) {
+        std::vector<BookItem> keep = w.items;
+        std::sort(keep.begin(), keep.end(), [](const BookItem& x, const BookItem& y) { return std::llabs(x.amount) > std::llabs(y.amount); });
+        keep.resize(24);
+        std::sort(keep.begin(), keep.end(), [](const BookItem& x, const BookItem& y) { return x.day < y.day; });
+        w.items = keep;
+    }
+    w.cashEnd = b->ledger.cash();
+    w.cashStart = w.cashEnd - flow;
+    w.salesTax = tax;
+    w.taxableSales = data.economy.salesTax > 0 ? toCents(toDollars(tax) / data.economy.salesTax) : 0;
+    r.message = "This week's worksheet is open: " + std::to_string(w.items.size()) + " bank lines to sort.";
+    return r;
+}
+
+CommandResult World::sortBookItem(Id id, int item, int category) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned || !b->books.open) return CommandResult::fail("Open the worksheet first.");
+    if (item < 0 || item >= static_cast<int>(b->books.items.size())) return CommandResult::fail("Unknown line.");
+    if (category < 0 || category >= kBookCategoryCount) return CommandResult::fail("Unknown category.");
+    b->books.items[static_cast<size_t>(item)].chosen = category;
+    CommandResult r;
+    r.ok = true;
+    return r;
+}
+
+CommandResult World::fileBooks(Id id, Money salesTax, Money cashEnd) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned || !b->books.open) return CommandResult::fail("Open the worksheet first.");
+    BookWorksheet& w = b->books;
+    int wrong = 0;
+    for (const BookItem& it : w.items) wrong += it.chosen == it.answer ? 0 : 1;
+    const bool taxOk = std::llabs(salesTax - w.salesTax) <= 100;   // within a dollar
+    const bool cashOk = std::llabs(cashEnd - w.cashEnd) <= 100;
+    const int errors = wrong + (taxOk ? 0 : 1) + (cashOk ? 0 : 1);
+    w.open = false;
+    w.lastErrors = errors;
+    b->booksDone = true;
+    CommandResult r;
+    r.ok = true;
+    if (errors == 0) {
+        ++b->cleanBooksWeeks;
+        for (double& t : player.bankTrust) t += 1.0;
+        r.message = "Clean books, filed on time. Banks notice tidy records (trust +1 with each).";
+        if (b->cleanBooksWeeks % 4 == 0) {
+            player.creditScore = std::min(850, player.creditScore + 2);
+            r.message += " Four clean weeks in a row: credit score +2.";
+        }
+        return r;
+    }
+    b->cleanBooksWeeks = 0;
+    Money fee = toCents(25.0 * wrong);
+    std::string why = std::to_string(wrong) + " line" + (wrong == 1 ? "" : "s") + " in the wrong category";
+    if (!taxOk) {
+        // Under-reported tax: pay the gap plus 10%. Over-reported: the extra is simply lost.
+        const Money gap = std::max<Money>(0, w.salesTax - salesTax);
+        fee += gap / 10 + toCents(50);
+        why += ", sales tax reported as " + formatMoney(salesTax) + " (should be " + formatMoney(w.salesTax) + ")";
+        if (salesTax > w.salesTax) fee += salesTax - w.salesTax;
+    }
+    if (!cashOk) {
+        why += ", cash did not reconcile (bank says " + formatMoney(w.cashEnd) + ")";
+        fee += toCents(35);
+    }
+    if (fee > 0) payFromBusiness(*b, fee, Account::Fees, "Bookkeeping corrections and tax penalties");
+    if (errors >= 3) {
+        addInbox("note", b->name + ": notice from the tax office",
+                 "Your filing had errors: " + why + ". Corrections and penalties cost " + formatMoney(fee) + ".", {}, 0, day);
+    }
+    r.message = "Books filed with errors: " + why + ". Cost " + formatMoney(fee) + ".";
     return r;
 }
 

@@ -60,6 +60,33 @@ struct GP_API ProductState {
     double expiringWithin(Day today, int days) const; // units whose shelf life ends within `days`
 };
 
+// The weekly books, done by hand: sort each bank line, then reconcile cash and sales tax.
+enum BookCategory : int {
+    BookSales = 0, BookSupplies, BookWages, BookRent, BookUtilities, BookMarketing, BookInsurance, BookFees, BookLoan, BookOwner,
+    kBookCategoryCount
+};
+GP_API const char* bookCategoryName(int category);
+
+struct BookItem {
+    Day day = 0;
+    std::string memo;
+    Money amount = 0;  // cash in (+) or out (-)
+    int answer = 0;    // the right category
+    int chosen = -1;   // what the player picked
+};
+
+struct BookWorksheet {
+    bool open = false;
+    Day from = 0;              // first day covered
+    Day to = 0;                // last day covered
+    std::vector<BookItem> items;
+    Money cashStart = 0;
+    Money cashEnd = 0;         // the right answer for the reconciliation
+    Money taxableSales = 0;
+    Money salesTax = 0;        // the right answer for the sales tax line
+    int lastErrors = -1;       // errors in the last filing (-1 = none filed yet)
+};
+
 struct DayStats {
     Day day = 0;
     Money revenue = 0;       // net of sales tax
@@ -420,6 +447,9 @@ struct Business {
     Day readyDay = 0;            // Setup state: the kit is installed on this day
     bool booksDone = false;
     bool accountingService = false;
+    bool booksByHand = false;    // the owner sorts and reconciles the books on a worksheet
+    BookWorksheet books;
+    int cleanBooksWeeks = 0;     // filings in a row with no errors
     Day lastAiMove = -100;
     Money askingPrice = 0;       // > 0 when listed for sale
     int overdrawnDays = 0;
@@ -552,6 +582,10 @@ public:
     CommandResult renewPermit(Id business, int permitSlot, bool viaAssistant = false);
     CommandResult doBooks(Id business, bool viaAssistant = false);
     CommandResult setAccountingService(Id business, bool enabled);
+    CommandResult setBooksByHand(Id business, bool byHand);
+    CommandResult openBooks(Id business);                       // prepares this week's worksheet
+    CommandResult sortBookItem(Id business, int item, int category);
+    CommandResult fileBooks(Id business, Money salesTax, Money cashEnd);
     CommandResult buyBusiness(Id business);
     CommandResult answerInbox(Id item, int option);
     CommandResult scoutBusiness(Id business, bool viaAssistant = false);

@@ -128,6 +128,10 @@ public:
         io(e.notes); io(e.referencesChecked); io(e.backgroundChecked); io(e.backgroundReady); io(e.redFlag); io(e.patience);
         io(e.lastAnswer); io(e.terms); io(e.lastAsk); io(e.absences); io(e.absentDay); io(e.rank);
     }
+    void io(BookItem& x) { io(x.day); io(x.memo); io(x.amount); io(x.answer); io(x.chosen); }
+    void io(BookWorksheet& x) {
+        io(x.open); io(x.from); io(x.to); io(x.items); io(x.cashStart); io(x.cashEnd); io(x.taxableSales); io(x.salesTax); io(x.lastErrors);
+    }
     void io(Order& o) { io(o.business); io(o.product); io(o.qty); io(o.unitCost); io(o.arrives); io(o.supplier); io(o.listCost); io(o.placed); }
     void io(Loan& l) {
         io(l.id); io(l.bank); io(l.borrowerBusiness); io(l.guaranteed); io(l.creditLine); io(l.limit); io(l.balance);
@@ -165,7 +169,7 @@ public:
         io(b.kitTier); io(b.supplier); io(b.exclusive); io(b.openHour); io(b.closeHour); io(b.products); io(b.staff);
         io(b.reputation); io(b.awareness); io(b.service); io(b.ledger); io(b.monthlyRent); io(b.kitCost); io(b.permits);
         io(b.ads); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
-        io(b.booksDone); io(b.accountingService); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
+        io(b.booksDone); io(b.accountingService); io(b.booksByHand); io(b.books); io(b.cleanBooksWeeks); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
         io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.creditCard); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
         io(b.ownerRole); io(b.unionized); io(b.unionTerms); io(b.unionRenewal); io(b.strikeUntil); io(b.dealCarry); io(b.deals);
     }

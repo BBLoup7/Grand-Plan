@@ -355,6 +355,38 @@ void testOrdering() {
     CHECK(w.businesses[static_cast<size_t>(open)].products[static_cast<size_t>(dairy)].spoiledToday > 0);
 }
 
+void testBooksByHand() {
+    World w = newWorld(23);
+    const int cafe = w.data.typeIndex("cafe");
+    Id id = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (ob.type == cafe && ob.state == BizState::Open) id = ob.id;
+    }
+    w.businesses[static_cast<size_t>(id)].playerOwned = true;  // take over a trading cafe
+    for (int i = 0; i < 3; ++i) w.runMidnight();
+    CHECK(w.setBooksByHand(id, true).ok);
+    CHECK(!w.doBooks(id).ok);
+    CHECK(w.openBooks(id).ok);
+    Business& b = w.businesses[static_cast<size_t>(id)];
+    CHECK(b.books.open);
+    CHECK(!b.books.items.empty());
+    for (size_t i = 0; i < b.books.items.size(); ++i) CHECK(w.sortBookItem(id, static_cast<int>(i), b.books.items[i].answer).ok);
+    const double trust = w.player.bankTrust[0];
+    CHECK(w.fileBooks(id, b.books.salesTax, b.books.cashEnd).ok);
+    CHECK(b.booksDone);
+    CHECK(b.books.lastErrors == 0);
+    CHECK(w.player.bankTrust[0] > trust);
+    // Next week, a sloppy filing costs money.
+    for (int i = 0; i < 7; ++i) w.runMidnight();
+    Business& b2 = w.businesses[static_cast<size_t>(id)];
+    CHECK(!b2.booksDone);
+    CHECK(w.openBooks(id).ok);
+    const Money before = b2.ledger.balance(Account::Fees);
+    CHECK(w.fileBooks(id, 0, 0).ok);
+    CHECK(b2.books.lastErrors > 0);
+    CHECK(b2.ledger.balance(Account::Fees) > before);
+}
+
 void testLoansAndCatchUp() {
     World w = newWorld(12);
     const int salon = w.data.typeIndex("salon");
@@ -674,6 +706,7 @@ int main() {
         {"price elasticity", testPriceElasticity},
         {"stockouts", testStockoutsAreTracked},
         {"ordering", testOrdering},
+        {"books by hand", testBooksByHand},
         {"loans and catch-up", testLoansAndCatchUp},
         {"fast start", testFastStart},
         {"market and economy", testMarketAndEconomy},

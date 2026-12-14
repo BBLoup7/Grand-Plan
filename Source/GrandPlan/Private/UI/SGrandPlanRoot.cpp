@@ -1213,20 +1213,41 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	// Books
 	{
 		TSharedRef<SVerticalBox> Books = Column();
+		TSharedRef<SHorizontalBox> Modes = HBox();
+		const bool bQuick = !B->accountingService && !B->booksByHand;
+		AddRow(Modes, Btn(TEXT("Quick (") + TimeCost("do_books") + TEXT(")"), [this, Id]()
+		{
+			if (Sim()->findBusiness(Id)->accountingService) { Run(Sim()->setAccountingService(Id, false)); }
+			Run(Sim()->setBooksByHand(Id, false));
+		}, bQuick ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost, !bQuick));
+		AddRow(Modes, Btn(TEXT("By hand"), [this, Id]() { Run(Sim()->setBooksByHand(Id, true)); },
+			B->booksByHand ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost, !B->booksByHand));
+		AddRow(Modes, Btn(FString::Printf(TEXT("Accounting firm %s/wk"), *MS(gp::toCents(D.economy.accountingServiceWeekly))), [this, Id]() { Run(Sim()->setAccountingService(Id, true)); },
+			B->accountingService ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost, !B->accountingService));
+		Add(Books, Modes, 8.f);
 		if (B->accountingService)
 		{
 			Add(Books, Para(FString::Printf(TEXT("An accounting firm does them for %s a week."), *MS(gp::toCents(D.economy.accountingServiceWeekly)))));
-			Add(Books, Button(TEXT("Cancel the accounting service ") + TimeCost("accounting_service"), [this, Id]() { Run(Sim()->setAccountingService(Id, false)); }), 8.f);
 		}
 		else
 		{
 			Add(Books, Para(B->booksDone ? FString(TEXT("Done for this week.")) : FString(TEXT("Not done yet this week. Late books mean a fee and unhappy staff.")),
 				B->booksDone ? ColGood : ColWarn));
-			TSharedRef<SHorizontalBox> Row2 = HBox();
-			AddRow(Row2, Button(TEXT("Do them ") + TimeCost("do_books", bUseAssistant), [this, Id]() { Run(Sim()->doBooks(Id, bUseAssistant)); }, !B->booksDone));
-			AddRow(Row2, Button(FString::Printf(TEXT("Accounting firm, %s/week"), *MS(gp::toCents(D.economy.accountingServiceWeekly))),
-				[this, Id]() { Run(Sim()->setAccountingService(Id, true)); }));
-			Add(Books, Row2, 8.f);
+			if (B->booksByHand)
+			{
+				Add(Books, Para(TEXT("You sort each bank line, report the sales tax and reconcile the cash. Clean books build bank trust; mistakes cost correction fees and tax penalties."), ColDim, 10), 4.f);
+				if (B->books.lastErrors >= 0)
+				{
+					Add(Books, Para(B->books.lastErrors == 0 ? FString::Printf(TEXT("Last filing: clean. %d clean weeks in a row."), B->cleanBooksWeeks)
+						: FString::Printf(TEXT("Last filing: %d errors."), B->books.lastErrors), B->books.lastErrors == 0 ? ColGood : ColBad, 10), 4.f);
+				}
+				Add(Books, Button(B->books.open ? FString(TEXT("Worksheet open below")) : TEXT("Open this week's worksheet ") + TimeCost("do_books_hand"),
+					[this, Id]() { Run(Sim()->openBooks(Id)); }, !B->booksDone && !B->books.open), 8.f);
+			}
+			else
+			{
+				Add(Books, Button(TEXT("Do them ") + TimeCost("do_books", bUseAssistant), [this, Id]() { Run(Sim()->doBooks(Id, bUseAssistant)); }, !B->booksDone), 8.f);
+			}
 		}
 		Add(RightCol, Panel(Books, TEXT("Weekly books and payroll"), TEXT("due Sunday night")), 10.f);
 	}
@@ -1252,6 +1273,52 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	AddFill(TwoCols, LeftCol);
 	AddFill(TwoCols, RightCol, 0.f);
 	Add(Box, TwoCols, 8.f);
+
+	// The books worksheet, when open.
+	if (B->books.open)
+	{
+		const gp::BookWorksheet& WS = B->books;
+		static const TCHAR* Short[] = {TEXT("Sales"), TEXT("Stock"), TEXT("Wages"), TEXT("Rent"), TEXT("Utilities"), TEXT("Marketing"), TEXT("Insurance"), TEXT("Fees/tax"), TEXT("Loans"), TEXT("Owner")};
+		TSharedRef<SVerticalBox> Sheet = Column();
+		Add(Sheet, Para(FString::Printf(TEXT("Bank lines from %s to %s. Sort each one, then fill in the two boxes and file. Categories: %s."),
+			*S(gp::isoDay(WS.from)), *S(gp::isoDay(WS.to)),
+			TEXT("Sales, Stock and supplies, Wages and payroll, Rent, Utilities, Marketing, Insurance, Fees permits and taxes, Loans and interest, Owner money in or out")), ColDim, 10), 6.f);
+		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+		HeaderRow(Grid, {TEXT("Date"), TEXT("Bank line"), TEXT("Amount"), TEXT("Category")});
+		int32 Sorted = 0;
+		for (int32 It = 0; It < static_cast<int32>(WS.items.size()); ++It)
+		{
+			const gp::BookItem& Line = WS.items[static_cast<size_t>(It)];
+			Sorted += Line.chosen >= 0 ? 1 : 0;
+			const int32 R = It + 1;
+			Cell(Grid, 0, R, Text(S(gp::isoDay(Line.day)), 10, false, ColDim));
+			Cell(Grid, 1, R, Text(S(Line.memo), 10));
+			Cell(Grid, 2, R, Text(M(Line.amount), 10, false, Line.amount >= 0 ? ColGood : ColText));
+			TSharedRef<SHorizontalBox> Chips = HBox();
+			for (int32 Cat = 0; Cat < gp::kBookCategoryCount; ++Cat)
+			{
+				AddRow(Chips, Btn(Short[Cat], [this, Id, It, Cat]() { Run(Sim()->sortBookItem(Id, It, Cat)); },
+					Line.chosen == Cat ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost), 2.f);
+			}
+			Cell(Grid, 3, R, Chips);
+		}
+		Add(Sheet, Grid, 10.f);
+		const FString TaxKey = FString::Printf(TEXT("books_tax_%d"), Id);
+		const FString CashKey = FString::Printf(TEXT("books_cash_%d"), Id);
+		TSharedRef<SHorizontalBox> Recon = HBox();
+		AddRow(Recon, Text(FString::Printf(TEXT("Taxable sales %s at %.1f%%. Sales tax collected  $"), *M(WS.taxableSales), D.economy.salesTax * 100.0), 10, false, ColDim), 4.f);
+		AddRow(Recon, Input(TaxKey, TEXT("0"), 80.f), 16.f);
+		AddRow(Recon, Text(FString::Printf(TEXT("Cash at the start %s. Cash at the end  $"), *M(WS.cashStart)), 10, false, ColDim), 4.f);
+		AddRow(Recon, Input(CashKey, TEXT("0"), 90.f), 16.f);
+		AddRow(Recon, PrimaryButton(FString::Printf(TEXT("File the books (%d of %d sorted)"), Sorted, static_cast<int32>(WS.items.size())), [this, Id, TaxKey, CashKey]()
+		{
+			Run(Sim()->fileBooks(Id, gp::toCents(InputNumber(TaxKey)), gp::toCents(InputNumber(CashKey))));
+			Inputs.Remove(TaxKey);
+			Inputs.Remove(CashKey);
+		}));
+		Add(Sheet, Recon, 4.f);
+		Add(Box, Panel(Sheet, TEXT("Books worksheet"), TEXT("unsorted lines count as errors")), 10.f);
+	}
 
 	// Supplier
 	{

@@ -21,6 +21,7 @@ set_wage,Change a wage,10,0
 ad_campaign,Launch an ad campaign,30,1
 renew_permit,Renew a permit,60,1
 do_books,Do the weekly books and payroll,180,1
+do_books_hand,Pull the week's bank lines for the books,30,0
 accounting_service,Sign up for an accounting service,30,0
 buy_business,Buy an existing business,120,0
 answer_inbox,Answer an inbox item,5,0

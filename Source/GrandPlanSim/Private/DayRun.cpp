@@ -440,6 +440,7 @@ private:
                                {}, 0, today);
             }
             b.booksDone = false;
+            b.books.open = false;
         }
 
         // Income tax at each quarter end on profit since the last settlement, with losses carried forward.
