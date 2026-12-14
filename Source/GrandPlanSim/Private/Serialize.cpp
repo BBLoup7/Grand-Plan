@@ -117,6 +117,11 @@ public:
     void io(Review& r) { io(r.day); io(r.stars); io(r.segment); io(r.text); }
     void io(PermitState& p) { io(p.permit); io(p.expires); io(p.readyDay); io(p.pending); io(p.remindedOn); }
     void io(AdCampaign& a) { io(a.channel); io(a.perDay); io(a.endDay); io(a.segMask); io(a.ageMask); io(a.genderMask); }
+    void io(AssetState& a) {
+        io(a.def); io(a.used); io(a.leased); io(a.bought); io(a.condition); io(a.cost); io(a.depreciated); io(a.loan); io(a.leasePayment); io(a.leaseEnd);
+        io(a.outUntil); io(a.breakdowns);
+    }
+    void io(SpotStudy& s) { io(s.space); io(s.type); io(s.level); io(s.day); }
     void io(CityEvent& e) { io(e.def); io(e.district); io(e.announced); io(e.start); io(e.end); }
     void io(FixtureState& f) { io(f.fixture); io(f.condition); io(f.built); }
     void io(JournalLine& l) { io(l.account); io(l.amount); }
@@ -179,7 +184,7 @@ public:
         io(b.kitTier); io(b.supplier); io(b.exclusive); io(b.openHour); io(b.closeHour); io(b.products); io(b.staff);
         io(b.reputation); io(b.awareness); io(b.service); io(b.ledger); io(b.monthlyRent); io(b.kitCost); io(b.permits);
         io(b.ads); io(b.fixtures); io(b.kitCondition); io(b.renovatedDay); io(b.wearWarned); io(b.history); io(b.reviews); io(b.candidates); io(b.expectedDemand); io(b.openedDay); io(b.readyDay);
-        io(b.booksDone); io(b.accountingService); io(b.booksByHand); io(b.books); io(b.cleanBooksWeeks); io(b.budget); io(b.budgetSpent); io(b.budgetLastMonth); io(b.budgetMonth); io(b.budgetEnforce); io(b.budgetAlerted); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
+        io(b.booksDone); io(b.accountingService); io(b.booksByHand); io(b.books); io(b.cleanBooksWeeks); io(b.budget); io(b.budgetSpent); io(b.budgetLastMonth); io(b.budgetMonth); io(b.budgetEnforce); io(b.budgetAlerted); io(b.assets); io(b.lastAiMove); io(b.askingPrice); io(b.overdrawnDays);
         io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.creditCard); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
         io(b.ownerRole); io(b.unionized); io(b.unionTerms); io(b.unionRenewal); io(b.strikeUntil); io(b.dealCarry); io(b.deals);
     }
@@ -198,7 +203,7 @@ public:
             return;
         }
         io(w.seed); io(w.day); io(w.startDay); io(w.player); io(w.businesses); io(w.people); io(w.spaces); io(w.lots);
-        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.bankCooldowns); io(w.postings); io(w.news); io(w.events);
+        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.bankCooldowns); io(w.postings); io(w.news); io(w.events); io(w.spotStudies);
         io(w.inbox); io(w.achievements); io(w.briefing); io(w.demandScale); io(w.macro); io(w.macroHistory); io(w.scouts); io(w.nextId);
         if (loading && ok) ok = pos_ == size_;
     }

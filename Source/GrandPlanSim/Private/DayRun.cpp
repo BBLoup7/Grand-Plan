@@ -332,6 +332,7 @@ private:
     void settleBusiness(Business& b) {
         if (!isActive(b)) return;
         world.rollBudgetMonth(b);
+        if (b.playerOwned) world.settleAssets(b, rng);
         const BusinessTypeDef& t = d.types[static_cast<size_t>(b.type)];
         const int weekday = weekdayOf(today);
         const int dom = dayOfMonthOf(today);

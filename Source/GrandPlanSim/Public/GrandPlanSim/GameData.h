@@ -200,6 +200,25 @@ struct EventDef {
     std::string reaction;
 };
 
+// A big purchase: a vehicle or a major piece of equipment (assets.csv).
+struct AssetDef {
+    std::string id;
+    std::string name;
+    std::string kind;            // vehicle, equipment
+    double newPrice = 0;
+    double usedPrice = 0;
+    int lifeYears = 10;
+    double runPerDay = 0;        // fuel or power on open days
+    double insuranceMonth = 0;
+    double maintYear = 0;
+    int capacity = 0;            // service points added for capacityTypes
+    std::vector<std::string> capacityTypes;
+    std::vector<std::string> demandTypes;
+    double demandBoost = 0;      // extra customers per unit for demandTypes
+    bool addsCapacityFor(const std::string& type) const;
+    bool boostsDemandFor(const std::string& type) const;
+};
+
 struct ActionDef {
     std::string id;
     std::string name;
@@ -265,6 +284,7 @@ public:
     std::vector<FixtureDef> fixtures;
     std::vector<ActionDef> actions;
     std::vector<EventDef> events;
+    std::vector<AssetDef> assets;
     std::vector<std::string> firstNames;
     std::vector<std::string> lastNames;
     std::map<std::string, std::vector<std::string>> businessNameSuffixes; // per type id

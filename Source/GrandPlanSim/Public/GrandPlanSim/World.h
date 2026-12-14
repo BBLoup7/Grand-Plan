@@ -144,6 +144,64 @@ struct FixtureState {
     Day built = 0;
 };
 
+// A vehicle or big piece of equipment a business owns or leases.
+struct AssetState {
+    int def = 0;             // index into GameData::assets
+    bool used = false;       // bought second-hand
+    bool leased = false;     // leased: no resale, monthly payment, returned at the end
+    Day bought = 0;
+    double condition = 1.0;  // 1 new .. 0 worn out; lower means more breakdowns
+    Money cost = 0;          // purchase price (0 when leased)
+    Money depreciated = 0;   // depreciation booked so far
+    Id loan = kNoId;         // financing, if any
+    Money leasePayment = 0;
+    Day leaseEnd = -1;
+    Day outUntil = -1;       // broken down: out of service until this day
+    int breakdowns = 0;
+};
+
+// How a big purchase is paid for.
+enum class AssetPay : std::int8_t { Cash = 0, Loan = 1, Lease = 2 };
+
+struct AssetQuote {
+    double price = 0;
+    double down = 0;         // paid now
+    double financed = 0;
+    double rate = 0;
+    int months = 0;
+    double payment = 0;      // monthly loan or lease payment
+    double runningMonthly = 0; // fuel or power, insurance and upkeep, a typical month
+    double totalCost = 0;    // everything paid over the term (loans and leases)
+    bool allowed = true;
+    std::string why;         // when not allowed
+};
+
+// What the player can learn about a vacant space for a kind of business. Ranges, never certainties.
+struct SpotReport {
+    double salesLow = 0, salesMid = 0, salesHigh = 0; // dollars a day once people know you
+    double month1Share = 0.45;   // early months: share of that while awareness builds
+    Money rentMonthly = 0;
+    double rentShareLow = 0, rentShareHigh = 0;       // rent as a share of sales
+    int rivalsSameDistrict = 0;
+    int rivalsNearby = 0;        // within about 3 km
+    double footTraffic = 0;      // people around at midday
+    int trafficLevel = 1;        // 0 quiet, 1 average, 2 busy
+    double fit = 1.0;            // how well the local crowd matches this kind of business (1 = city average)
+    std::string bestCrowd;       // the segment that likes it most here
+    bool equipmentReady = false;
+    int studyLevel = 0;          // 0 rough guess, 1 walked the block, 2 market study
+    std::string confidence;      // "Rough guess", "Informed", "Researched"
+    std::string siteNote;        // what a visit revealed about the site itself
+    std::vector<std::string> unknowns;
+};
+
+struct SpotStudy {
+    Id space = kNoId;
+    int type = 0;
+    int level = 0;
+    Day day = 0;
+};
+
 // Personality traits, 0..1. Hidden; interviews, checks and working together reveal them.
 enum Trait : int { TraitReliability = 0, TraitFriendliness, TraitTeamwork, TraitFlexibility, TraitHonesty, kTraitCount };
 GP_API const char* traitName(int trait);
@@ -556,6 +614,7 @@ struct Business {
     std::vector<PermitState> permits;
     std::vector<AdCampaign> ads;
     std::vector<FixtureState> fixtures;  // signs, displays, accessibility
+    std::vector<AssetState> assets;      // vehicles and big equipment
     double kitCondition = 1.0;   // equipment and decor wear: 1 new, 0 worn out
     Day renovatedDay = -1000;
     bool wearWarned = false;
@@ -750,6 +809,21 @@ public:
     bool budgetBlocks(const Business& b, int category, Money amount) const;
     void noteBudgetSpend(Business& b, int category, Money amount);
     void rollBudgetMonth(Business& b);
+    // Big purchases: vehicles and major equipment.
+    std::vector<int> assetsFor(int type) const;
+    AssetQuote quoteAsset(Id business, int asset, bool used, AssetPay pay) const;
+    CommandResult buyAsset(Id business, int asset, bool used, AssetPay pay, bool viaAssistant = false);
+    CommandResult sellAsset(Id business, int slot);
+    CommandResult serviceAsset(Id business, int slot);
+    Money assetResale(const Business& b, const AssetState& a) const;
+    Money assetServiceCost(const Business& b, const AssetState& a) const;
+    int assetCapacity(const Business& b) const;
+    double assetDemandBoost(const Business& b) const;
+    void settleAssets(Business& b, Rng& rng);
+    // Spots: hidden site quirks, and what research reveals about them.
+    double spaceQuirk(Id space) const; // 0.8 .. 1.2, unknown to the player
+    SpotReport spotReport(int type, Id space) const;
+    CommandResult studySpot(int type, Id space, int level, bool viaAssistant = false);
     // City events: demand multipliers for people in a district, and for businesses located in one.
     double eventCustomerMult(int district, int type, Day when) const;
     double eventBusinessMult(int district, int type, Day when) const;
@@ -834,6 +908,7 @@ public:
     std::vector<JobPosting> postings;
     std::vector<NewsItem> news;
     std::vector<CityEvent> events;    // announced, running and recently ended
+    std::vector<SpotStudy> spotStudies; // what the player has looked into
     std::vector<InboxItem> inbox;
     std::vector<Achievement> achievements;
     std::vector<std::string> briefing;     // the morning briefing from last night's run

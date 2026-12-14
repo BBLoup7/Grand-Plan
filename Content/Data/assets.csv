@@ -1,0 +1,27 @@
+# Big purchases a business can own: vehicles and major equipment. Prices in 2025 US dollars.
+# capacity_types: business types where each unit adds `capacity` service points (crews, bays, ovens).
+# demand_types: types where each unit brings extra customers (delivery, towing...), boost per unit, capped at 15% in all.
+# run_per_day: fuel or power on days the business is open. Used units cost less but wear faster and break down more.
+id,name,kind,new_price,used_price,life_years,run_per_day,insurance_month,maint_year,capacity,capacity_types,demand_types,demand_boost
+cargo_van,Cargo van,vehicle,48000,27000,10,22,160,1400,1,cleaning;catering,florist;printshop;bakery;petstore;hardware;liquor;store;drycleaner,0.05
+pickup,Pickup truck,vehicle,52000,31000,12,26,170,1500,1,landscaping,hardware;autorepair,0.03
+delivery_car,Delivery car,vehicle,27000,15000,8,12,120,900,0,,pizzeria;cafe;liquor;petstore;florist;bakery,0.06
+reefer_van,Refrigerated van,vehicle,72000,41000,10,28,220,2200,1,catering,bakery;florist;store,0.06
+box16,16 ft box truck,vehicle,78000,42000,12,38,260,2600,1,moving,hardware,0.04
+box26,26 ft box truck,vehicle,115000,62000,12,52,340,3600,2,moving,,0
+tow_truck,Tow truck,vehicle,98000,55000,12,40,380,3000,0,,autorepair,0.08
+semi,Semi tractor and trailer,vehicle,210000,110000,10,140,900,12000,3,moving,,0
+mower_rig,Trailer and commercial mowers,equipment,24000,12000,8,10,60,1800,1,landscaping,,0
+vehicle_lift,Two-post vehicle lift,equipment,9000,4500,15,2,20,300,1,autorepair,,0
+alignment,Wheel alignment machine,equipment,32000,16000,12,3,40,800,0,,autorepair,0.05
+deck_oven,Commercial deck oven,equipment,28000,14000,15,18,40,700,1,bakery;pizzeria;catering,,0
+espresso,Dual-group espresso machine,equipment,18000,9000,10,6,20,600,1,cafe,,0
+washer_bank,Bank of commercial washers,equipment,45000,22000,12,20,40,1200,1,laundromat;drycleaner,,0
+press_station,Pressing station,equipment,15000,7000,12,8,20,500,1,drycleaner,,0
+wide_printer,Wide-format printer,equipment,22000,11000,7,5,30,900,0,,printshop,0.07
+offset_press,Digital production press,equipment,85000,40000,8,12,90,4500,1,printshop,,0
+self_checkout,Self-checkout lanes,equipment,30000,15000,8,4,30,1500,1,store;hardware;liquor;bookstore,,0
+tunnel_upgrade,Tunnel brushes and dryers,equipment,120000,60000,12,35,150,6000,1,carwash,,0
+tattoo_station,Tattoo station,equipment,7000,3500,10,2,15,200,1,tattoo,,0
+gym_floor,Strength floor expansion,equipment,40000,20000,10,4,40,1200,1,gym,,0
+salon_station,Styling station,equipment,6000,3000,10,2,15,200,1,salon;barber;nails,,0

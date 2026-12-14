@@ -343,6 +343,26 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         fixtures.push_back(f);
     }
 
+    if (!loadTable(directory, "assets.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        AssetDef a;
+        a.id = r.text("id");
+        a.name = r.text("name");
+        a.kind = r.text("kind");
+        a.newPrice = r.number("new_price");
+        a.usedPrice = r.number("used_price");
+        a.lifeYears = std::max(1, r.integer("life_years"));
+        a.runPerDay = r.number("run_per_day");
+        a.insuranceMonth = r.number("insurance_month");
+        a.maintYear = r.number("maint_year");
+        a.capacity = r.integer("capacity");
+        for (const std::string& x : splitText(r.text("capacity_types"), ';')) if (!x.empty()) a.capacityTypes.push_back(x);
+        for (const std::string& x : splitText(r.text("demand_types"), ';')) if (!x.empty()) a.demandTypes.push_back(x);
+        a.demandBoost = r.number("demand_boost");
+        assets.push_back(a);
+    }
+
     if (!loadTable(directory, "events.csv", t, error)) return false;
     for (const auto& row : t.rows) {
         RowView r{t, row};
@@ -459,6 +479,14 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         return false;
     }
     return true;
+}
+
+bool AssetDef::addsCapacityFor(const std::string& type) const {
+    return capacity > 0 && std::find(capacityTypes.begin(), capacityTypes.end(), type) != capacityTypes.end();
+}
+
+bool AssetDef::boostsDemandFor(const std::string& type) const {
+    return demandBoost > 0 && std::find(demandTypes.begin(), demandTypes.end(), type) != demandTypes.end();
 }
 
 int GameData::typeIndex(const std::string& id) const {

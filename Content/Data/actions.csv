@@ -36,3 +36,7 @@ buy_lot,Buy a lot or building,120,0
 build_lot,Commission a new building,120,0
 arrange_move,Get moving quotes and book the movers,60,1
 self_move,Move the business yourself,480,0
+buy_asset,Buy or lease a vehicle or big equipment,60,1
+service_asset,Book a service for a vehicle or machine,30,1
+walk_spot,Walk the block around a space,120,1
+market_study,Commission a market study,30,1

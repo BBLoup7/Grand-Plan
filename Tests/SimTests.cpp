@@ -482,6 +482,61 @@ void testCityEvents() {
     CHECK(w.eventBusinessMult(3, w.data.typeIndex("cafe"), w.today()) == 1.0);
 }
 
+void testAssetsAndSpots() {
+    World w = newWorld(41);
+    const int moving = w.data.typeIndex("moving");
+    Id id = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (ob.type == moving && ob.state == BizState::Open) id = ob.id;
+    }
+    CHECK(id != kNoId);
+    Business& b = w.businesses[static_cast<size_t>(id)];
+    b.playerOwned = true;
+    b.ledger.post(w.today(), "test cash", {{Account::Cash, toCents(300000)}, {Account::OwnerEquity, -toCents(300000)}});
+    int box = -1, semi = -1, espresso = -1;
+    for (size_t a = 0; a < w.data.assets.size(); ++a) {
+        if (w.data.assets[a].id == "box26") box = static_cast<int>(a);
+        if (w.data.assets[a].id == "semi") semi = static_cast<int>(a);
+        if (w.data.assets[a].id == "espresso") espresso = static_cast<int>(a);
+    }
+    CHECK(box >= 0 && semi >= 0 && espresso >= 0);
+    const std::vector<int> fits = w.assetsFor(moving);
+    CHECK(std::find(fits.begin(), fits.end(), box) != fits.end());
+    CHECK(!w.buyAsset(id, espresso, false, AssetPay::Cash).ok); // useless for movers
+    const int before = w.assetCapacity(w.businesses[static_cast<size_t>(id)]);
+    CHECK(w.buyAsset(id, box, false, AssetPay::Cash).ok);
+    const AssetQuote q = w.quoteAsset(id, semi, false, AssetPay::Loan);
+    CHECK(q.allowed && q.payment > 0 && q.down < q.price);
+    CHECK(w.buyAsset(id, semi, false, AssetPay::Loan).ok);
+    CHECK(!w.buyAsset(id, semi, true, AssetPay::Lease).ok); // used units cannot be leased
+    const Business& nb = w.businesses[static_cast<size_t>(id)];
+    CHECK(nb.assets.size() == 2);
+    CHECK(w.assetCapacity(nb) == before + 5);
+    CHECK(nb.assets[1].loan != kNoId);
+    for (int i = 0; i < 35; ++i) w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(id)].assets[0].condition < 1.0);
+    const Id semiLoan = w.businesses[static_cast<size_t>(id)].assets[1].loan;
+    CHECK(w.sellAsset(id, 1).ok); // sells the semi and pays off its loan
+    CHECK(w.loans[static_cast<size_t>(semiLoan)].closed);
+    CHECK(allBooksBalance(w));
+
+    // Spot reports are ranges; research narrows them.
+    const int cafe = w.data.typeIndex("cafe");
+    const std::vector<Id> spots = w.vacantSpacesFor(cafe);
+    CHECK(!spots.empty());
+    const SpotReport r0 = w.spotReport(cafe, spots[0]);
+    CHECK(r0.salesLow > 0 && r0.salesLow < r0.salesMid && r0.salesMid < r0.salesHigh);
+    CHECK(r0.studyLevel == 0 && !r0.unknowns.empty());
+    CHECK(w.studySpot(cafe, spots[0], 1).ok);
+    const SpotReport r1 = w.spotReport(cafe, spots[0]);
+    CHECK(r1.studyLevel == 1 && !r1.siteNote.empty());
+    CHECK(r1.salesHigh - r1.salesLow < r0.salesHigh - r0.salesLow + 1.0);
+    w.player.ledger.post(w.today(), "test cash", {{Account::Cash, toCents(5000)}, {Account::OwnerEquity, -toCents(5000)}});
+    CHECK(w.studySpot(cafe, spots[0], 2).ok);
+    CHECK(w.spotReport(cafe, spots[0]).confidence == "Researched");
+    CHECK(!w.studySpot(cafe, spots[0], 1).ok);
+}
+
 void testCityPlan() {
     World w = newWorld(27);
     CHECK(w.lots.size() == w.data.districts.size() * static_cast<size_t>(kLotsPerSide * kLotsPerSide));
@@ -913,6 +968,7 @@ int main() {
         {"marketing and wear", testMarketingAndWear},
         {"budgets", testBudgets},
         {"city events", testCityEvents},
+        {"assets and spots", testAssetsAndSpots},
         {"city plan", testCityPlan},
         {"media feed", testMediaFeed},
         {"finance views", testFinanceViews},

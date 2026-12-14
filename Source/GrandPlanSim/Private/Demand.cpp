@@ -76,6 +76,7 @@ double stationCapacity(const World& world, const Business& b) {
     for (const KitTierDef& k : t.kits) {
         if (k.tier == b.kitTier) points = k.points;
     }
+    points += world.assetCapacity(b); // extra crews, bays, ovens bought as big purchases
     return points * 60.0 / minutesPerVisit(world, b);
 }
 
@@ -107,7 +108,8 @@ void allocateHour(const World& world, int type, int dayKind, int hour, double mu
     const Day when = world.today();
     for (size_t i = 0; i < openIdx.size(); ++i) {
         const Business& ob = world.businesses[static_cast<size_t>(openIdx[i])];
-        boost[i] = (1.0 + world.fixtureDemandBoost(ob)) * world.eventBusinessMult(ob.district, type, when);
+        boost[i] = (1.0 + world.fixtureDemandBoost(ob) + world.assetDemandBoost(ob)) * world.eventBusinessMult(ob.district, type, when) *
+                   (ob.space >= 0 ? world.spaceQuirk(ob.space) : 1.0);
     }
     // City events: festivals, storms and the like change how much people in a district spend.
     std::vector<double> eventMult(districtCount, 1.0);

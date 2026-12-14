@@ -3,6 +3,7 @@
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
+#include "Misc/Paths.h"
 
 namespace GPStyle
 {
@@ -107,15 +108,38 @@ namespace GPStyle
 		return Style;
 	}
 
+	namespace
+	{
+		// The game's own type: Space Grotesk for titles, numbers and anything bold; Manrope for reading text.
+		// Both are SIL Open Font License fonts shipped in Content/Fonts. Falls back to the engine font if missing.
+		FSlateFontInfo GameFont(int32 Size, bool bBold)
+		{
+			static const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Fonts"));
+			static const FString BoldPath = Dir / TEXT("SpaceGrotesk-Bold.ttf");
+			static const FString RegularPath = Dir / TEXT("Manrope-Regular.ttf");
+			static const bool bHaveBold = FPaths::FileExists(BoldPath);
+			static const bool bHaveRegular = FPaths::FileExists(RegularPath);
+			if (bBold && bHaveBold)
+			{
+				return FSlateFontInfo(BoldPath, static_cast<float>(Size));
+			}
+			if (!bBold && bHaveRegular)
+			{
+				return FSlateFontInfo(RegularPath, static_cast<float>(Size));
+			}
+			return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
+		}
+	}
+
 	FSlateFontInfo Font(int32 Size, bool bBold)
 	{
 		// Small print is hard on the eyes: nothing under 10 points.
-		return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FMath::Max(Size, 10));
+		return GameFont(FMath::Max(Size, 10), bBold);
 	}
 
 	FSlateFontInfo ChartFont(int32 Size, bool bBold)
 	{
-		return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
+		return GameFont(Size, bBold);
 	}
 
 	FSlateFontInfo LightFont(int32 Size)
