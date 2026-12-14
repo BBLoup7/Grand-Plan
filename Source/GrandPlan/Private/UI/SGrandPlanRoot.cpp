@@ -89,6 +89,29 @@ namespace GPRoot
 		return Sections;
 	}
 
+	// One glyph per screen, for the menu and the page headings.
+	const TCHAR* ScreenGlyph(EGrandPlanScreen Which)
+	{
+		switch (Which)
+		{
+		case EGrandPlanScreen::Briefing: return TEXT("ui_sun");
+		case EGrandPlanScreen::Inbox: return TEXT("ui_mail");
+		case EGrandPlanScreen::News: return TEXT("ui_news");
+		case EGrandPlanScreen::Business: return TEXT("ui_store");
+		case EGrandPlanScreen::Products: return TEXT("ui_box");
+		case EGrandPlanScreen::Staff: return TEXT("ui_people");
+		case EGrandPlanScreen::Finance: return TEXT("ui_chart");
+		case EGrandPlanScreen::Marketing: return TEXT("ui_megaphone");
+		case EGrandPlanScreen::Market: return TEXT("ui_factory");
+		case EGrandPlanScreen::Directory: return TEXT("ui_list");
+		case EGrandPlanScreen::Economy: return TEXT("ui_globe");
+		case EGrandPlanScreen::City: return TEXT("ui_map");
+		case EGrandPlanScreen::Banking: return TEXT("ui_bank");
+		case EGrandPlanScreen::Dev: return TEXT("ui_gear");
+		}
+		return TEXT("ui_store");
+	}
+
 	const TCHAR* ScreenTitle(EGrandPlanScreen Which)
 	{
 		for (const FNavSection& Section : NavSections(true))
@@ -305,7 +328,13 @@ TSharedRef<SWidget> SGrandPlanRoot::Text(const FString& Value, int32 Size, bool 
 
 TSharedRef<SWidget> SGrandPlanRoot::Heading(const FString& Value, const FString& Subtitle) const
 {
-	return PageHeader(Value, Subtitle);
+	// The screen's icon beside its title, and a little room under it.
+	return SNew(SBox).Padding(FMargin(0.f, 0.f, 0.f, 6.f))
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 14.f, 0.f))[Icon(ScreenGlyph(Screen), 40.f, GPStyle::Accent)]
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[PageHeader(Value, Subtitle)]
+	];
 }
 
 TSharedRef<SWidget> SGrandPlanRoot::Button(const FString& Label, TFunction<void()> OnClick, bool bEnabled) const
@@ -555,6 +584,10 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMenu()
 				Badge = W->unreadInbox();
 			}
 			TSharedRef<SHorizontalBox> Content = SNew(SHorizontalBox);
+			Content->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
+			[
+				Icon(ScreenGlyph(Target), 22.f, bActive ? GPStyle::Accent : GPStyle::Muted)
+			];
 			Content->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
 				TextLabel(Name, 11, bActive, bActive ? FLinearColor::White : GPStyle::Muted)
@@ -732,8 +765,18 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildScreen()
 TSharedRef<SWidget> SGrandPlanRoot::BuildNoBusiness()
 {
 	TSharedRef<SVerticalBox> Box = Column();
-	Add(Box, Para(TEXT("You do not own a business yet. Plan one: pick an industry, a district and a space, then get financing.")));
-	Add(Box, PrimaryButton(TEXT("Plan your first business"), [this]() { SelectedBusiness = -2; Go(EGrandPlanScreen::Business); }), 10.f);
+	// A friendly row of shopfronts instead of a bare sentence.
+	TSharedRef<SHorizontalBox> Row = HBox();
+	const TCHAR* Ideas[] = {TEXT("cafe"), TEXT("salon"), TEXT("bakery"), TEXT("autorepair"), TEXT("bookstore"), TEXT("gym"), TEXT("florist")};
+	int32 Ix = 0;
+	for (const TCHAR* Idea : Ideas)
+	{
+		AddRow(Row, Icon(Idea, 44.f, GPStyle::TypeColor(Ix++ * 3)), 10.f);
+	}
+	Add(Box, Row, 8.f);
+	Add(Box, Text(TEXT("Every empire starts with one shop."), 16, true, FLinearColor::White), 6.f);
+	Add(Box, Para(TEXT("Pick an industry, a district and a space, then get financing. Your starter line covers most of a small first business."), GPStyle::Muted, 11));
+	Add(Box, PrimaryButton(TEXT("Plan your first business"), [this]() { SelectedBusiness = -2; Go(EGrandPlanScreen::Business); }), 12.f);
 	return Panel(Box, TEXT("Nothing here yet"));
 }
 
@@ -2751,7 +2794,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 		}
 		Spots.Sort([](const FSpot& A, const FSpot& B) { return A.Score > B.Score; });
 		TSharedRef<SWrapBox> Cards = SNew(SWrapBox).UseAllottedSize(true);
-		for (int32 Si = 0; Si < FMath::Min(6, Spots.Num()); ++Si)
+		for (int32 Si = 0; Si < FMath::Min(4, Spots.Num()); ++Si)
 		{
 			const FSpot& Spot = Spots[Si];
 			const gp::Space& Sp = W->spaces[static_cast<size_t>(Spot.Space)];
@@ -2764,10 +2807,11 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 			Add(CardBox, Text(Spot.Rivals == 0 ? FString(TEXT("No competitor in the district")) : FString::Printf(TEXT("%d competitor%s in the district"), Spot.Rivals, Spot.Rivals == 1 ? TEXT("") : TEXT("s")),
 				10, false, Spot.Rivals == 0 ? ColGood : (Spot.Rivals >= 3 ? ColBad : ColDim)), 2.f);
 			Add(CardBox, Text(FString::Printf(TEXT("%s residents nearby"), *Num(Spot.Homes)), 10, false, ColDim), 4.f);
-			if (Spot.bReady)
-			{
-				Add(CardBox, Pill(TEXT("Equipment ready"), GPStyle::Good), 4.f);
-			}
+			// Every card keeps the same height: the tag line is there even when empty.
+			Add(CardBox, SNew(SBox).HeightOverride(22.f).VAlign(VAlign_Center)
+				[
+					Spot.bReady ? Pill(TEXT("Equipment ready"), GPStyle::Good) : StaticCastSharedRef<SWidget>(SNew(SSpacer))
+				], 4.f);
 			TSharedRef<SHorizontalBox> CardActs = HBox();
 			AddRow(CardActs, Btn(TEXT("Open here"), [this, SpaceId, SpotDistrict, FindType]()
 			{

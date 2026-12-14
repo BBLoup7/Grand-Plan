@@ -75,8 +75,8 @@ int32 SGrandPlanBarChart::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
-	const FSlateFontInfo TitleFont = GPStyle::Font(11, true);
-	const FSlateFontInfo Small = GPStyle::Font(8);
+	const FSlateFontInfo TitleFont = GPStyle::ChartFont(11, true);
+	const FSlateFontInfo Small = GPStyle::ChartFont(8);
 	const float Left = 14.f;
 	const float Right = 14.f;
 	const float Top = 34.f;
@@ -165,8 +165,8 @@ int32 SGrandPlanLineChart::OnPaint(const FPaintArgs& Args, const FGeometry& Allo
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
-	const FSlateFontInfo TitleFont = GPStyle::Font(11, true);
-	const FSlateFontInfo Small = GPStyle::Font(8);
+	const FSlateFontInfo TitleFont = GPStyle::ChartFont(11, true);
+	const FSlateFontInfo Small = GPStyle::ChartFont(8);
 	const float Left = 14.f;
 	const float Right = 14.f;
 	const float Top = 36.f;
@@ -319,8 +319,8 @@ int32 SGrandPlanCityMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
 	const float CellW = Size.X / Columns;
 	const float CellH = Size.Y / Rows;
-	const FSlateFontInfo Font = GPStyle::Font(11, true);
-	const FSlateFontInfo Small = GPStyle::Font(8);
+	const FSlateFontInfo Font = GPStyle::ChartFont(11, true);
+	const FSlateFontInfo Small = GPStyle::ChartFont(8);
 
 	for (const FGrandPlanMapDistrict& D : Districts)
 	{
@@ -420,7 +420,7 @@ int32 SGrandPlanLotMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 		FLinearColor(0.26f, 0.25f, 0.20f, 1.f), // industrial
 		FLinearColor(0.15f, 0.30f, 0.18f, 1.f)  // park
 	};
-	const FSlateFontInfo Small = GPStyle::Font(FMath::Clamp(FMath::RoundToInt(Cell * 0.45f), 7, 11), true);
+	const FSlateFontInfo Small = GPStyle::ChartFont(FMath::Clamp(FMath::RoundToInt(Cell * 0.45f), 7, 11), true);
 	for (const FGrandPlanLot& L : Lots)
 	{
 		const float X = PosOf(L.GX);
@@ -505,7 +505,7 @@ int32 SGrandPlanLotMap::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 		}
 	}
 	// District names on the avenues.
-	const FSlateFontInfo Label = GPStyle::Font(10, true);
+	const FSlateFontInfo Label = GPStyle::ChartFont(10, true);
 	for (const FGrandPlanMapDistrict& D : Districts)
 	{
 		const float X = PosOf(FMath::RoundToInt(D.X) * BlockSide);
@@ -599,7 +599,7 @@ int32 SGrandPlanDonut::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	{
 		Arc(0.f, F, Color, LayerId + 1);
 	}
-	const FSlateFontInfo Font = GPStyle::Font(FMath::Max(8, FMath::RoundToInt(Size / 5.f)), true);
+	const FSlateFontInfo Font = GPStyle::ChartFont(FMath::Max(8, FMath::RoundToInt(Size / 5.f)), true);
 	const float TextW = Center.Len() * Size / 9.5f;
 	ChartText(OutDrawElements, LayerId + 2, AllottedGeometry, static_cast<float>(C.X) - TextW * 0.5f, static_cast<float>(C.Y) - Size / 7.f, Center, Font, GPStyle::Text);
 	return LayerId + 2;
@@ -645,7 +645,147 @@ int32 SGrandPlanTypeIcon::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 	};
 
 	const FString& T = TypeId;
-	if (T == TEXT("salon") || T == TEXT("barber"))
+	// Interface glyphs (menu, headings, tiles) share the same pen.
+	if (T == TEXT("ui_sun"))
+	{
+		Circle(0.5f, 0.5f, 0.2f);
+		Line({P(0.5f, 0.f), P(0.5f, 0.15f)});
+		Line({P(0.5f, 0.85f), P(0.5f, 1.f)});
+		Line({P(0.f, 0.5f), P(0.15f, 0.5f)});
+		Line({P(0.85f, 0.5f), P(1.f, 0.5f)});
+		Line({P(0.15f, 0.15f), P(0.25f, 0.25f)});
+		Line({P(0.75f, 0.75f), P(0.85f, 0.85f)});
+		Line({P(0.85f, 0.15f), P(0.75f, 0.25f)});
+		Line({P(0.25f, 0.75f), P(0.15f, 0.85f)});
+	}
+	else if (T == TEXT("ui_mail"))
+	{
+		Line({P(0.f, 0.2f), P(1.f, 0.2f), P(1.f, 0.85f), P(0.f, 0.85f), P(0.f, 0.2f)});
+		Line({P(0.f, 0.2f), P(0.5f, 0.55f), P(1.f, 0.2f)});
+	}
+	else if (T == TEXT("ui_news"))
+	{
+		Line({P(0.f, 0.1f), P(0.85f, 0.1f), P(0.85f, 0.95f), P(0.f, 0.95f), P(0.f, 0.1f)});
+		Line({P(0.85f, 0.35f), P(1.f, 0.35f), P(1.f, 0.95f), P(0.85f, 0.95f)});
+		Line({P(0.15f, 0.3f), P(0.7f, 0.3f)});
+		Line({P(0.15f, 0.5f), P(0.7f, 0.5f)});
+		Line({P(0.15f, 0.7f), P(0.5f, 0.7f)});
+	}
+	else if (T == TEXT("ui_store"))
+	{
+		Line({P(0.f, 0.35f), P(1.f, 0.35f), P(1.f, 1.f), P(0.f, 1.f), P(0.f, 0.35f)});
+		Line({P(0.f, 0.35f), P(0.15f, 0.f), P(0.85f, 0.f), P(1.f, 0.35f)});
+		Line({P(0.4f, 1.f), P(0.4f, 0.6f), P(0.6f, 0.6f), P(0.6f, 1.f)});
+	}
+	else if (T == TEXT("ui_box"))
+	{
+		Line({P(0.f, 0.3f), P(0.5f, 0.05f), P(1.f, 0.3f), P(1.f, 0.8f), P(0.5f, 1.f), P(0.f, 0.8f), P(0.f, 0.3f)});
+		Line({P(0.f, 0.3f), P(0.5f, 0.55f), P(1.f, 0.3f)});
+		Line({P(0.5f, 0.55f), P(0.5f, 1.f)});
+	}
+	else if (T == TEXT("ui_people"))
+	{
+		Circle(0.35f, 0.25f, 0.15f);
+		Line({P(0.05f, 0.95f), P(0.1f, 0.6f), P(0.6f, 0.6f), P(0.65f, 0.95f)});
+		Circle(0.75f, 0.3f, 0.12f);
+		Line({P(0.7f, 0.6f), P(0.95f, 0.62f), P(1.f, 0.9f)});
+	}
+	else if (T == TEXT("ui_chart"))
+	{
+		Line({P(0.f, 0.f), P(0.f, 1.f), P(1.f, 1.f)});
+		Line({P(0.2f, 0.8f), P(0.2f, 0.55f)});
+		Line({P(0.45f, 0.8f), P(0.45f, 0.35f)});
+		Line({P(0.7f, 0.8f), P(0.7f, 0.15f)});
+	}
+	else if (T == TEXT("ui_trend"))
+	{
+		Line({P(0.f, 0.85f), P(0.35f, 0.5f), P(0.55f, 0.65f), P(1.f, 0.15f)});
+		Line({P(0.72f, 0.15f), P(1.f, 0.15f), P(1.f, 0.42f)});
+	}
+	else if (T == TEXT("ui_megaphone"))
+	{
+		Line({P(0.f, 0.38f), P(0.25f, 0.38f), P(0.85f, 0.05f), P(0.85f, 0.95f), P(0.25f, 0.62f), P(0.f, 0.62f), P(0.f, 0.38f)});
+		Line({P(0.25f, 0.62f), P(0.35f, 0.95f)});
+		Line({P(0.95f, 0.4f), P(0.95f, 0.6f)});
+	}
+	else if (T == TEXT("ui_bank"))
+	{
+		Line({P(0.f, 0.3f), P(0.5f, 0.f), P(1.f, 0.3f), P(0.f, 0.3f)});
+		Line({P(0.15f, 0.4f), P(0.15f, 0.85f)});
+		Line({P(0.38f, 0.4f), P(0.38f, 0.85f)});
+		Line({P(0.62f, 0.4f), P(0.62f, 0.85f)});
+		Line({P(0.85f, 0.4f), P(0.85f, 0.85f)});
+		Line({P(0.f, 0.95f), P(1.f, 0.95f)});
+	}
+	else if (T == TEXT("ui_map"))
+	{
+		Line({P(0.f, 0.15f), P(0.33f, 0.f), P(0.66f, 0.15f), P(1.f, 0.f), P(1.f, 0.85f), P(0.66f, 1.f), P(0.33f, 0.85f), P(0.f, 1.f), P(0.f, 0.15f)});
+		Line({P(0.33f, 0.f), P(0.33f, 0.85f)});
+		Line({P(0.66f, 0.15f), P(0.66f, 1.f)});
+	}
+	else if (T == TEXT("ui_factory"))
+	{
+		Line({P(0.f, 1.f), P(0.f, 0.45f), P(0.33f, 0.25f), P(0.33f, 0.45f), P(0.66f, 0.25f), P(0.66f, 0.45f), P(0.8f, 0.45f), P(0.8f, 0.f), P(0.95f, 0.f), P(0.95f, 1.f), P(0.f, 1.f)});
+	}
+	else if (T == TEXT("ui_list"))
+	{
+		Circle(0.08f, 0.15f, 0.06f);
+		Circle(0.08f, 0.5f, 0.06f);
+		Circle(0.08f, 0.85f, 0.06f);
+		Line({P(0.3f, 0.15f), P(1.f, 0.15f)});
+		Line({P(0.3f, 0.5f), P(1.f, 0.5f)});
+		Line({P(0.3f, 0.85f), P(1.f, 0.85f)});
+	}
+	else if (T == TEXT("ui_globe"))
+	{
+		Circle(0.5f, 0.5f, 0.48f);
+		Line({P(0.02f, 0.5f), P(0.98f, 0.5f)});
+		Circle(0.5f, 0.5f, 0.2f, 0.25f, 0.75f);
+		Circle(0.5f, 0.5f, 0.2f, -0.25f, 0.25f);
+	}
+	else if (T == TEXT("ui_wrench") || T == TEXT("ui_gear"))
+	{
+		Circle(0.5f, 0.5f, 0.22f);
+		Circle(0.5f, 0.5f, 0.42f);
+		Line({P(0.5f, 0.f), P(0.5f, 0.12f)});
+		Line({P(0.5f, 0.88f), P(0.5f, 1.f)});
+		Line({P(0.f, 0.5f), P(0.12f, 0.5f)});
+		Line({P(0.88f, 0.5f), P(1.f, 0.5f)});
+	}
+	else if (T == TEXT("ui_coin"))
+	{
+		Circle(0.5f, 0.5f, 0.45f);
+		Line({P(0.62f, 0.3f), P(0.42f, 0.3f), P(0.36f, 0.42f), P(0.62f, 0.56f), P(0.58f, 0.7f), P(0.36f, 0.7f)});
+		Line({P(0.5f, 0.18f), P(0.5f, 0.82f)});
+	}
+	else if (T == TEXT("ui_card"))
+	{
+		Line({P(0.f, 0.15f), P(1.f, 0.15f), P(1.f, 0.85f), P(0.f, 0.85f), P(0.f, 0.15f)});
+		Line({P(0.f, 0.35f), P(1.f, 0.35f)});
+		Line({P(0.12f, 0.65f), P(0.4f, 0.65f)});
+	}
+	else if (T == TEXT("ui_clock"))
+	{
+		Circle(0.5f, 0.5f, 0.46f);
+		Line({P(0.5f, 0.2f), P(0.5f, 0.5f), P(0.72f, 0.62f)});
+	}
+	else if (T == TEXT("ui_star"))
+	{
+		Line({P(0.5f, 0.f), P(0.62f, 0.35f), P(1.f, 0.38f), P(0.7f, 0.6f), P(0.8f, 1.f), P(0.5f, 0.78f), P(0.2f, 1.f), P(0.3f, 0.6f), P(0.f, 0.38f), P(0.38f, 0.35f), P(0.5f, 0.f)});
+	}
+	else if (T == TEXT("ui_heart"))
+	{
+		Circle(0.3f, 0.32f, 0.22f, 0.5f, 1.f);
+		Circle(0.7f, 0.32f, 0.22f, 0.5f, 1.f);
+		Line({P(0.08f, 0.32f), P(0.5f, 0.95f), P(0.92f, 0.32f)});
+	}
+	else if (T == TEXT("ui_target"))
+	{
+		Circle(0.5f, 0.5f, 0.46f);
+		Circle(0.5f, 0.5f, 0.26f);
+		Circle(0.5f, 0.5f, 0.06f);
+	}
+	else if (T == TEXT("salon") || T == TEXT("barber"))
 	{
 		// Scissors.
 		Circle(0.2f, 0.8f, 0.15f);
@@ -867,9 +1007,9 @@ int32 SGrandPlanHeatmap::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
-	const FSlateFontInfo Small = GPStyle::Font(8);
+	const FSlateFontInfo Small = GPStyle::ChartFont(8);
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, 0.f, Size.X, Size.Y), ChartPanel(), ESlateDrawEffect::None, GPStyle::Surface);
-	ChartText(OutDrawElements, LayerId + 1, AllottedGeometry, 14.f, 10.f, Title, GPStyle::Font(11, true), GPStyle::Text);
+	ChartText(OutDrawElements, LayerId + 1, AllottedGeometry, 14.f, 10.f, Title, GPStyle::ChartFont(11, true), GPStyle::Text);
 	const float Left = 50.f;
 	const float Top = 36.f;
 	const float CellW = (Size.X - Left - 14.f) / Columns;

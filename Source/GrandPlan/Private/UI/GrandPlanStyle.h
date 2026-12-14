@@ -51,6 +51,7 @@ namespace GPStyle
 	const FButtonStyle& Button(EButton Which);
 	const FEditableTextBoxStyle& Input();
 	FSlateFontInfo Font(int32 Size, bool bBold = false);
+	FSlateFontInfo ChartFont(int32 Size, bool bBold = false); // exact size, for labels painted inside charts and maps
 	FSlateFontInfo LightFont(int32 Size);
 
 	/** A distinct colour per business type, for maps, legends and charts. */

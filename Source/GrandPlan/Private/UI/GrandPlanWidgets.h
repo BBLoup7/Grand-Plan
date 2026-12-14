@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/GrandPlanStyle.h"
+#include "UI/SGrandPlanCharts.h"
 
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
@@ -41,12 +42,43 @@ namespace GPUI
 
 	inline TSharedRef<SWidget> Para(const FString& Value, const FLinearColor& Color = GPStyle::Text, int32 Size = 11)
 	{
-		return SNew(STextBlock).Text(FText::FromString(Value)).Font(GPStyle::Font(Size)).ColorAndOpacity(Color).AutoWrapText(true);
+		return SNew(STextBlock).Text(FText::FromString(Value)).Font(GPStyle::Font(Size)).ColorAndOpacity(Color).AutoWrapText(true).LineHeightPercentage(1.22f);
+	}
+
+	/** A small line-drawn icon on a tinted tile. Ids: business type ids, or ui_* glyphs (ui_coin, ui_chart, ui_people...). */
+	inline TSharedRef<SWidget> Icon(const FString& Id, float Size = 22.f, const FLinearColor& Color = GPStyle::Accent)
+	{
+		return SNew(SGrandPlanTypeIcon).TypeId(Id).Size(Size).Color(Color);
+	}
+
+	/** Picks a friendly icon for a caption such as "Personal cash" or "Profit, 30 days". */
+	inline FString IconForCaption(const FString& Caption_)
+	{
+		const FString C = Caption_.ToLower();
+		struct FPair { const TCHAR* Word; const TCHAR* Glyph; };
+		static const FPair Pairs[] = {
+			{TEXT("profit"), TEXT("ui_trend")}, {TEXT("margin"), TEXT("ui_trend")}, {TEXT("sales"), TEXT("ui_chart")}, {TEXT("revenue"), TEXT("ui_chart")},
+			{TEXT("cash"), TEXT("ui_coin")}, {TEXT("money"), TEXT("ui_coin")}, {TEXT("worth"), TEXT("ui_coin")}, {TEXT("price"), TEXT("ui_coin")}, {TEXT("cost"), TEXT("ui_coin")},
+			{TEXT("credit"), TEXT("ui_card")}, {TEXT("loan"), TEXT("ui_bank")}, {TEXT("debt"), TEXT("ui_bank")}, {TEXT("rate"), TEXT("ui_bank")}, {TEXT("line"), TEXT("ui_card")},
+			{TEXT("time"), TEXT("ui_clock")}, {TEXT("hour"), TEXT("ui_clock")}, {TEXT("day"), TEXT("ui_clock")}, {TEXT("break-even"), TEXT("ui_target")},
+			{TEXT("staff"), TEXT("ui_people")}, {TEXT("employ"), TEXT("ui_people")}, {TEXT("customer"), TEXT("ui_people")}, {TEXT("people"), TEXT("ui_people")}, {TEXT("visit"), TEXT("ui_people")},
+			{TEXT("morale"), TEXT("ui_heart")}, {TEXT("loyal"), TEXT("ui_heart")}, {TEXT("rating"), TEXT("ui_star")}, {TEXT("review"), TEXT("ui_star")}, {TEXT("reputation"), TEXT("ui_star")},
+			{TEXT("quality"), TEXT("ui_star")}, {TEXT("stock"), TEXT("ui_box")}, {TEXT("order"), TEXT("ui_box")}, {TEXT("awareness"), TEXT("ui_megaphone")}, {TEXT("advert"), TEXT("ui_megaphone")}, {TEXT("campaign"), TEXT("ui_megaphone")},
+			{TEXT("confidence"), TEXT("ui_globe")}, {TEXT("economy"), TEXT("ui_globe")}, {TEXT("unemploy"), TEXT("ui_globe")}, {TEXT("business"), TEXT("ui_store")}, {TEXT("share"), TEXT("ui_target")},
+		};
+		for (const FPair& P : Pairs)
+		{
+			if (C.Contains(P.Word))
+			{
+				return P.Glyph;
+			}
+		}
+		return FString();
 	}
 
 	inline TSharedRef<SWidget> Caption(const FString& Value)
 	{
-		return SNew(STextBlock).Text(FText::FromString(Value.ToUpper())).Font(GPStyle::Font(8, true)).ColorAndOpacity(GPStyle::Faint);
+		return SNew(STextBlock).Text(FText::FromString(Value.ToUpper())).Font(GPStyle::Font(9, true)).ColorAndOpacity(GPStyle::Muted);
 	}
 
 	/** Page title with an optional one-line subtitle. */
@@ -68,7 +100,8 @@ namespace GPUI
 
 	inline void Add(const TSharedRef<SVerticalBox>& Box, const TSharedRef<SWidget>& Widget, float Gap = 6.f)
 	{
-		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, Gap * 0.5f))[Widget];
+		// A little more air than the callers ask for: the screens read less cramped.
+		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, Gap * 0.75f))[Widget];
 	}
 
 	inline void AddRow(const TSharedRef<SHorizontalBox>& Box, const TSharedRef<SWidget>& Widget, float Gap = 8.f)
@@ -90,15 +123,28 @@ namespace GPUI
 		if (!Title.IsEmpty())
 		{
 			TSharedRef<SHorizontalBox> Head = SNew(SHorizontalBox);
-			Head->AddSlot().AutoWidth().VAlign(VAlign_Center)[TextLabel(Title, 13, true, FLinearColor::White)];
+			// A short accent bar marks every card title.
+			Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
+			[
+				SNew(SBox).WidthOverride(4.f).HeightOverride(16.f)
+				[
+					SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(GPStyle::Accent)
+				]
+			];
+			const FString TitleGlyph = IconForCaption(Title);
+			if (!TitleGlyph.IsEmpty())
+			{
+				Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))[Icon(TitleGlyph, 20.f, GPStyle::Muted)];
+			}
+			Head->AddSlot().AutoWidth().VAlign(VAlign_Center)[TextLabel(Title, 14, true, FLinearColor::White)];
 			if (!Hint.IsEmpty())
 			{
 				Head->AddSlot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(FMargin(12.f, 0.f, 0.f, 0.f))[TextLabel(Hint, 10, false, GPStyle::Faint)];
 			}
-			Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 10.f))[Head];
+			Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 14.f))[Head];
 		}
 		Box->AddSlot().AutoHeight()[Content];
-		return SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Card)).Padding(FMargin(16.f, 14.f))[Box];
+		return SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Card)).Padding(FMargin(20.f, 18.f))[Box];
 	}
 
 	/** A small coloured badge, for statuses like "For sale" or "Open". */
@@ -118,13 +164,20 @@ namespace GPUI
 		const FLinearColor& ValueColor = FLinearColor::White)
 	{
 		TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
-		Box->AddSlot().AutoHeight()[Caption(Caption_)];
-		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))[TextLabel(Value, 18, true, ValueColor)];
+		TSharedRef<SHorizontalBox> Top = SNew(SHorizontalBox);
+		Top->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Caption(Caption_)];
+		const FString Glyph = IconForCaption(Caption_);
+		if (!Glyph.IsEmpty())
+		{
+			Top->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(8.f, 0.f, 0.f, 0.f))[Icon(Glyph, 24.f, ValueColor == FLinearColor::White ? GPStyle::Accent : ValueColor)];
+		}
+		Box->AddSlot().AutoHeight()[Top];
+		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 6.f, 0.f, 0.f))[TextLabel(Value, 20, true, ValueColor)];
 		if (!Note.IsEmpty())
 		{
-			Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 2.f, 0.f, 0.f))[TextLabel(Note, 10, false, NoteColor)];
+			Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))[SNew(STextBlock).Text(FText::FromString(Note)).Font(GPStyle::Font(10)).ColorAndOpacity(NoteColor).AutoWrapText(true)];
 		}
-		return SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Card)).Padding(FMargin(14.f, 12.f))[SNew(SBox).MinDesiredWidth(150.f)[Box]];
+		return SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Card)).Padding(FMargin(18.f, 16.f))[SNew(SBox).MinDesiredWidth(160.f)[Box]];
 	}
 
 	/** A row of equally wide tiles. */
@@ -133,7 +186,7 @@ namespace GPUI
 		TSharedRef<SHorizontalBox> Box = SNew(SHorizontalBox);
 		for (int32 I = 0; I < Tiles.Num(); ++I)
 		{
-			Box->AddSlot().FillWidth(1.f).Padding(FMargin(0.f, 0.f, I + 1 < Tiles.Num() ? 10.f : 0.f, 0.f))[Tiles[I]];
+			Box->AddSlot().FillWidth(1.f).Padding(FMargin(0.f, 0.f, I + 1 < Tiles.Num() ? 14.f : 0.f, 0.f))[Tiles[I]];
 		}
 		return Box;
 	}

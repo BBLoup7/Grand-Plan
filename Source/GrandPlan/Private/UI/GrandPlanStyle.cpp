@@ -69,10 +69,10 @@ namespace GPStyle
 	const FButtonStyle& Button(EButton Which)
 	{
 		const FLinearColor None(0.f, 0.f, 0.f, 0.f);
-		static const FButtonStyle Primary = MakeButton(Accent, Mix(Accent, FLinearColor::White, 0.15f), Mix(Accent, FLinearColor::Black, 0.2f), 7.f, None, FMargin(14.f, 7.f));
-		static const FButtonStyle Secondary = MakeButton(Surface2, Mix(Surface2, FLinearColor::White, 0.08f), Surface, 7.f, Border, FMargin(12.f, 6.f));
+		static const FButtonStyle Primary = MakeButton(Accent, Mix(Accent, FLinearColor::White, 0.15f), Mix(Accent, FLinearColor::Black, 0.2f), 7.f, None, FMargin(16.f, 8.f));
+		static const FButtonStyle Secondary = MakeButton(Surface2, Mix(Surface2, FLinearColor::White, 0.08f), Surface, 7.f, Border, FMargin(14.f, 7.f));
 		static const FButtonStyle Ghost = MakeButton(None, FLinearColor(1.f, 1.f, 1.f, 0.06f), FLinearColor(1.f, 1.f, 1.f, 0.1f), 6.f, None, FMargin(8.f, 4.f));
-		static const FButtonStyle Nav = MakeButton(None, FLinearColor(1.f, 1.f, 1.f, 0.05f), FLinearColor(1.f, 1.f, 1.f, 0.08f), 7.f, None, FMargin(12.f, 8.f));
+		static const FButtonStyle Nav = MakeButton(None, FLinearColor(1.f, 1.f, 1.f, 0.05f), FLinearColor(1.f, 1.f, 1.f, 0.08f), 7.f, None, FMargin(12.f, 9.f));
 		static const FButtonStyle NavActive = MakeButton(Accent * FLinearColor(1.f, 1.f, 1.f, 0.18f), Accent * FLinearColor(1.f, 1.f, 1.f, 0.24f),
 			Accent * FLinearColor(1.f, 1.f, 1.f, 0.3f), 7.f, None, FMargin(12.f, 8.f));
 		static const FButtonStyle Chip = MakeButton(Surface2, Mix(Surface2, FLinearColor::White, 0.08f), Surface, 13.f, Border, FMargin(10.f, 4.f));
@@ -108,6 +108,12 @@ namespace GPStyle
 	}
 
 	FSlateFontInfo Font(int32 Size, bool bBold)
+	{
+		// Small print is hard on the eyes: nothing under 10 points.
+		return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FMath::Max(Size, 10));
+	}
+
+	FSlateFontInfo ChartFont(int32 Size, bool bBold)
 	{
 		return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
 	}
