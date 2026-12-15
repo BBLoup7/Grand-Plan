@@ -1456,7 +1456,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 			Cell(Grid, 1, Slot + 1, bNever ? Pill(FString::Printf(TEXT("Required, not applied (%d days to process)"), Def.waitDays), GPStyle::Bad)
 				: P.pending ? Pill(TEXT("Ready ") + S(gp::isoDay(P.readyDay)), GPStyle::Warn)
 				: Pill(TEXT("Until ") + S(gp::isoDay(P.expires)), DaysLeft <= 14 ? GPStyle::Bad : GPStyle::Good));
-			Cell(Grid, 2, Slot + 1, Btn(FString::Printf(bNever ? TEXT("Apply %s") : TEXT("Renew %s"), *MS(gp::toCents(Def.cost))),
+			Cell(Grid, 2, Slot + 1, Btn((bNever ? FString(TEXT("Apply ")) : FString(TEXT("Renew "))) + MS(gp::toCents(Def.cost)),
 				[this, Id, Slot]() { Run(Sim()->renewPermit(Id, Slot, bUseAssistant)); }, GPStyle::EButton::Ghost, !P.pending && DaysLeft <= 60));
 		}
 		Add(RightCol, Panel(Grid, TEXT("Permits"), TimeCost("renew_permit", bUseAssistant) + TEXT(" to renew")), 10.f);
