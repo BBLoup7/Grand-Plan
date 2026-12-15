@@ -1167,7 +1167,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	{
 		// Make the state impossible to miss: nothing runs until the doors open.
 		const bool bPermits = W->permitValid(*B, B->readyDay);
-		Add(Box, Panel(Column()
+		Add(Box, Panel(SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Text(FString::Printf(TEXT("SETTING UP: opens %s"), *S(gp::isoDay(FMath::Max(B->readyDay, W->today() + 1)))), 16, true, ColWarn)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))[Text(bPermits
 				? FString(TEXT("The kit is being installed. You can hire and plan shifts now; nobody works, sells or gets paid until opening day."))
