@@ -1,6 +1,11 @@
 #include "GrandPlanSimSubsystem.h"
 
+#include "Components/AudioComponent.h"
 #include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "Misc/DateTime.h"
 #include "Misc/Paths.h"
 
@@ -161,6 +166,7 @@ bool UGrandPlanSimSubsystem::TickClock(float DeltaSeconds)
 		return true;
 	}
 	SecondsSinceSave += DeltaSeconds;
+	FeedMusic();
 	const int32 Ran = SimWorld->catchUpTo(RealToday());
 	if (Ran > 0)
 	{
@@ -190,4 +196,146 @@ FString UGrandPlanSimSubsystem::SavePath() const
 FString UGrandPlanSimSubsystem::DataDirectory() const
 {
 	return FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Data"));
+}
+
+// ---- Music ------------------------------------------------------------------------------
+
+namespace
+{
+	// Reads a 16-bit PCM WAV: the sample data, its rate and channel count.
+	bool ReadWav(const TArray<uint8>& Bytes, TArray<uint8>& OutPcm, int32& OutRate, int32& OutChannels)
+	{
+		if (Bytes.Num() < 44 || FMemory::Memcmp(Bytes.GetData(), "RIFF", 4) != 0 || FMemory::Memcmp(Bytes.GetData() + 8, "WAVE", 4) != 0)
+		{
+			return false;
+		}
+		int32 Pos = 12;
+		bool bFmt = false;
+		while (Pos + 8 <= Bytes.Num())
+		{
+			const uint8* Chunk = Bytes.GetData() + Pos;
+			const int32 Size = static_cast<int32>(Chunk[4] | (Chunk[5] << 8) | (Chunk[6] << 16) | (Chunk[7] << 24));
+			if (Size < 0 || Pos + 8 + Size > Bytes.Num())
+			{
+				return false;
+			}
+			if (FMemory::Memcmp(Chunk, "fmt ", 4) == 0 && Size >= 16)
+			{
+				OutChannels = Chunk[10] | (Chunk[11] << 8);
+				OutRate = static_cast<int32>(Chunk[12] | (Chunk[13] << 8) | (Chunk[14] << 16) | (Chunk[15] << 24));
+				bFmt = (Chunk[22] | (Chunk[23] << 8)) == 16;
+			}
+			else if (FMemory::Memcmp(Chunk, "data", 4) == 0)
+			{
+				OutPcm.Append(Chunk + 8, Size);
+				return bFmt && OutPcm.Num() > 0;
+			}
+			Pos += 8 + Size + (Size & 1);
+		}
+		return false;
+	}
+}
+
+void UGrandPlanSimSubsystem::StartMusic(UObject* WorldContext)
+{
+	if (MusicComponent || !WorldContext)
+	{
+		return;
+	}
+	TArray<FString> Files;
+	const FString Dir = FPaths::ProjectContentDir() / TEXT("Music");
+	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.wav")), true, false);
+	Files.Sort();
+	for (const FString& File : Files)
+	{
+		TArray<uint8> Bytes;
+		TArray<uint8> Pcm;
+		int32 Rate = 0;
+		int32 Channels = 0;
+		if (FFileHelper::LoadFileToArray(Bytes, *(Dir / File)) && ReadWav(Bytes, Pcm, Rate, Channels))
+		{
+			// All tracks share one stream, so they must share a format; the first one sets it.
+			if (MusicTracks.Num() == 0)
+			{
+				MusicRate = Rate;
+				MusicChannels = Channels;
+			}
+			if (Rate == MusicRate && Channels == MusicChannels)
+			{
+				MusicTracks.Add(MoveTemp(Pcm));
+				MusicNames.Add(FPaths::GetBaseFilename(File).Replace(TEXT("_"), TEXT(" ")));
+			}
+		}
+	}
+	if (MusicTracks.Num() == 0)
+	{
+		return;
+	}
+	GConfig->GetBool(TEXT("GrandPlan"), TEXT("Music"), bMusicOn, GGameUserSettingsIni);
+	MusicWave = NewObject<USoundWaveProcedural>(this);
+	MusicWave->SetSampleRate(MusicRate);
+	MusicWave->NumChannels = MusicChannels;
+	MusicWave->Duration = INDEFINITELY_LOOPING_DURATION;
+	MusicWave->SoundGroup = SOUNDGROUP_Music;
+	MusicWave->bLooping = false;
+	MusicIndex = FMath::RandRange(0, MusicTracks.Num() - 1);
+	QueueTrack(MusicIndex);
+	MusicComponent = UGameplayStatics::CreateSound2D(WorldContext, MusicWave, bMusicOn ? 0.35f : 0.f, 1.f, 0.f, nullptr, true, false);
+	if (MusicComponent)
+	{
+		MusicComponent->Play();
+	}
+}
+
+void UGrandPlanSimSubsystem::QueueTrack(int32 Index)
+{
+	if (!MusicWave || MusicTracks.Num() == 0)
+	{
+		return;
+	}
+	const TArray<uint8>& Pcm = MusicTracks[((Index % MusicTracks.Num()) + MusicTracks.Num()) % MusicTracks.Num()];
+	MusicWave->QueueAudio(Pcm.GetData(), Pcm.Num());
+}
+
+void UGrandPlanSimSubsystem::FeedMusic()
+{
+	if (!MusicWave || MusicTracks.Num() == 0)
+	{
+		return;
+	}
+	// Keep at least 20 seconds queued; when a track's worth has played, the next one is on.
+	const int32 BytesPerSecond = MusicRate * MusicChannels * 2;
+	const int32 Left = MusicWave->GetAvailableAudioByteCount();
+	if (Left < BytesPerSecond * 20)
+	{
+		++MusicIndex;
+		QueueTrack(MusicIndex);
+	}
+}
+
+void UGrandPlanSimSubsystem::SetMusicOn(bool bOn)
+{
+	bMusicOn = bOn;
+	GConfig->SetBool(TEXT("GrandPlan"), TEXT("Music"), bMusicOn, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	if (MusicComponent)
+	{
+		MusicComponent->SetVolumeMultiplier(bMusicOn ? 0.35f : 0.f);
+	}
+}
+
+void UGrandPlanSimSubsystem::NextTrack()
+{
+	if (!MusicWave || MusicTracks.Num() == 0)
+	{
+		return;
+	}
+	MusicWave->ResetAudio();
+	++MusicIndex;
+	QueueTrack(MusicIndex);
+}
+
+FString UGrandPlanSimSubsystem::CurrentTrackName() const
+{
+	return MusicNames.Num() > 0 ? MusicNames[((MusicIndex % MusicNames.Num()) + MusicNames.Num()) % MusicNames.Num()] : FString();
 }

@@ -50,3 +50,5 @@ list_business,List a business for sale,60,0
 make_offer,Make an offer for a business,90,0
 merge_businesses,Merge two of your businesses,180,0
 start_franchising,Set up a franchise program,300,0
+set_niche,Reposition the business,60,0
+sign_contract,Set up in-house supply,60,1

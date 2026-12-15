@@ -178,6 +178,20 @@ struct UpgradeState {
     Day readyDay = 0;            // works from this day
 };
 
+// A monthly trade contract between two businesses: one supplies, the other buys.
+struct TradeContract {
+    Id id = kNoId;
+    Id supplier = kNoId;
+    Id buyer = kNoId;
+    int link = 0;                // GameData::links
+    Money monthly = 0;
+    Day start = 0;
+    Day end = 0;
+    std::int8_t state = 0;       // 0 offered, 1 active, 2 ended
+    Day offerUntil = 0;
+    bool internal = false;       // both businesses are the player's
+};
+
 // What a business might be worth: a range, since every buyer sees it differently.
 struct Valuation {
     Money low = 0, mid = 0, high = 0;
@@ -711,6 +725,7 @@ struct Business {
     Id franchiseOf = kNoId;      // a franchisee: the franchisor's business id
     Money royaltiesTotal = 0;
     Day offerRefusedUntil = -1;  // an owner who said no will not hear another offer before this
+    int niche = -1;              // GameData::niches, -1 = broad market
     double kitCondition = 1.0;   // equipment and decor wear: 1 new, 0 worn out
     Day renovatedDay = -1000;
     bool wearWarned = false;
@@ -948,6 +963,19 @@ public:
     std::vector<Id> franchisees(Id franchisor) const;
     void stepDeals(Rng& rng);                        // buyers, franchisees and royalties, once a day
     void settleInvestors(Business& b);               // quarterly dividends
+    // Niches and trade links between businesses.
+    std::vector<int> nichesFor(int type) const;
+    CommandResult setNiche(Id business, int niche);
+    double nicheSegmentMult(const Business& b, int segment) const;
+    double nicheTicket(const Business& b) const;
+    std::vector<int> linksFrom(int supplierType) const;
+    std::vector<int> linksTo(int buyerType) const;
+    CommandResult acceptContract(Id contract);
+    CommandResult declineContract(Id contract);
+    CommandResult endContract(Id contract);
+    CommandResult supplyInHouse(Id supplier, Id buyer, int link);
+    double inHouseSaving(const Business& buyer) const;
+    void stepContracts(Rng& rng);
     // Customers: who buys, against the city.
     std::vector<SegmentInsight> demographics(const Business& b) const;
     // Big purchases: vehicles and major equipment.
@@ -1043,6 +1071,7 @@ public:
     std::vector<Landlord> landlords;
     std::vector<Agent> agents;
     std::vector<Order> orders;
+    std::vector<TradeContract> contracts;
     std::vector<Loan> loans;
     std::vector<LoanApplication> applications;
     std::vector<BankCooldown> bankCooldowns;

@@ -44,12 +44,21 @@ public:
 	void SaveNow();
 	void StartNewWorld();
 
+	/** Background music: original chill loops from Content/Music, played one after another. */
+	void StartMusic(UObject* WorldContext);
+	void SetMusicOn(bool bOn);
+	bool IsMusicOn() const { return bMusicOn; }
+	void NextTrack();
+	FString CurrentTrackName() const;
+
 	/** Development builds only: run the midnight simulation now, N times in a row. */
 	void DevRunMidnights(int32 Count);
 	bool DevControlsEnabled() const;
 
 private:
 	bool TickClock(float DeltaSeconds);
+	void FeedMusic();
+	void QueueTrack(int32 Index);
 	gp::Day RealToday() const;
 	FString SavePath() const;
 	FString DataDirectory() const;
@@ -62,4 +71,15 @@ private:
 	bool bLastFailed = false;
 	bool bDirty = false;
 	double SecondsSinceSave = 0.0;
+
+	UPROPERTY()
+	TObjectPtr<class USoundWaveProcedural> MusicWave;
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> MusicComponent;
+	TArray<TArray<uint8>> MusicTracks;
+	TArray<FString> MusicNames;
+	int32 MusicIndex = 0;      // the track playing now
+	int32 MusicRate = 22050;
+	int32 MusicChannels = 1;
+	bool bMusicOn = true;
 };

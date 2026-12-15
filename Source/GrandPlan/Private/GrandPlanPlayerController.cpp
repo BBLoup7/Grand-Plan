@@ -18,6 +18,7 @@ void AGrandPlanPlayerController::BeginPlay()
 	{
 		return;
 	}
+	Sim->StartMusic(this);
 	SAssignNew(Root, SGrandPlanRoot).Sim(Sim);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), 10);
 

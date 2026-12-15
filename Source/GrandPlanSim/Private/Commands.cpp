@@ -303,7 +303,8 @@ double World::supplierUnitCost(const Business& b, int product, int supplier) con
     const SupplierDef& s = data.suppliers[static_cast<size_t>(supplier)];
     // The exclusive deal only discounts the main supplier.
     const bool excl = b.exclusive && supplier == b.supplier;
-    return def.unitCost * s.priceMult * (excl ? 1.0 - s.exclusiveDiscount : 1.0);
+    // Inputs bought from a sister business are paid there instead (see stepContracts).
+    return def.unitCost * s.priceMult * (excl ? 1.0 - s.exclusiveDiscount : 1.0) * (1.0 - inHouseSaving(b));
 }
 
 OrderQuote World::quoteOrder(Id id, int product, double qty, int supplier) const {

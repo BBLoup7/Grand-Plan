@@ -550,6 +550,54 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildTopBar()
 	];
 	Strip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(6.f, 0.f, 0.f, 0.f))[TextLabel(TEXT("daily profit"), 9, false, GPStyle::Faint)];
 
+	// Music: what is playing, skip, and on or off.
+	Strip->AddSlot().FillWidth(1.f)[SNew(SSpacer)];
+	Strip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))
+	[
+		SNew(STextBlock)
+		.Font(GPStyle::Font(10))
+		.ColorAndOpacity(GPStyle::Faint)
+		.Text_Lambda([this]()
+		{
+			UGrandPlanSimSubsystem* Sub = SimSubsystem.Get();
+			if (!Sub || Sub->CurrentTrackName().IsEmpty()) return FText::GetEmpty();
+			return FText::FromString(Sub->IsMusicOn() ? TEXT("Playing: ") + Sub->CurrentTrackName() : FString(TEXT("Music off")));
+		})
+	];
+	Strip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 4.f, 0.f))
+	[
+		SNew(SButton)
+		.ButtonStyle(&GPStyle::Button(GPStyle::EButton::Ghost))
+		.OnClicked_Lambda([this]()
+		{
+			if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->NextTrack();
+			return FReply::Handled();
+		})
+		[
+			TextLabel(TEXT("Next"), 10, false, GPStyle::Muted)
+		]
+	];
+	Strip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 12.f, 0.f))
+	[
+		SNew(SButton)
+		.ButtonStyle(&GPStyle::Button(GPStyle::EButton::Ghost))
+		.OnClicked_Lambda([this]()
+		{
+			if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get()) Sub->SetMusicOn(!Sub->IsMusicOn());
+			return FReply::Handled();
+		})
+		[
+			SNew(STextBlock)
+			.Font(GPStyle::Font(10))
+			.ColorAndOpacity(GPStyle::Muted)
+			.Text_Lambda([this]()
+			{
+				UGrandPlanSimSubsystem* Sub = SimSubsystem.Get();
+				return FText::FromString(Sub && Sub->IsMusicOn() ? TEXT("Mute") : TEXT("Music on"));
+			})
+		]
+	];
+
 	return SNew(SBorder)
 		.BorderImage(GPStyle::Brush(GPStyle::EBrush::Bar))
 		.Padding(FMargin(22.f, 12.f, 4.f, 8.f))
@@ -1366,6 +1414,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	{
 		Add(Box, BuildAssetsPanel(*B), 10.f);
 	}
+	Add(Box, BuildNichePanel(*B), 10.f);
 	Add(Box, BuildCashPanel(*B), 10.f);
 
 	// The books worksheet, when open.

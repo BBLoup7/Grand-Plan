@@ -336,6 +336,14 @@ Id World::generateAiBusiness(Rng& rng, int type, Id spaceId) {
         if (b.products[p].price < 0.5) b.products[p].price = t.products[p].basePrice;
     }
     defaultHours(b);
+    // About half of established businesses have found a niche; the rest serve everyone.
+    {
+        std::vector<int> fits;
+        for (size_t n = 0; n < data.niches.size(); ++n) {
+            if (data.niches[n].type == type && data.niches[n].minTier <= b.kitTier) fits.push_back(static_cast<int>(n));
+        }
+        if (!fits.empty() && rng.chance(0.5)) b.niche = fits[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(fits.size()) - 1))];
+    }
     if (rng.chance(0.3)) {
         for (int wd = 0; wd < kDaysPerWeek; ++wd) {
             b.closeHour[static_cast<size_t>(wd)] = static_cast<std::int8_t>(std::min(23, b.closeHour[static_cast<size_t>(wd)] + 1));

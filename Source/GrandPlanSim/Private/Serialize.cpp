@@ -121,6 +121,9 @@ public:
         io(a.def); io(a.used); io(a.leased); io(a.bought); io(a.condition); io(a.cost); io(a.depreciated); io(a.loan); io(a.leasePayment); io(a.leaseEnd);
         io(a.outUntil); io(a.breakdowns);
     }
+    void io(TradeContract& c) {
+        io(c.id); io(c.supplier); io(c.buyer); io(c.link); io(c.monthly); io(c.start); io(c.end); io(c.state); io(c.offerUntil); io(c.internal);
+    }
     void io(UpgradeState& u) { io(u.def); io(u.since); io(u.readyDay); }
     void io(SpotStudy& s) { io(s.space); io(s.type); io(s.level); io(s.day); }
     void io(CityEvent& e) { io(e.def); io(e.district); io(e.announced); io(e.start); io(e.end); }
@@ -190,7 +193,7 @@ public:
         io(b.ownerShiftStart); io(b.ownerShiftEnd); io(b.reviewCarry); io(b.taxCarry); io(b.profitAtLastTax); io(b.creditLine); io(b.creditCard); io(b.closedDay); io(b.reviewCount); io(b.listedDay);
         io(b.ownerRole); io(b.unionized); io(b.unionTerms); io(b.unionRenewal); io(b.strikeUntil); io(b.dealCarry); io(b.deals);
         io(b.upgrades); io(b.customerMix); io(b.investorShare); io(b.investorPaidIn); io(b.dividendsPaid); io(b.saleOffer); io(b.saleOfferUntil); io(b.saleBuyer);
-        io(b.franchising); io(b.royaltyRate); io(b.franchiseOf); io(b.royaltiesTotal); io(b.offerRefusedUntil);
+        io(b.franchising); io(b.royaltyRate); io(b.franchiseOf); io(b.royaltiesTotal); io(b.offerRefusedUntil); io(b.niche);
     }
     void io(Player& p) {
         io(p.name); io(p.ledger); io(p.creditScore); io(p.reputation); io(p.minutesLeft); io(p.creditLine);
@@ -207,7 +210,7 @@ public:
             return;
         }
         io(w.seed); io(w.day); io(w.startDay); io(w.player); io(w.businesses); io(w.people); io(w.spaces); io(w.lots);
-        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.bankCooldowns); io(w.postings); io(w.news); io(w.events); io(w.spotStudies);
+        io(w.landlords); io(w.agents); io(w.orders); io(w.loans); io(w.applications); io(w.bankCooldowns); io(w.postings); io(w.news); io(w.events); io(w.spotStudies); io(w.contracts);
         io(w.inbox); io(w.achievements); io(w.briefing); io(w.demandScale); io(w.macro); io(w.macroHistory); io(w.scouts); io(w.nextId);
         if (loading && ok) ok = pos_ == size_;
     }

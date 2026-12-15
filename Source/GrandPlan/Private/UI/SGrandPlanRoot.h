@@ -84,6 +84,8 @@ private:
 	TSharedRef<SWidget> BuildStaffManagePanel(const gp::Business& B);
 	TSharedRef<SWidget> BuildStaffDevelopPanel(const gp::Business& B);
 	TSharedRef<SWidget> BuildDemographicsPanel(const gp::Business& B);
+	TSharedRef<SWidget> BuildNichePanel(const gp::Business& B);
+	TSharedRef<SWidget> BuildContractsPanel(const gp::Business& B);
 	TSharedRef<SWidget> BuildGrowth();
 	TSharedRef<SWidget> BuildDeals();
 	// People (SGrandPlanPeopleScreens.cpp)

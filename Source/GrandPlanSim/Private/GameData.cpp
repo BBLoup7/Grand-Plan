@@ -409,6 +409,41 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         upgrades.push_back(u);
     }
 
+    if (!loadTable(directory, "niches.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        NicheDef n;
+        n.type = typeIndex(r.text("type"));
+        if (n.type < 0) continue;
+        n.id = r.text("id");
+        n.name = r.text("name");
+        n.minTier = std::max(1, r.integer("min_tier"));
+        for (const std::string& part : splitText(r.text("segments"), ';')) {
+            const size_t colon = part.find(':');
+            if (colon == std::string::npos) continue;
+            n.segments.emplace_back(part.substr(0, colon), std::atof(part.substr(colon + 1).c_str()));
+        }
+        n.ticket = r.number("ticket");
+        if (n.ticket <= 0) n.ticket = 1.0;
+        n.blurb = r.text("blurb");
+        niches.push_back(n);
+    }
+
+    if (!loadTable(directory, "links.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        LinkDef l;
+        l.supplier = typeIndex(r.text("supplier"));
+        l.buyer = typeIndex(r.text("buyer"));
+        if (l.supplier < 0 || l.buyer < 0) continue;
+        l.what = r.text("what");
+        l.monthlyLo = r.number("monthly_lo");
+        l.monthlyHi = r.number("monthly_hi");
+        l.costShare = r.number("cost_share");
+        l.saving = r.number("saving");
+        links.push_back(l);
+    }
+
     if (!loadTable(directory, "events.csv", t, error)) return false;
     for (const auto& row : t.rows) {
         RowView r{t, row};

@@ -25,6 +25,7 @@ public:
         for (size_t t = 0; t < d.types.size(); ++t) simulateTrading(static_cast<int>(t));
         for (Business& b : world.businesses) settleBusiness(b);
         world.stepDeals(rng);
+        world.stepContracts(rng);
         settleLoans();
         decideApplications();
         updateStaff();
@@ -210,10 +211,15 @@ private:
         for (size_t i = 0; i < members.size(); ++i) {
             const Business& b = world.businesses[static_cast<size_t>(members[i])];
             basket[i] = sim::basketIndex(world, b);
-            for (size_t s = 0; s < d.segments.size(); ++s) base[i][s] = sim::baseScore(world, b, static_cast<int>(s), basket[i]);
+            for (size_t s = 0; s < d.segments.size(); ++s) {
+                base[i][s] = sim::baseScore(world, b, static_cast<int>(s), basket[i]);
+                // A niche pulls its crowd closer and pushes others away.
+                const double nm = world.nicheSegmentMult(b, static_cast<int>(s));
+                if (nm != 1.0) base[i][s] += std::log(std::max(0.05, nm)) / d.economy.logitK;
+            }
             bizNoise[i] = 1.0 + 0.5 * d.economy.dailyNoise * (2.0 * typeRng.uniform() - 1.0);
             mpv[i] = sim::minutesPerVisit(world, b);
-            ticket[i] = b.playerOwned ? std::max(0.5, 1.0 + world.upgradeEffect(b, "line", true)) : 1.0;
+            ticket[i] = (b.playerOwned ? std::max(0.5, 1.0 + world.upgradeEffect(b, "line", true)) : 1.0) * world.nicheTicket(b);
             stationCap[i] = sim::stationCapacity(world, b);
         }
 
@@ -558,7 +564,15 @@ private:
             bool software = false;
             for (const UpgradeState& u : b.upgrades) software = software || (d.upgrades[static_cast<size_t>(u.def)].effect == "books" && u.readyDay <= today);
             if (b.accountingService) {
-                world.payFromBusiness(b, toCents(d.economy.accountingServiceWeekly), Account::Fees, "Accounting service");
+                const Money fee = toCents(d.economy.accountingServiceWeekly);
+                world.payFromBusiness(b, fee, Account::Fees, "Accounting service");
+                // If you own a bookkeeping practice, it does the work and keeps the fee.
+                for (Business& firm : world.businesses) {
+                    if (firm.playerOwned && firm.state == BizState::Open && d.types[static_cast<size_t>(firm.type)].id == "accounting" && firm.id != b.id) {
+                        firm.ledger.post(today, "Bookkeeping for " + b.name, {{Account::Cash, fee}, {Account::Revenue, -fee}});
+                        break;
+                    }
+                }
             } else if (inHouse) {
                 // The bookkeeper files them.
             } else if (software && !b.booksDone) {

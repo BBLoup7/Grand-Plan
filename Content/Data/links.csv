@@ -1,0 +1,43 @@
+# Trade between kinds of business. A supplier type can win monthly contracts from buyer types; between two of your own businesses it becomes in-house supply.
+# monthly_lo/hi: contract value per month. cost_share: what supplying costs the supplier. saving: share of the buyer's cost of goods saved by in-house supply.
+supplier,buyer,what,monthly_lo,monthly_hi,cost_share,saving
+roastery,cafe,Coffee beans,800,3500,0.45,0.20
+roastery,bakery,Coffee beans,300,1200,0.45,0.12
+bakery,cafe,Pastries and bread,600,2500,0.40,0.18
+bakery,catering,Bread and desserts,400,1500,0.40,0.12
+butcher,pizzeria,Sausage and toppings,800,3000,0.60,0.15
+butcher,catering,Meat,1000,4000,0.60,0.18
+brewery,pub,Kegs,1500,6000,0.35,0.22
+brewery,liquor,Cans,1000,4000,0.40,0.15
+florist,catering,Event flowers,400,1800,0.40,0.08
+florist,realestate,Staging bouquets,200,800,0.40,0.05
+cleaning,realestate,Move-out cleans,600,2500,0.50,0.05
+cleaning,gym,Nightly cleaning,1200,4000,0.55,0.05
+cleaning,daycare,Daily cleaning,1000,3000,0.55,0.05
+cleaning,vet,Clinic cleaning,1000,3000,0.55,0.05
+landscaping,realestate,Curb appeal work,500,2000,0.50,0.05
+laundromat,salon,Towel service,300,1200,0.45,0.06
+laundromat,gym,Towel service,400,1500,0.45,0.06
+laundromat,yoga,Towel service,200,800,0.45,0.06
+drycleaner,catering,Linen service,300,1000,0.45,0.06
+printshop,realestate,Flyers and signs,300,1500,0.35,0.05
+printshop,pizzeria,Menus and flyers,150,600,0.35,0.03
+autorepair,moving,Fleet servicing,1000,4000,0.50,0.06
+autorepair,landscaping,Fleet servicing,400,1500,0.50,0.05
+autorepair,catering,Van servicing,300,1200,0.50,0.04
+moving,realestate,Client moves,500,2000,0.50,0.04
+petstore,vet,Food and supplies,600,2000,0.60,0.12
+catering,daycare,Children's meals,1500,5000,0.55,0.20
+catering,realestate,Open house catering,300,1200,0.50,0.04
+icecream,pizzeria,Desserts,300,1200,0.45,0.06
+hardware,landscaping,Supplies,800,3000,0.70,0.10
+hardware,cleaning,Supplies,300,1000,0.70,0.08
+hardware,autorepair,Shop supplies,300,1200,0.70,0.06
+accounting,salon,Bookkeeping,300,900,0.15,0.0
+accounting,cafe,Bookkeeping,300,900,0.15,0.0
+accounting,pub,Bookkeeping,400,1200,0.15,0.0
+accounting,autorepair,Bookkeeping,400,1200,0.15,0.0
+accounting,realestate,Bookkeeping,400,1200,0.15,0.0
+phonerepair,realestate,IT support,200,800,0.20,0.0
+phonerepair,accounting,IT support,200,800,0.20,0.0
+store,daycare,Snacks and supplies,400,1500,0.65,0.10

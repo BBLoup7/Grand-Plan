@@ -561,6 +561,36 @@ void testManagementDepth() {
     CHECK(allBooksBalance(w));
 }
 
+void testNichesAndLinks() {
+    World w = newWorld(53);
+    const int bakery = w.data.typeIndex("bakery");
+    const int cafe = w.data.typeIndex("cafe");
+    Id bk = kNoId, cf = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (ob.state != BizState::Open) continue;
+        if (ob.type == bakery && bk == kNoId) bk = ob.id;
+        if (ob.type == cafe && cf == kNoId) cf = ob.id;
+    }
+    CHECK(bk != kNoId && cf != kNoId);
+    w.businesses[static_cast<size_t>(bk)].playerOwned = true;
+    w.businesses[static_cast<size_t>(cf)].playerOwned = true;
+    w.businesses[static_cast<size_t>(cf)].kitTier = 3;
+    const std::vector<int> niches = w.nichesFor(cafe);
+    CHECK(niches.size() >= 2);
+    CHECK(w.setNiche(cf, niches.front()).ok);
+    CHECK(w.businesses[static_cast<size_t>(cf)].niche == niches.front());
+    int link = -1;
+    for (int l : w.linksFrom(bakery)) if (w.data.links[static_cast<size_t>(l)].buyer == cafe) link = l;
+    CHECK(link >= 0);
+    w.player.minutesLeft = 960;
+    CHECK(w.supplyInHouse(bk, cf, link).ok);
+    CHECK(w.inHouseSaving(w.businesses[static_cast<size_t>(cf)]) > 0);
+    const Money before = w.businesses[static_cast<size_t>(bk)].ledger.balance(Account::Revenue);
+    for (int i = 0; i < 35; ++i) w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(bk)].ledger.balance(Account::Revenue) != before);
+    CHECK(allBooksBalance(w));
+}
+
 void testCashHandling() {
     World w = newWorld(43);
     const int cafe = w.data.typeIndex("cafe");
@@ -1087,6 +1117,7 @@ int main() {
         {"city events", testCityEvents},
         {"assets and spots", testAssetsAndSpots},
         {"cash handling", testCashHandling},
+        {"niches and links", testNichesAndLinks},
         {"management depth", testManagementDepth},
         {"city plan", testCityPlan},
         {"media feed", testMediaFeed},

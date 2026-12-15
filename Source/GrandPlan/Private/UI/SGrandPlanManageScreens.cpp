@@ -681,6 +681,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDeals()
 	AddFill(Cols2, Panel(Mg, TEXT("Merge")), 0.f);
 	Add(Box, Cols2, 10.f);
 
+	Add(Box, BuildContractsPanel(*B), 10.f);
+
 	// Buying rivals
 	TSharedRef<SVerticalBox> Buy = Column();
 	std::vector<std::pair<double, gp::Id>> Rivals;
@@ -725,4 +727,142 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDeals()
 		TimeCost("make_offer") + TEXT(".")), 8.f);
 	Add(Box, Panel(Buy, TEXT("Buy a rival")), 10.f);
 	return Box;
+}
+
+// ---------------------------------------------------------------------------------------
+// Niche (Business overview) and trade contracts (Deals)
+// ---------------------------------------------------------------------------------------
+
+TSharedRef<SWidget> SGrandPlanRoot::BuildNichePanel(const gp::Business& B)
+{
+	gp::World* W = Sim();
+	const gp::GameData& D = W->data;
+	const gp::Id BizId = B.id;
+	TSharedRef<SVerticalBox> Box = Column();
+	const std::vector<int> Options = W->nichesFor(B.type);
+	TSharedRef<SHorizontalBox> Cards = HBox();
+	auto Option = [&](int32 NicheIdx)
+	{
+		const bool bOn = B.niche == NicheIdx;
+		TSharedRef<SVerticalBox> C = Column();
+		if (NicheIdx < 0)
+		{
+			Add(C, Text(TEXT("Everyone"), 12, true, FLinearColor::White), 0.f);
+			Add(C, Text(TEXT("A broad offer for the whole neighbourhood"), 10, false, MDim), 2.f);
+		}
+		else
+		{
+			const gp::NicheDef& N = D.niches[static_cast<size_t>(NicheIdx)];
+			Add(C, Text(S(N.name), 12, true, FLinearColor::White), 0.f);
+			Add(C, Text(S(N.blurb), 10, false, MDim), 2.f);
+			FString Who;
+			for (const auto& P : N.segments)
+			{
+				const int32 Si = D.segmentIndex(P.first);
+				if (Si >= 0 && P.second > 1.0)
+				{
+					Who += (Who.IsEmpty() ? TEXT("") : TEXT(", ")) + S(D.segments[static_cast<size_t>(Si)].name);
+				}
+			}
+			Add(C, Text(TEXT("For: ") + Who, 10, false, MGood), 4.f);
+			Add(C, Text(FString::Printf(TEXT("Spend per visit %+.0f%%%s"), (N.ticket - 1.0) * 100.0, N.minTier > 1 ? *FString::Printf(TEXT(", needs tier %d kit"), N.minTier) : TEXT("")),
+				10, false, B.kitTier < N.minTier ? MWarn : MDim), 2.f);
+		}
+		Add(C, Btn(bOn ? FString(TEXT("Current")) : FString(TEXT("Reposition ")) + TimeCost("set_niche"), [this, BizId, NicheIdx]() { Run(Sim()->setNiche(BizId, NicheIdx)); },
+			bOn ? GPStyle::EButton::ChipActive : GPStyle::EButton::Secondary, !bOn), 8.f);
+		Cards->AddSlot().FillWidth(1.f).Padding(FMargin(0.f, 0.f, 10.f, 0.f))[Card(C)];
+	};
+	Option(-1);
+	for (const int N : Options)
+	{
+		Option(N);
+	}
+	Add(Box, Cards, 0.f);
+	Add(Box, HintPara(TEXT("A niche draws its crowd harder and pushes others away. Repositioning costs new signs and menus, and some regulars need time to notice.")), 8.f);
+	return Panel(Box, TEXT("Who is this business for"));
+}
+
+TSharedRef<SWidget> SGrandPlanRoot::BuildContractsPanel(const gp::Business& B)
+{
+	gp::World* W = Sim();
+	const gp::GameData& D = W->data;
+	const gp::Id BizId = B.id;
+	TSharedRef<SVerticalBox> Box = Column();
+	int32 Rows = 0;
+	for (const gp::TradeContract& C : W->contracts)
+	{
+		const bool bMine = C.supplier == BizId || C.buyer == BizId;
+		if (!bMine || C.state == 2 || (C.state == 0 && W->today() > C.offerUntil))
+		{
+			continue;
+		}
+		++Rows;
+		const gp::LinkDef& L = D.links[static_cast<size_t>(C.link)];
+		const bool bSupplier = C.supplier == BizId;
+		const gp::Business& Other = W->businesses[static_cast<size_t>(bSupplier ? C.buyer : C.supplier)];
+		const gp::Id Cid = C.id;
+		TSharedRef<SHorizontalBox> Row = HBox();
+		AddRow(Row, Icon(C.internal ? TEXT("ui_factory") : TEXT("ui_list"), 24.f, C.state == 0 ? GPStyle::Warn : GPStyle::Good), 10.f);
+		TSharedRef<SVerticalBox> Name = Column();
+		Add(Name, Text(FString::Printf(TEXT("%s %s %s"), *S(L.what), bSupplier ? TEXT("for") : TEXT("from"), *S(Other.name)), 11, true, FLinearColor::White), 0.f);
+		Add(Name, Text(C.state == 0 ? FString::Printf(TEXT("Offer, open until %s; runs until %s"), *S(gp::isoDay(C.offerUntil)), *S(gp::isoDay(C.end)))
+			: (C.internal ? FString(TEXT("In-house supply")) : FString::Printf(TEXT("Until %s"), *S(gp::isoDay(C.end)))), 10, false, MDim), 0.f);
+		Row->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Name];
+		Fixed(Row, 120.f, Text(M(C.monthly) + TEXT("/mo"), 11, true, bSupplier ? MGood : MText));
+		if (C.state == 0)
+		{
+			AddRow(Row, Btn(TEXT("Accept"), [this, Cid]() { Run(Sim()->acceptContract(Cid)); }, GPStyle::EButton::Primary), 6.f);
+			AddRow(Row, Btn(TEXT("Decline"), [this, Cid]() { Run(Sim()->declineContract(Cid)); }, GPStyle::EButton::Ghost), 0.f);
+		}
+		else
+		{
+			AddRow(Row, Btn(TEXT("End"), [this, Cid]() { Run(Sim()->endContract(Cid)); }, GPStyle::EButton::Ghost), 0.f);
+		}
+		Add(Box, Row, 8.f);
+	}
+	// In-house supply between the player's own businesses.
+	for (const gp::Id Other : W->playerBusinesses())
+	{
+		if (Other == BizId)
+		{
+			continue;
+		}
+		const gp::Business& Ob = W->businesses[static_cast<size_t>(Other)];
+		for (const int Li : W->linksFrom(B.type))
+		{
+			const gp::LinkDef& L = D.links[static_cast<size_t>(Li)];
+			if (L.buyer != Ob.type || L.saving <= 0)
+			{
+				continue;
+			}
+			bool bActive = false;
+			for (const gp::TradeContract& C : W->contracts)
+			{
+				bActive = bActive || (C.state == 1 && C.internal && C.supplier == BizId && C.buyer == Other);
+			}
+			if (bActive)
+			{
+				continue;
+			}
+			++Rows;
+			const int32 LinkIdx = Li;
+			TSharedRef<SHorizontalBox> Row = HBox();
+			AddRow(Row, Icon(TEXT("ui_factory"), 24.f, GPStyle::Faint), 10.f);
+			Row->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Text(FString::Printf(TEXT("Supply %s to your %s"), *S(L.what).ToLower(), *S(Ob.name)), 11)];
+			AddRow(Row, Btn(FString(TEXT("Set up ")) + TimeCost("sign_contract"), [this, BizId, Other, LinkIdx]() { Run(Sim()->supplyInHouse(BizId, Other, LinkIdx)); }), 0.f);
+			Add(Box, Row, 8.f);
+		}
+	}
+	if (Rows == 0)
+	{
+		FString Buyers;
+		for (const int Li : W->linksFrom(B.type))
+		{
+			Buyers += (Buyers.IsEmpty() ? TEXT("") : TEXT(", ")) + S(D.types[static_cast<size_t>(D.links[static_cast<size_t>(Li)].buyer)].name).ToLower();
+		}
+		Add(Box, Text(Buyers.IsEmpty() ? FString(TEXT("This kind of business sells to the public, not to other businesses."))
+			: TEXT("No contracts yet. Buyers to expect: ") + Buyers + TEXT("."), 11, false, MDim), 0.f);
+	}
+	Add(Box, HintPara(TEXT("Other businesses offer monthly contracts when your reputation is good. Supplying your own businesses keeps the margin in your group.")), 8.f);
+	return Panel(Box, TEXT("Trade contracts"));
 }

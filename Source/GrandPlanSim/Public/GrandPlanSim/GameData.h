@@ -251,6 +251,27 @@ struct GP_API UpgradeDef {
     bool forType(const std::string& type) const;
 };
 
+// A niche a business can position itself in (niches.csv).
+struct NicheDef {
+    int type = 0;
+    std::string id;
+    std::string name;
+    int minTier = 1;             // kit quality needed to pull it off
+    std::vector<std::pair<std::string, double>> segments; // attractiveness by segment id
+    double ticket = 1.0;         // spend per visit
+    std::string blurb;
+};
+
+// Trade between kinds of business (links.csv).
+struct LinkDef {
+    int supplier = 0;            // business type index
+    int buyer = 0;
+    std::string what;
+    double monthlyLo = 0, monthlyHi = 0;
+    double costShare = 0.5;      // the supplier's cost of supplying
+    double saving = 0;           // in-house supply: share of the buyer's outside purchases replaced
+};
+
 struct ActionDef {
     std::string id;
     std::string name;
@@ -329,6 +350,8 @@ public:
     std::vector<AssetDef> assets;
     std::vector<TrainingDef> training;
     std::vector<UpgradeDef> upgrades;
+    std::vector<NicheDef> niches;
+    std::vector<LinkDef> links;
     std::vector<std::string> firstNames;
     std::vector<std::string> lastNames;
     std::map<std::string, std::vector<std::string>> businessNameSuffixes; // per type id
