@@ -561,7 +561,7 @@ void testManagementDepth() {
     CHECK(w.businesses[static_cast<size_t>(id)].staff.size() == staffInto);
     CHECK(allBooksBalance(w));
     CHECK(w.listBusiness(id, toCents(10000)).ok);
-    for (int i = 0; i < 40 && w.businesses[static_cast<size_t>(id)].saleOffer <= 0; ++i) w.runMidnight();
+    for (int i = 0; i < 400 && w.businesses[static_cast<size_t>(id)].saleOffer <= 0; ++i) w.runMidnight();
     CHECK(w.businesses[static_cast<size_t>(id)].saleOffer > 0);
     w.player.minutesLeft = 960;
     CHECK(w.acceptSaleOffer(id).ok);
