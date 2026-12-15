@@ -377,8 +377,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaffDevelopPanel(const gp::Business& B
 			}
 		}
 	}
-	Add(Extra, Text(FString::Printf(TEXT("Agency temps cost about %.0f%% more an hour and are screened; seasonal hires cost %.0f%% more and are not. Profiles are good for today only."),
-		D.economy.tempMarkup * 100.0, D.economy.seasonalMarkup * 100.0), 10, false, MDim), 2.f);
+	Add(Extra, Para(FString::Printf(TEXT("Agency temps cost about %.0f%% more an hour and are screened; seasonal hires cost %.0f%% more and are not. Profiles are good for today only."),
+		D.economy.tempMarkup * 100.0, D.economy.seasonalMarkup * 100.0), MDim, 10), 2.f); // wraps: it ran past the panel
 	Add(Extra, Caption(TEXT("Office jobs for a bigger team")), 16.f);
 	const char* Support[] = {"bookkeeper", "hr", "manager"};
 	const TCHAR* SupportDoes[] = {TEXT("files the weekly books, catches cash errors"), TEXT("runs reviews, keeps morale up, fends off poachers"),
