@@ -1,0 +1,107 @@
+# Equipment kits by quality tier. points = service points (stations or registers).
+type,tier,name,cost,quality,points
+salon,1,Basic,22000,0.35,4
+salon,2,Standard,40000,0.60,6
+salon,3,Premium,72000,0.85,8
+cafe,1,Basic,40000,0.35,3
+cafe,2,Standard,58000,0.60,4
+cafe,3,Premium,90000,0.85,6
+store,1,Basic,40000,0.35,2
+store,2,Standard,65000,0.60,3
+store,3,Premium,100000,0.85,4
+barber,1,Basic,12000,0.35,2
+barber,2,Standard,22000,0.60,3
+barber,3,Premium,40000,0.85,4
+nails,1,Basic,15000,0.35,4
+nails,2,Standard,28000,0.60,6
+nails,3,Premium,48000,0.85,8
+bakery,1,Basic,45000,0.35,3
+bakery,2,Standard,75000,0.60,4
+bakery,3,Premium,120000,0.85,5
+pizzeria,1,Basic,55000,0.35,3
+pizzeria,2,Standard,85000,0.60,4
+pizzeria,3,Premium,130000,0.85,6
+pub,1,Basic,60000,0.35,4
+pub,2,Standard,95000,0.60,6
+pub,3,Premium,150000,0.85,8
+drycleaner,1,Basic,60000,0.35,2
+drycleaner,2,Standard,110000,0.60,3
+drycleaner,3,Premium,170000,0.85,4
+florist,1,Basic,15000,0.35,2
+florist,2,Standard,28000,0.60,3
+florist,3,Premium,45000,0.85,4
+gym,1,Basic,60000,0.35,3
+gym,2,Standard,110000,0.60,4
+gym,3,Premium,180000,0.85,6
+realestate,1,Basic,15000,0.35,2
+realestate,2,Standard,32000,0.60,3
+realestate,3,Premium,60000,0.85,4
+liquor,1,Basic,50000,0.35,2
+liquor,2,Standard,80000,0.60,3
+liquor,3,Premium,130000,0.85,4
+petstore,1,Basic,30000,0.35,2
+petstore,2,Standard,55000,0.60,3
+petstore,3,Premium,90000,0.85,4
+hardware,1,Basic,80000,0.35,3
+hardware,2,Standard,140000,0.60,4
+hardware,3,Premium,220000,0.85,5
+moving,1,Used trucks,90000,0.35,2
+moving,2,Newer fleet,160000,0.60,3
+moving,3,New fleet and storage,260000,0.85,4
+autorepair,1,Two used lifts,70000,0.35,3
+autorepair,2,Three lifts and scan tools,130000,0.60,4
+autorepair,3,Full shop with alignment rack,210000,0.85,6
+laundromat,1,Used machines,120000,0.35,3
+laundromat,2,New standard machines,220000,0.60,4
+laundromat,3,High-efficiency machines and card system,340000,0.85,6
+carwash,1,Self-serve bays,180000,0.35,2
+carwash,2,In-bay automatic,320000,0.60,3
+carwash,3,Express tunnel,500000,0.85,4
+tattoo,1,Basic,12000,0.35,2
+tattoo,2,Standard,25000,0.60,3
+tattoo,3,Premium,45000,0.85,4
+bookstore,1,Basic shelving,40000,0.35,2
+bookstore,2,Standard with reading corner,80000,0.60,3
+bookstore,3,Premium with cafe nook,130000,0.85,4
+cleaning,1,Basic crew gear,8000,0.35,3
+cleaning,2,Pro crew equipment,16000,0.60,4
+cleaning,3,Commercial machines,30000,0.85,6
+landscaping,1,Used truck and mowers,35000,0.35,3
+landscaping,2,Two trucks and commercial mowers,70000,0.60,4
+landscaping,3,Fleet with skid steer,120000,0.85,6
+catering,1,Shared kitchen kit,50000,0.35,2
+catering,2,Own kitchen,95000,0.60,3
+catering,3,Full commissary,160000,0.85,4
+printshop,1,Used copiers,45000,0.35,2
+printshop,2,Production printer and cutter,90000,0.60,3
+printshop,3,Wide-format and finishing line,150000,0.85,4
+roastery,1,Used 5 kg roaster,40000,0.35,2
+roastery,2,15 kg roaster and packing line,95000,0.60,3
+roastery,3,30 kg roaster with afterburner,180000,0.85,4
+brewery,1,7-barrel used brewhouse,180000,0.35,3
+brewery,2,10-barrel brewhouse and taproom,320000,0.60,4
+brewery,3,15-barrel system and canning line,550000,0.85,6
+icecream,1,Basic dipping cabinet,30000,0.35,3
+icecream,2,Batch freezer and display,65000,0.60,4
+icecream,3,Artisan lab and parlour fit-out,110000,0.85,6
+daycare,1,Basic rooms,45000,0.35,3
+daycare,2,Standard classrooms and playground,90000,0.60,4
+daycare,3,Montessori fit-out,160000,0.85,5
+vet,1,Two exam rooms,120000,0.35,2
+vet,2,Exam rooms and surgery,260000,0.60,3
+vet,3,Full hospital with imaging,450000,0.85,4
+yoga,1,Mats and sound system,15000,0.35,3
+yoga,2,Heated studio,45000,0.60,4
+yoga,3,Reformer studio,90000,0.85,5
+phonerepair,1,Bench and tools,12000,0.35,2
+phonerepair,2,Micro-soldering station,30000,0.60,3
+phonerepair,3,Clean room and data lab,60000,0.85,4
+butcher,1,Used cases and saws,50000,0.35,2
+butcher,2,Dry-age cabinet and cases,95000,0.60,3
+butcher,3,Whole-animal shop with smoker,160000,0.85,4
+bikeshop,1,Workstand and tools,25000,0.35,2
+bikeshop,2,Two-stand workshop and showroom,55000,0.60,3
+bikeshop,3,Fitting studio and service bay,95000,0.85,4
+accounting,1,Desks and software,8000,0.35,2
+accounting,2,Offices and tax suite,20000,0.60,3
+accounting,3,Client lounge and partner offices,45000,0.85,4

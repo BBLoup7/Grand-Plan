@@ -1,0 +1,154 @@
+# Items behind each equipment kit. share = part of the kit price. station items are counted: each one is a service point.
+type,name,role,share,note
+salon,Styling station,station,0.4,"a chair, mirror and tools: one client at a time each"
+salon,Shampoo bowls,quality,0.15,wash comfort; slow bowls make queues
+salon,Dryers and tools,quality,0.15,"faster, better finishes"
+salon,Reception and till,quality,0.1,check-in and payment
+salon,Waiting area,quality,0.1,comfort while people wait
+salon,Decor and lighting,quality,0.1,how the place feels
+barber,Barber chair,station,0.45,one client at a time each
+barber,Clippers and tools,quality,0.2,cut quality and speed
+barber,Wash station,quality,0.1,hot towel and wash
+barber,Till,quality,0.1,payment
+barber,Decor,quality,0.15,the look regulars come back for
+nails,Nail table,station,0.4,one client at a time each
+nails,Pedicure chairs,quality,0.25,spa services and comfort
+nails,Ventilation,quality,0.15,air quality; clients notice
+nails,UV lamps and tools,quality,0.1,finish quality
+nails,Decor,quality,0.1,how the place feels
+tattoo,Tattoo station,station,0.45,one client at a time each
+tattoo,Sterilizer,quality,0.2,"hygiene, inspectors check it"
+tattoo,Machines and inks,quality,0.2,line quality
+tattoo,Decor,quality,0.15,portfolio wall and vibe
+cafe,Espresso machine,station,0.35,each group head serves a queue
+cafe,Grinders,quality,0.15,taste
+cafe,Fridges and display,quality,0.15,food on show sells
+cafe,Seating,quality,0.15,people stay and come back
+cafe,Till,quality,0.1,payment speed
+cafe,Decor,quality,0.1,the feel of the room
+bakery,Oven deck,station,0.4,each deck bakes a batch
+bakery,Mixers,quality,0.2,dough quality
+bakery,Display cases,quality,0.2,what sells
+bakery,Till,quality,0.1,payment
+bakery,Decor,quality,0.1,shop front feel
+pizzeria,Pizza oven,station,0.4,each oven bakes a line of orders
+pizzeria,Prep tables,quality,0.15,speed
+pizzeria,Fridges,quality,0.15,fresh toppings
+pizzeria,Dining tables,quality,0.2,sit-down comfort
+pizzeria,Till,quality,0.1,payment
+pub,Bar taps,station,0.35,each tap line serves a queue
+pub,Kitchen,quality,0.2,food menu
+pub,Seating,quality,0.2,how long people stay
+pub,Sound and screens,quality,0.15,game nights
+pub,Till,quality,0.1,payment
+icecream,Dipping cabinet,station,0.4,each cabinet serves a queue
+icecream,Batch freezer,quality,0.25,taste and texture
+icecream,Seating,quality,0.15,comfort
+icecream,Till,quality,0.1,payment
+icecream,Decor,quality,0.1,the fun factor
+roastery,Roaster,station,0.45,each roaster runs batches
+roastery,Grinders and packing,quality,0.2,freshness
+roastery,Brew bar,quality,0.2,tasting draws people in
+roastery,Till,quality,0.15,payment
+brewery,Brew system,station,0.45,batches of beer
+brewery,Fermenters,quality,0.2,beer quality
+brewery,Taproom seating,quality,0.2,people stay
+brewery,Till,quality,0.15,payment
+catering,Kitchen line,station,0.45,each line handles events
+catering,Van fit-out,quality,0.15,food arrives hot
+catering,Serving gear,quality,0.2,presentation
+catering,Cold storage,quality,0.2,freshness
+butcher,Cutting station,station,0.35,each block serves a queue
+butcher,Display fridges,quality,0.25,what sells
+butcher,Cold room,quality,0.2,freshness and waste
+butcher,Slicers and grinders,quality,0.1,cuts on offer
+butcher,Till,quality,0.1,payment
+store,Checkout,station,0.3,each register serves a queue
+store,Shelving,quality,0.25,how much you show
+store,Fridges,quality,0.25,fresh and cold lines
+store,Lighting,quality,0.1,looks clean
+store,Security tags,quality,0.1,less shrink
+liquor,Checkout,station,0.3,each register serves a queue
+liquor,Shelving,quality,0.25,range on show
+liquor,Cold room,quality,0.25,cold beer sells
+liquor,Decor and lighting,quality,0.2,premium feel
+florist,Work bench,station,0.35,each bench makes arrangements
+florist,Flower cooler,quality,0.3,freshness
+florist,Display,quality,0.2,walk-in sales
+florist,Till,quality,0.15,payment
+petstore,Checkout,station,0.3,each register serves a queue
+petstore,Shelving,quality,0.25,range
+petstore,Grooming table,quality,0.25,services
+petstore,Decor,quality,0.2,family feel
+hardware,Checkout,station,0.25,each register serves a queue
+hardware,Racking,quality,0.35,range on show
+hardware,Key and paint machines,quality,0.2,services people need
+hardware,Lighting and signs,quality,0.2,easy to find things
+bookstore,Checkout,station,0.3,each register serves a queue
+bookstore,Shelving,quality,0.3,range
+bookstore,Reading nook,quality,0.2,people linger and buy
+bookstore,Decor,quality,0.2,the feel
+bikeshop,Repair stand,station,0.4,each stand fixes a bike at a time
+bikeshop,Tools,quality,0.25,repair quality
+bikeshop,Display racks,quality,0.2,bike sales
+bikeshop,Till,quality,0.15,payment
+phonerepair,Repair bench,station,0.4,each bench fixes one device at a time
+phonerepair,Micro tools,quality,0.25,repair quality
+phonerepair,Parts storage,quality,0.15,same-day fixes
+phonerepair,Counter and till,quality,0.2,trust at the counter
+drycleaner,Press station,station,0.35,each press finishes garments
+drycleaner,Cleaning machine,quality,0.35,cleaning quality
+drycleaner,Conveyor,quality,0.15,fast pickup
+drycleaner,Counter,quality,0.15,service
+laundromat,Washer-dryer pair,station,0.55,each pair serves a customer
+laundromat,Folding tables,quality,0.15,comfort
+laundromat,Change and card machines,quality,0.15,easy payment
+laundromat,Seating and wifi,quality,0.15,people wait happily
+carwash,Wash bay,station,0.5,each bay washes a car at a time
+carwash,Pressure and foam gear,quality,0.25,shine
+carwash,Vacuums,quality,0.15,interior extras
+carwash,Pay station,quality,0.1,payment
+autorepair,Lift bay,station,0.45,each lift holds a car
+autorepair,Diagnostic scanner,quality,0.2,finds faults right
+autorepair,Tools,quality,0.2,repair quality
+autorepair,Waiting room,quality,0.15,customer comfort
+gym,Machine circuit,station,0.4,each circuit handles members at peak
+gym,Free weights,quality,0.2,serious lifters
+gym,Cardio,quality,0.2,most members use it
+gym,Changing rooms,quality,0.2,clean showers keep members
+yoga,Studio room,station,0.45,each room runs a class
+yoga,Mats and props,quality,0.15,class quality
+yoga,Sound and lights,quality,0.2,the mood
+yoga,Changing area,quality,0.2,comfort
+daycare,Classroom,station,0.45,each room cares for a group
+daycare,Play equipment,quality,0.2,parents look at this
+daycare,Kitchen,quality,0.15,meals
+daycare,Safety gear,quality,0.2,inspectors and parents check
+vet,Exam room,station,0.4,each room sees a patient
+vet,Surgery kit,quality,0.25,what you can treat
+vet,Lab and x-ray,quality,0.2,diagnosis
+vet,Waiting room,quality,0.15,calm pets and owners
+realestate,Agent desk,station,0.4,each desk handles clients
+realestate,Computers and software,quality,0.25,listings and paperwork
+realestate,Meeting room,quality,0.2,closing deals
+realestate,Decor,quality,0.15,first impression
+accounting,Accountant desk,station,0.4,each desk handles clients
+accounting,Software,quality,0.3,speed and accuracy
+accounting,Meeting room,quality,0.15,client trust
+accounting,Decor,quality,0.15,first impression
+printshop,Press,station,0.45,each press runs jobs
+printshop,Finishing gear,quality,0.25,"cutting, binding"
+printshop,Design station,quality,0.15,in-house design
+printshop,Counter,quality,0.15,service
+cleaning,Crew kit,station,0.45,each kit equips a crew
+cleaning,Machines,quality,0.3,deep-clean jobs
+cleaning,Supplies storage,quality,0.1,fewer trips
+cleaning,Office,quality,0.15,bookings
+landscaping,Crew kit,station,0.45,each kit equips a crew
+landscaping,Mowers,quality,0.25,finish quality
+landscaping,Trailer gear,quality,0.15,bigger jobs
+landscaping,Office,quality,0.15,bookings
+moving,Crew kit,station,0.45,dollies and straps for one crew
+moving,Packing gear,quality,0.2,fewer breakages
+moving,Storage racks,quality,0.2,storage jobs
+moving,Office,quality,0.15,bookings

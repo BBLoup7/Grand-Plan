@@ -1,0 +1,34 @@
+# Median wages (BLS May 2025, see the economy tables doc).
+id,name,median_wage
+stylist,Hairstylist,17.21
+barista,Barista,15.45
+clerk,Store clerk,15.81
+assistant,Assistant,18.50
+manager,Manager,50.85
+barber,Barber,17.80
+nail_tech,Nail technician,15.70
+baker,Baker,17.40
+cook,Cook,17.10
+bartender,Bartender,15.30
+presser,Dry cleaning worker,15.30
+florist,Floral designer,17.50
+trainer,Fitness trainer,22.70
+agent,Real estate agent,24.00
+mover,Mover,18.50
+mechanic,Auto technician,23.88
+attendant,Attendant,15.20
+tattooist,Tattoo artist,22.00
+cleaner,House cleaner,16.40
+landscaper,Landscaping worker,18.70
+print_tech,Print technician,19.50
+bookkeeper,Bookkeeper,23.10
+hr,HR coordinator,32.40
+roaster,Coffee roaster,18.50
+brewer,Brewer,20.50
+childcare,Childcare worker,15.40
+veterinarian,Veterinarian,60.90
+instructor,Yoga instructor,25.00
+repair_tech,Repair technician,19.50
+butcher,Butcher,18.30
+bike_mech,Bicycle mechanic,18.00
+accountant,Accountant,39.00

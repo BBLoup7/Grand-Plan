@@ -1,0 +1,7 @@
+# Customer segments. Weights for price, quality, service, location and reputation sum to 1.
+id,name,share,income_index,w_price,w_quality,w_service,w_location,w_reputation,price_sensitivity,travel_km,commute_share
+students,Students,0.12,0.6,0.38,0.10,0.12,0.28,0.12,2.0,2.0,0.6
+families,Families,0.42,1.0,0.28,0.17,0.15,0.28,0.12,1.4,3.0,0.4
+office,Office workers,0.28,1.2,0.17,0.17,0.28,0.28,0.10,1.0,1.5,1.0
+tourists,Tourists,0.03,1.1,0.10,0.18,0.15,0.40,0.17,0.8,2.0,0.0
+wealthy,Wealthy locals,0.15,2.2,0.05,0.40,0.22,0.15,0.18,0.5,4.0,0.3

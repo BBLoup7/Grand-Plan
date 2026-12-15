@@ -1,0 +1,7 @@
+# Each bank publishes what it needs. No dice: meet every requirement and you are approved.
+# min_score = credit score; min_down = share of the amount you must already hold in cash; min_trust = relationship (0-100);
+# max_tier = riskiest business tier it lends to (A safest .. E); quick_limit = decided on the spot up to this amount, larger ones at midnight.
+id,name,approval_bonus,rate_offset,max_loan,quick_limit,min_score,min_down,min_trust,max_tier
+firstcalder,First Calder Bank,0,0.000,500000,150000,660,0.10,0,C
+harbourcu,Harbour Credit Union,0,-0.0025,150000,100000,620,0.20,0,B
+northstar,Northstar Commercial,0,0.005,2000000,0,700,0.15,25,D

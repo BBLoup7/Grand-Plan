@@ -1,0 +1,252 @@
+kind,value
+first,Alex
+first,Jordan
+first,Sam
+first,Taylor
+first,Morgan
+first,Casey
+first,Riley
+first,Jamie
+first,Avery
+first,Quinn
+first,Maria
+first,Daniel
+first,Sofia
+first,Ethan
+first,Chloe
+first,Lucas
+first,Emma
+first,Noah
+first,Olivia
+first,Liam
+first,Ava
+first,Mason
+first,Isabella
+first,Logan
+first,Mia
+first,Elijah
+first,Harper
+first,Aiden
+first,Ella
+first,Caleb
+first,Grace
+first,Owen
+first,Lily
+first,Isaac
+first,Nora
+first,Julian
+first,Zoe
+first,Leo
+first,Hannah
+first,Mateo
+first,Priya
+first,Wei
+first,Amara
+first,Diego
+first,Fatima
+first,Kenji
+first,Nadia
+first,Omar
+first,Ines
+first,Tomas
+last,Anderson
+last,Brooks
+last,Carter
+last,Dalton
+last,Ellis
+last,Fischer
+last,Garcia
+last,Hughes
+last,Ibarra
+last,Jensen
+last,Kowalski
+last,Lambert
+last,Mendes
+last,Nguyen
+last,Okafor
+last,Patel
+last,Quinlan
+last,Russo
+last,Schmidt
+last,Tran
+last,Underwood
+last,Varga
+last,Walsh
+last,Xu
+last,Young
+last,Zimmer
+last,Bennett
+last,Coleman
+last,Duarte
+last,Foster
+last,Gallagher
+last,Hartley
+last,Iverson
+last,Kerr
+last,Lindqvist
+last,Moreau
+last,Novak
+last,Ortega
+last,Pryce
+last,Rahman
+salon,Hair Studio
+salon,Salon
+salon,Cuts
+salon,Hair Lounge
+salon,Barber and Style
+cafe,Coffee House
+cafe,Cafe
+cafe,Espresso Bar
+cafe,Bakery Cafe
+cafe,Coffee Co
+store,Corner Store
+store,Market
+store,Mini Mart
+store,Convenience
+store,General Store
+barber,Barbershop
+barber,Barbers
+barber,Cut and Shave
+barber,Grooming Co
+nails,Nail Bar
+nails,Nails
+nails,Nail Spa
+nails,Polish Studio
+bakery,Bakery
+bakery,Bread Co
+bakery,Bakehouse
+bakery,Patisserie
+pizzeria,Pizza
+pizzeria,Pizzeria
+pizzeria,Slice Shop
+pizzeria,Pizza Kitchen
+pub,Tavern
+pub,Pub
+pub,Taphouse
+pub,Bar and Grill
+drycleaner,Cleaners
+drycleaner,Dry Cleaning
+drycleaner,Laundry and Press
+florist,Flowers
+florist,Florist
+florist,Blooms
+florist,Flower Shop
+gym,Fitness
+gym,Strength Studio
+gym,Gym
+gym,Athletic Club
+landlord,Calder Property Group
+landlord,Harbourline Realty
+landlord,Northbridge Holdings
+landlord,Meridian Commercial
+landlord,Stonegate Properties
+landlord,Lakeview Estates
+realestate,Realty
+realestate,Properties
+realestate,Real Estate
+realestate,Homes
+liquor,Liquor
+liquor,Wine and Spirits
+liquor,Bottle Shop
+liquor,Cellars
+liquor,Beer Store
+petstore,Pet Supply
+petstore,Pets
+petstore,Paws and Claws
+petstore,Pet Pantry
+petstore,Feed and Pet
+hardware,Hardware
+hardware,Home Hardware
+hardware,Tool and Supply
+hardware,Building Supply
+hardware,Fix-It Shop
+moving,Movers
+moving,Moving
+moving,Van Lines
+moving,Relocation
+moving,Moving and Storage
+autorepair,Auto Repair
+autorepair,Garage
+autorepair,Auto Care
+autorepair,Motor Works
+autorepair,Car Clinic
+laundromat,Laundromat
+laundromat,Wash and Fold
+laundromat,Coin Laundry
+laundromat,Suds
+laundromat,Laundry Lounge
+carwash,Car Wash
+carwash,Auto Spa
+carwash,Express Wash
+carwash,Shine
+carwash,Suds and Shine
+tattoo,Tattoo
+tattoo,Ink
+tattoo,Tattoo Parlour
+tattoo,Ink Studio
+tattoo,Body Art
+bookstore,Books
+bookstore,Bookshop
+bookstore,Book Nook
+bookstore,Readers
+bookstore,Pages
+cleaning,Cleaning
+cleaning,Maids
+cleaning,Clean Team
+cleaning,Home Services
+cleaning,Sparkle
+landscaping,Landscaping
+landscaping,Lawn Care
+landscaping,Yard Works
+landscaping,Green Thumb
+landscaping,Outdoor
+catering,Catering
+catering,Kitchen
+catering,Events
+catering,Table
+catering,Feast
+printshop,Print
+printshop,Copy Centre
+printshop,Print Shop
+printshop,Press
+printshop,Graphics
+roastery,Coffee Roasters
+roastery,Roasting Co
+roastery,Roastery
+roastery,Beanworks
+brewery,Brewing Co
+brewery,Brewery
+brewery,Ales
+brewery,Brewhouse
+icecream,Creamery
+icecream,Scoops
+icecream,Ice Cream
+icecream,Gelato
+daycare,Kids Academy
+daycare,Little Learners
+daycare,Childcare
+daycare,Early Years
+vet,Animal Hospital
+vet,Veterinary Clinic
+vet,Pet Clinic
+vet,Vet Care
+yoga,Yoga
+yoga,Pilates Studio
+yoga,Yoga Loft
+yoga,Flow Studio
+phonerepair,Phone Repair
+phonerepair,Tech Fix
+phonerepair,Device Doctor
+phonerepair,Repair Lab
+butcher,Butchers
+butcher,Meat Market
+butcher,Butcher Shop
+butcher,Provisions
+bikeshop,Cycles
+bikeshop,Bike Shop
+bikeshop,Bicycle Works
+bikeshop,Velo
+accounting,Tax and Accounting
+accounting,Bookkeeping
+accounting,CPA
+accounting,Accounting Group

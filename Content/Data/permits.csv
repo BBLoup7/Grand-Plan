@@ -1,0 +1,17 @@
+id,name,cost,valid_days,wait_days
+business_licence,Business licence,150,365,1
+cosmetology,Salon establishment licence,250,365,3
+food_service,Food service permit,600,365,5
+tobacco_retail,Tobacco retail licence,300,365,2
+barbering,Barbershop licence,200,365,2
+liquor,Liquor licence,1800,365,10
+drycleaning,Dry cleaning environmental permit,400,365,4
+realestate_licence,Real estate brokerage licence,400,365,4
+liquor_retail,Liquor retail licence,1200,365,10
+moving_operator,Household goods carrier licence,350,365,5
+auto_repair,Automotive repair facility registration,300,365,5
+water_discharge,Wastewater discharge permit,500,365,10
+body_art,Body art establishment licence,350,365,5
+pesticide_applicator,Commercial pesticide applicator licence,150,365,7
+childcare_licence,Childcare facility licence,500,365,10
+veterinary,Veterinary premises registration,400,365,7

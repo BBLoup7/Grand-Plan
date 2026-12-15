@@ -1,0 +1,68 @@
+# A niche narrows who a business is for. segments: attractiveness multipliers by segment (others 1). ticket: spend per visit. min_tier: kit quality needed.
+type,id,name,min_tier,segments,ticket,blurb
+salon,colour_bar,Colour specialist,2,wealthy:1.4;students:0.7,1.15,Balayage and corrections at premium prices
+salon,family_cuts,Family cuts,1,families:1.4;wealthy:0.7,0.85,Quick cuts for the whole family
+salon,bridal,Bridal and events,3,wealthy:1.5;families:0.8;students:0.6,1.3,Wedding parties and event styling
+cafe,specialty,Specialty coffee,2,office:1.2;wealthy:1.3;families:0.7,1.15,Single origins and pour-over
+cafe,study,Study cafe,1,students:1.6;office:0.9;wealthy:0.7,0.9,Long hours and power outlets
+cafe,brunch,Brunch spot,2,families:1.3;wealthy:1.2;students:0.8,1.25,Weekend brunch and full plates
+store,organic,Organic market,2,wealthy:1.5;students:0.7,1.2,Local and organic produce
+store,discount,Discount convenience,1,students:1.4;families:1.2;wealthy:0.6,0.85,Low prices and value packs
+barber,classic,Classic barbershop,1,office:1.2;families:1.1,1.0,Hot towels and straight razors
+barber,fade,Fade studio,2,students:1.5;wealthy:0.7,1.05,Fades and designs
+nails,spa,Nail spa,2,wealthy:1.5;students:0.7,1.2,Pedicure chairs and calm
+nails,express,Express nails,1,office:1.4;students:1.2;wealthy:0.7,0.85,In and out at lunch
+bakery,artisan,Artisan sourdough,2,wealthy:1.4;office:1.1;students:0.7,1.15,Long ferments and crusty loaves
+bakery,cakes,Custom cakes,3,families:1.4;wealthy:1.2,1.5,Birthday and wedding cakes
+pizzeria,neapolitan,Wood-fired Neapolitan,3,wealthy:1.3;office:1.2;students:0.8,1.2,Blistered crusts and imported flour
+pizzeria,by_slice,By the slice,1,students:1.6;office:1.1;wealthy:0.6,0.75,Fast slices late at night
+pub,sports,Sports bar,1,students:1.3;office:1.1;wealthy:0.7,1.0,Every game on every screen
+pub,gastro,Gastropub,2,wealthy:1.4;office:1.2;students:0.7,1.25,Food first and a good wine list
+drycleaner,eco,Eco cleaning,2,wealthy:1.4;office:1.1,1.15,Wet cleaning without solvents
+florist,weddings,Wedding florist,3,wealthy:1.5;families:0.8,1.6,Big orders booked months ahead
+florist,everyday,Everyday bouquets,1,office:1.3;students:1.2,0.85,Grab-and-go flowers
+gym,crossfit,Strength box,2,students:1.3;office:1.2;wealthy:0.9,1.1,Barbells and coaching
+gym,budget,Budget gym,1,students:1.5;families:1.2;wealthy:0.5,0.75,Low monthly fee
+gym,boutique,Boutique classes,3,wealthy:1.6;office:1.2;students:0.6,1.35,Small classes and towel service
+realestate,luxury,Luxury homes,3,wealthy:1.8;students:0.3,1.6,High-end listings
+realestate,rentals,Rentals and first homes,1,students:1.5;families:1.2;wealthy:0.6,0.8,Apartments and starter homes
+liquor,wine,Wine shop,2,wealthy:1.5;students:0.7,1.25,Curated bottles and tastings
+liquor,party,Party store,1,students:1.6;wealthy:0.7,0.9,Kegs ice and cheap beer
+petstore,premium,Premium pet food,2,wealthy:1.5;families:1.1;students:0.6,1.2,Raw diets and boutique brands
+hardware,contractor,Contractor supply,2,office:1.3;families:0.9,1.3,Pro accounts and bulk lumber
+moving,long_distance,Long distance,2,families:1.3;wealthy:1.3;students:0.6,1.4,Cross-country moves
+moving,student,Student moves,1,students:2.0;wealthy:0.5,0.6,Small loads and cheap rates
+autorepair,euro,European specialist,3,wealthy:1.7;students:0.5,1.35,Dealer-level work without the dealer
+autorepair,quick,Quick lube and tires,1,students:1.3;families:1.2,0.8,Oil changes while you wait
+laundromat,wash_fold,Wash and fold,2,office:1.4;wealthy:1.3,1.3,Drop it off and pick it up folded
+carwash,detail,Hand wash and detail,3,wealthy:1.6;students:0.6,1.4,Clay bars and ceramic coats
+tattoo,fine_line,Fine line studio,2,students:1.3;wealthy:1.2,1.2,Delicate work and long waitlists
+tattoo,walk_in,Walk-in flash,1,students:1.4;tourists:1.5,0.8,Flash sheets and no appointment
+bookstore,used,Used books,1,students:1.5;families:1.1,0.7,Cheap finds and trade-ins
+bookstore,kids,Children's books,2,families:1.8;students:0.5,1.0,Story time on Saturdays
+cleaning,luxury_home,Estate cleaning,3,wealthy:1.8;students:0.3,1.4,Large homes and white gloves
+cleaning,move_out,Move-out cleans,1,students:1.5;families:1.2,0.9,Deposit-back guarantees
+landscaping,design,Garden design,3,wealthy:1.8;families:0.8,1.5,Plans plantings and stonework
+landscaping,mowing,Mowing routes,1,families:1.3;wealthy:1.0,0.8,Weekly lawns at a flat price
+catering,weddings,Wedding catering,3,wealthy:1.6;families:1.1,1.4,Plated dinners for 150
+catering,corporate,Corporate lunches,2,office:1.8;families:0.6,1.0,Boxed lunches and platters
+printshop,signs,Signs and banners,2,office:1.3;families:0.8,1.3,Large-format work
+roastery,light,Light roast specialty,3,wealthy:1.4;office:1.2;families:0.7,1.2,Competition-grade single origins
+roastery,wholesale,Wholesale first,1,office:1.3,0.9,Volume for cafes and offices
+brewery,sour,Sours and barrel-aged,3,wealthy:1.4;tourists:1.3;students:0.8,1.25,Long-aged beers worth the trip
+brewery,lager,Crushable lagers,1,students:1.4;office:1.1,0.9,Cheap pints and big patios
+icecream,gelato,Italian gelato,2,wealthy:1.4;tourists:1.3,1.2,Dense gelato and sorbetto
+icecream,soft_serve,Soft serve,1,families:1.5;students:1.2,0.8,Dip cones and quick lines
+daycare,montessori,Montessori,3,wealthy:1.8;families:0.9,1.3,Mixed-age rooms and waitlists
+daycare,affordable,Affordable care,1,families:1.4;office:1.2;wealthy:0.6,0.85,Long hours and subsidies accepted
+vet,emergency,After-hours emergency,3,families:1.2;wealthy:1.3,1.5,Open when no one else is
+vet,exotic,Exotic pets,2,students:1.3;wealthy:1.2,1.2,Reptiles birds and rabbits
+yoga,hot,Hot yoga,2,students:1.3;office:1.3,1.05,Heated rooms and sweat
+yoga,reformer,Reformer pilates,3,wealthy:1.8;students:0.6,1.4,Machines and small classes
+phonerepair,mail_in,Same-day guarantee,2,office:1.4;wealthy:1.2,1.15,Fixed today or it is free
+butcher,whole_animal,Whole-animal butcher,3,wealthy:1.6;students:0.5,1.25,Local farms nose to tail
+butcher,halal,Halal butcher,1,families:1.5,1.0,Certified halal cuts
+bikeshop,ebike,E-bike specialist,3,wealthy:1.5;office:1.3;students:0.7,1.4,E-bikes and cargo bikes
+bikeshop,commuter,Commuter repairs,1,students:1.6;office:1.2,0.8,Flats fixed while you wait
+accounting,small_biz,Small business books,2,office:1.5;families:0.8,1.2,Monthly clients and payroll
+accounting,tax_season,Tax season shop,1,families:1.4;students:1.3,0.85,Walk-in tax returns

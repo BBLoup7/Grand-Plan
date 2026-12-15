@@ -1,0 +1,17 @@
+# City events. scope: district (a random district), downtown (Downtown or Old Harbour), city (everywhere).
+# months: ';'-separated months it can happen in, or all. weight: how often it is picked. lead_days: announced this many days ahead.
+# on: customers (people in the district spend more or less) or businesses (businesses located there get more or fewer visits).
+# types: ';'-separated business types that get mult; every other type gets others_mult. reaction: a social post.
+id,name,scope,months,weight,lead_days,days,on,types,mult,others_mult,headline,reaction
+festival,Street festival,district,5;6;7;8;9,3,5,3,customers,cafe;bakery;pizzeria;pub;tattoo;catering;florist,1.45,1.05,A street festival is coming to {district} from {start}: food stalls and live music for {days} days.,Street festival this weekend! Who's going?
+roadworks,Road works,district,4;5;6;7;8;9;10,3,3,10,businesses,all,0.80,0.80,Road works will close lanes on the main street in {district} for {days} days from {start}.,Good luck getting anywhere near that street for a week.
+heatwave,Heat wave,city,6;7;8,2,2,4,customers,cafe;pub;carwash;liquor;laundromat,1.18,0.95,Forecasters warn of a heat wave from {start}: highs above 35C for {days} days.,Too hot to do anything but sit on a patio.
+snowstorm,Snowstorm,city,12;1;2;3,3,1,2,customers,hardware;autorepair;landscaping;store,1.35,0.60,A major snowstorm is expected from {start}. Roads will be slow for {days} days.,Stocking up on everything. See you in spring.
+concert,Stadium concert,downtown,all,2,7,1,customers,pub;pizzeria;cafe;liquor;tattoo,1.60,1.05,A sold-out stadium concert in {district} on {start} will bring tens of thousands downtown.,Got my tickets!! Pre-drinks anyone?
+convention,Trade convention,downtown,1;2;3;4;5;9;10;11,2,7,4,customers,cafe;pizzeria;pub;printshop;catering;salon;barber,1.30,1.05,A trade convention takes over {district} for {days} days from {start}. Hotels are fully booked.,Downtown is packed with lanyards this week.
+springclean,Spring clean-up week,city,4;5,2,5,7,customers,hardware;cleaning;landscaping;carwash;moving,1.25,1.00,The city's spring clean-up week starts {start}: free yard-waste pickup for {days} days.,Finally tackling the garage this weekend.
+backtoschool,Back to school,city,8;9,2,5,10,customers,bookstore;printshop;barber;salon;laundromat,1.25,1.00,Back-to-school season starts {start}. Families are shopping for supplies.,Why do school supplies cost this much now?
+holidaymarket,Holiday market,downtown,11;12,3,5,6,customers,bakery;florist;bookstore;cafe;liquor;catering,1.30,1.05,The holiday market opens in {district} on {start} for {days} days.,Mulled wine and gingerbread. Best time of year.
+farmersmarket,Farmers market weekend,district,6;7;8;9;10,2,4,2,customers,bakery;cafe;florist,1.30,1.02,A farmers market comes to {district} on {start}.,Fresh bread and flowers. Perfect Saturday.
+blackout,Power outage,district,all,1,0,1,businesses,all,0.55,0.55,A power outage hit {district} today. Many shops closed early.,Of course the power goes out right when I needed groceries.
+marathon,City marathon,city,5;9;10,1,10,1,customers,cafe;bakery;pub,1.20,0.85,The Calder marathon on {start} will close major roads across the city.,Running my first marathon! Wish me luck.

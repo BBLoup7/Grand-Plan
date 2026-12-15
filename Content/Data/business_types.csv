@@ -1,0 +1,37 @@
+# Starter business types for the first playable build. Permits are separated by ';'. cyclicality = how strongly sales follow the economic cycle (1 = average).
+id,name,sector,risk_tier,season,weekday_curve,hour_curve,typical_revenue,startup_cost,spend_per_capita,sqft,space_type,staff_role,permits,utilities_per_sqft_year,insurance_per_month,fitout_days,ai_count,visit_minutes,default_open,default_close,min_staff,cyclicality,billing_days,self_serve,zones
+salon,Hair salon,Personal and consumer services,B,FLAT,SALON,SALON,300000,120000,180,1400,retail,stylist,business_licence;cosmetology,3.5,220,14,24,5,9,19,1,0.8,1,0,C;M
+cafe,Cafe,Food and beverage,C,FLAT,CAFE,CAFE,450000,250000,150,1500,restaurant,barista,business_licence;food_service,5.0,260,21,24,0.5,6,18,2,0.8,1,0,C;M
+store,Corner store,Retail and commerce,B,SUM,RETAIL,STORE,1500000,300000,900,2500,retail,clerk,business_licence;tobacco_retail,4.5,240,10,22,1.0,7,23,2,0.3,1,0,C;M
+barber,Barbershop,Personal and consumer services,B,FLAT,SALON,BARBER,220000,70000,70,900,retail,barber,business_licence;barbering,3.5,180,10,18,3,9,19,1,0.4,1,0,C;M
+nails,Nail salon,Personal and consumer services,B,FLAT,SALON,SALON,320000,90000,50,1100,retail,nail_tech,business_licence;cosmetology,3.5,200,10,16,3,10,19,1,1.3,1,0,C;M
+bakery,Bakery,Food and beverage,C,FLAT,RETAIL,BAKERY,480000,220000,60,1400,restaurant,baker,business_licence;food_service,5.5,260,21,14,1.0,6,16,3,0.5,1,0,C;M
+pizzeria,Pizzeria,Food and beverage,C,FLAT,FOOD,PIZZA,650000,280000,160,1600,restaurant,cook,business_licence;food_service,5.5,320,21,18,3,11,23,3,0.7,1,0,C;M
+pub,Bar and pub,Food and beverage,C,TOUR,BAR,BAR,750000,350000,190,2200,restaurant,bartender,business_licence;food_service;liquor,8.0,900,28,14,5,16,24,4,1.3,1,0,C
+drycleaner,Dry cleaner,Personal and consumer services,B,FLAT,RETAIL,DRYCLEAN,300000,180000,30,1600,retail,presser,business_licence;drycleaning,9.0,260,14,12,1.0,7,19,2,1.0,1,0,C;I
+florist,Florist,Retail and commerce,B,FLOWER,RETAIL,FLORIST,350000,90000,30,1200,retail,florist,business_licence,3.5,200,10,10,2,9,18,1,1.2,1,0,C;M
+gym,Fitness studio,Personal and consumer services,B,FIT,FITNESS,GYM,420000,200000,110,2400,retail,trainer,business_licence,7.0,600,21,12,1,6,21,1,1.0,1,1,C;I
+realestate,Real estate agency,Real estate,B,HOMES,OFFICE,OFFICE,650000,70000,260,1100,retail,agent,business_licence;realestate_licence,2.5,350,7,8,30,9,18,1,1.6,1,0,C;M
+liquor,Liquor store,Retail and commerce,B,Q4,FOOD,LIQUOR,1400000,250000,400,3000,retail,clerk,business_licence;liquor_retail,4.0,400,14,10,1.0,10,22,2,0.3,1,0,C
+petstore,Pet supply store,Retail and commerce,B,FLAT,RETAIL,PETS,700000,180000,120,2500,retail,clerk,business_licence,4.0,250,14,8,2,9,20,1,0.6,1,0,C;M
+hardware,Hardware store,Retail and commerce,B,HARDWARE,RETAIL,HARDWARE,1800000,400000,250,8000,retail,clerk,business_licence,3.5,450,21,6,3,7,20,2,1.1,1,0,C;I
+moving,Moving company,Transportation and logistics,B,SUM,RETAIL,MOVING,950000,160000,60,4000,industrial,mover,business_licence;moving_operator,2.5,900,14,6,1.0,7,19,2,0.9,1,0,I
+autorepair,Auto repair shop,Automotive,B,FLAT,AUTO,AUTO,800000,220000,380,4500,industrial,mechanic,business_licence;auto_repair,3.0,650,21,10,10,8,18,1,0.6,1,0,C;I
+laundromat,Laundromat,Personal and consumer services,B,FLAT,RETAIL,LAUNDRY,260000,300000,40,2200,retail,attendant,business_licence,12.0,250,21,10,0.5,6,22,1,0.2,1,1,C;M
+carwash,Car wash,Automotive,B,SPR,RETAIL,CARWASH,850000,450000,45,3000,industrial,attendant,business_licence;water_discharge,6.0,500,28,6,0.5,7,20,1,0.8,1,1,C;I
+tattoo,Tattoo studio,Personal and consumer services,C,SUM,SALON,TATTOO,280000,60000,25,1000,retail,tattooist,business_licence;body_art,3.0,250,10,8,10,12,21,1,1.3,1,0,C;M
+bookstore,Bookstore,Retail and commerce,B,Q4,RETAIL,BOOKS,600000,200000,45,2500,retail,clerk,business_licence,3.5,220,14,6,2,9,21,1,0.9,1,0,C;M
+cleaning,Cleaning service,Personal and consumer services,A,SPR,TRADES,MOVING,400000,25000,70,700,retail,cleaner,business_licence,2.0,300,5,12,10,8,18,1,0.9,1,0,C;M;I
+landscaping,Landscaping company,Construction and trades,B,LAWN,TRADES,MOVING,600000,90000,90,3000,industrial,landscaper,business_licence;pesticide_applicator,2.0,500,7,10,10,7,18,2,1.0,1,0,I
+catering,Catering company,Food and hospitality,C,SUM,FOOD,PIZZA,700000,150000,70,1800,restaurant,cook,business_licence;food_service,5.5,400,21,8,15,9,19,2,1.4,1,0,C;M;I
+printshop,Print and copy shop,Business services,B,FLAT,OFFICE,PRINT,450000,150000,35,1600,retail,print_tech,business_licence,4.0,250,10,8,5,8,19,1,1.2,1,0,C;M;I
+roastery,Coffee roastery,Food and beverage,C,FLAT,RETAIL,CAFE,900000,250000,18,3000,industrial,roaster,business_licence;food_service,5.0,400,21,4,2,8,17,1,0.6,1,0,C;I
+brewery,Brewery taproom,Food and beverage,C,SUM,BAR,BAR,1200000,600000,35,5000,industrial,brewer,business_licence;liquor;food_service,8.0,700,45,4,1,14,23,2,1.1,1,0,C;M;I
+icecream,Ice cream parlour,Food and beverage,C,SUM,CAFE,SWEET,350000,150000,30,1000,restaurant,clerk,business_licence;food_service,6.0,220,14,8,0.5,12,22,1,0.7,1,0,C;M
+daycare,Childcare centre,Education and childcare,B,FLAT,OFFICE,DAYCARE,900000,200000,140,4000,retail,childcare,business_licence;childcare_licence,4.0,900,30,6,5,7,18,2,0.5,1,0,C;M
+vet,Veterinary clinic,Health care,B,FLAT,OFFICE,OFFICE,1500000,450000,160,3000,retail,veterinarian,business_licence;veterinary,4.5,900,30,6,20,8,18,1,0.4,1,0,C;M
+yoga,Yoga and pilates studio,Personal and consumer services,B,FIT,FITNESS,GYM,300000,90000,45,1800,retail,instructor,business_licence,4.0,250,10,8,1,6,21,1,1.1,1,0,C;M
+phonerepair,Phone and computer repair,Personal and consumer services,B,FLAT,RETAIL,STORE,350000,60000,25,800,retail,repair_tech,business_licence,3.5,200,7,8,30,10,19,1,0.5,1,0,C;M
+butcher,Butcher shop,Retail and commerce,C,FLAT,RETAIL,BAKERY,900000,220000,45,1800,restaurant,butcher,business_licence;food_service,7.0,300,21,6,2,9,19,1,0.6,1,0,C;M
+bikeshop,Bicycle shop,Retail and commerce,B,SPR,RETAIL,STORE,700000,200000,25,2500,retail,bike_mech,business_licence,3.0,260,14,6,6,10,19,1,1.2,1,0,C;M
+accounting,Bookkeeping and tax practice,Business services,A,TAX,OFFICE,OFFICE,500000,40000,60,1200,retail,accountant,business_licence,2.5,300,5,8,45,9,18,1,0.4,1,0,C;M

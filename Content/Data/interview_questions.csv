@@ -1,0 +1,28 @@
+# Interview questions. topic = what the answer reveals. Answers by level (low / mid / high). No commas inside fields.
+id,topic,minutes,text,low,mid,high
+craft_walkthrough,skill,6,Walk me through how you handle a typical customer from start to finish.,Talks in vague terms and skips steps a pro would mention.,Covers the basics clearly; a solid working routine.,Precise and confident; mentions tricks only experienced people know.
+craft_hard_case,skill,5,Tell me about the hardest job you did last year.,Struggles to name one; the example is routine.,A decent example handled well enough.,A genuinely difficult case solved with real expertise.
+craft_tools,skill,3,Which tools or products do you prefer and why?,Has no real preference; does not know the options.,Knows the common options and their trade-offs.,Strong informed opinions about brands and techniques.
+craft_trial,skill,15,Can you show me? (a short practical test on the floor),Slow and unsure during the test.,Competent and steady during the test.,Fast clean work that impresses the regulars watching.
+rel_late,reliability,3,How often were you late or absent at your last job?,Shrugs: "it happens"; a few times a month.,Rarely; mostly when sick.,Almost never; proud of their record.
+rel_cover,reliability,3,A coworker calls in sick at 6 am. What do you do?,"Not my problem" is the honest answer.,Would come in if nothing else is planned.,Already has a plan: covers or finds someone.
+rel_commute,reliability,2,How will you get here every day?,No firm plan; depends on rides.,Bus or car; usually fine.,Lives close with a reliable backup route.
+friend_angry,friendliness,4,A customer is shouting about a mistake you did not make. What do you say?,Would argue back or walk away.,Stays polite and calls a manager.,Calms them down and turns them into a regular.
+friend_regulars,friendliness,3,What do you like about working with the public?,Clearly prefers to avoid customers.,Fine with people; it is part of the job.,Lights up talking about regulars and small talk.
+friend_smile,friendliness,2,(Watch how they greet the staff on the way in),Barely acknowledges anyone.,Polite nods all round.,Chats warmly with everyone they pass.
+team_conflict,teamwork,4,Tell me about a disagreement with a coworker.,Blames the coworker for everything.,Worked it out eventually.,Fixed it early and they became friends.
+team_help,teamwork,3,What do you do when you finish your work early?,Takes a break until told otherwise.,Asks if anything else needs doing.,Jumps in to help whoever is busiest.
+team_style,teamwork,2,Do you prefer working alone or in a team?,Strongly alone; dislikes sharing tasks.,Either works.,Thrives in a busy team.
+flex_hours,flexibility,3,Could you work evenings or weekends when needed?,Only fixed day hours; no exceptions.,Sometimes with notice.,Whenever needed; very open.
+flex_change,flexibility,3,How do you feel when your schedule changes at short notice?,Visibly annoyed at the idea.,Accepts it if it is not too often.,Easygoing; enjoys variety.
+flex_tasks,flexibility,2,Would you also do cleaning and stock work?,That is not their job.,Will do their share.,Happy to do anything that helps.
+hon_till,honesty,3,You find the till $20 over at close. What do you do?,Hesitates a little too long.,Reports it.,Reports it and suggests how it happened.
+hon_leave,honesty,3,Why did you leave your last job?,The story keeps changing as they talk.,A plausible ordinary reason.,A frank clear answer with no blame.
+hon_mistake,honesty,3,Tell me about a mistake you made at work.,Says they never make mistakes.,Gives a small safe example.,Owns a real mistake and what they learned.
+amb_five,ambition,3,Where do you see yourself in five years?,Happy doing this job; no plans to move up.,Would like to lead a team one day.,Wants to run a place; maybe their own business.
+amb_learn,ambition,2,What would you like to learn here?,Nothing in particular.,More of the craft.,Management; the business side; everything.
+wage_need,wage,3,What hourly rate do you need?,Names a figure; the real floor is lower.,Names a fair figure.,Firm figure; will not move much.
+wage_other,wage,2,Are you talking to other employers?,No other offers.,One or two interviews.,Has a competing offer on the table.
+want_top,wants,4,Besides pay what matters most to you in a job?,,,
+want_second,wants,3,What did your last employer get wrong?,,,
+want_family,wants,3,Tell me about your situation at home and how work fits around it.,,,
