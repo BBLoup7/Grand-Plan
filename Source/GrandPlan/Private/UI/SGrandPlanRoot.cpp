@@ -704,13 +704,13 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMenu()
 				{
 					Red += A.level >= 2 ? 1 : 0;
 				}
-				const FString Tag = B.state == gp::BizState::Open ? (Red > 0 ? FString::Printf(TEXT("%d!"), Red) : FString())
+				const FString StateTag = B.state == gp::BizState::Open ? (Red > 0 ? FString::Printf(TEXT("%d!"), Red) : FString())
 					: B.state == gp::BizState::Setup ? FString(TEXT("setup")) : B.state == gp::BizState::Planning ? FString(TEXT("plan")) : FString(TEXT("closed"));
-				if (!Tag.IsEmpty())
+				if (!StateTag.IsEmpty())
 				{
 					Content->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(4.f, 0.f, 0.f, 0.f))
 					[
-						Pill(Tag, Red > 0 || B.state == gp::BizState::Bankrupt ? GPStyle::Bad : GPStyle::Warn)
+						Pill(StateTag, Red > 0 || B.state == gp::BizState::Bankrupt ? GPStyle::Bad : GPStyle::Warn)
 					];
 				}
 			}
