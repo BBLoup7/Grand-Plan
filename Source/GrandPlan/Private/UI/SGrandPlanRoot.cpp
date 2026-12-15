@@ -177,6 +177,10 @@ void SGrandPlanRoot::Construct(const FArguments& InArgs)
 		[
 			SAssignNew(PopupArea, SBox)
 		]
+		+ SOverlay::Slot()
+		[
+			SAssignNew(MainMenuArea, SBox).Visibility_Lambda([this]() { return bMainMenu ? EVisibility::Visible : EVisibility::Collapsed; })
+		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 0.f, 36.f))
 		[
 			SNew(SBorder)
@@ -269,6 +273,10 @@ void SGrandPlanRoot::Rebuild()
 	if (MenuArea.IsValid())
 	{
 		MenuArea->SetContent(BuildMenu());
+	}
+	if (MainMenuArea.IsValid())
+	{
+		MainMenuArea->SetContent(bMainMenu ? BuildMainMenu() : SNullWidget::NullWidget);
 	}
 	if (ContentArea.IsValid())
 	{
@@ -702,11 +710,72 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMenu()
 		}
 	}
 
+	Box->AddSlot().AutoHeight().Padding(FMargin(10.f, 18.f, 10.f, 12.f))
+	[
+		Btn(TEXT("Main menu"), [this]() { bMainMenu = true; bConfirmNewCity = false; bNeedsRebuild = true; }, GPStyle::EButton::Ghost)
+	];
+
 	return SNew(SBorder)
 		.BorderImage(GPStyle::Brush(GPStyle::EBrush::SidebarFill))
 		.Padding(0.f)
 		[
 			SNew(SScrollBox) + SScrollBox::Slot()[Box]
+		];
+}
+
+TSharedRef<SWidget> SGrandPlanRoot::BuildMainMenu()
+{
+	gp::World* W = Sim();
+	UGrandPlanSimSubsystem* Sub = SimSubsystem.Get();
+	TSharedRef<SVerticalBox> Col = Column();
+	Add(Col, TextLabel(TEXT("GRAND PLAN"), 44, true, FLinearColor::White), 0.f);
+	Add(Col, TextLabel(TEXT("Build a business empire in Calder, one real day at a time."), 13, false, GPStyle::Muted), 6.f);
+	if (W)
+	{
+		gp::Money Cash = W->personalCash();
+		for (const gp::Id Bid : W->playerBusinesses())
+		{
+			Cash += W->businesses[static_cast<size_t>(Bid)].ledger.cash();
+		}
+		const int32 Owned = static_cast<int32>(W->playerBusinesses().size());
+		Add(Col, Panel(Column()
+			+ SVerticalBox::Slot().AutoHeight()[TextLabel(FString::Printf(TEXT("Your city: %s"), *S(gp::formatDay(W->today()))), 12, true, FLinearColor::White)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))[TextLabel(Owned == 0 ? FString(TEXT("No business yet."))
+				: FString::Printf(TEXT("%d business%s, %s in cash"), Owned, Owned == 1 ? TEXT("") : TEXT("es"), *MS(Cash)), 11, false, GPStyle::Muted)]), 24.f);
+		Add(Col, PrimaryButton(TEXT("Continue"), [this]() { bMainMenu = false; bNeedsRebuild = true; }), 14.f);
+	}
+	Add(Col, Btn(bConfirmNewCity ? TEXT("Click again: this replaces your city for good") : TEXT("New city"), [this]()
+	{
+		if (!bConfirmNewCity && Sim())
+		{
+			bConfirmNewCity = true;
+			bNeedsRebuild = true;
+			return;
+		}
+		bConfirmNewCity = false;
+		SelectedBusiness = gp::kNoId;
+		if (UGrandPlanSimSubsystem* S2 = SimSubsystem.Get()) S2->StartNewWorld();
+		bMainMenu = false;
+		Screen = EGrandPlanScreen::Briefing;
+		bNeedsRebuild = true;
+	}, bConfirmNewCity ? GPStyle::EButton::Primary : GPStyle::EButton::Secondary), 8.f);
+	if (Sub)
+	{
+		Add(Col, Btn(Sub->IsMusicOn() ? TEXT("Music: on") : TEXT("Music: off"), [this]()
+		{
+			if (UGrandPlanSimSubsystem* S2 = SimSubsystem.Get()) S2->SetMusicOn(!S2->IsMusicOn());
+			bNeedsRebuild = true;
+		}, GPStyle::EButton::Ghost), 8.f);
+	}
+	Add(Col, Btn(TEXT("Quit"), []() { FPlatformMisc::RequestExit(false); }, GPStyle::EButton::Ghost), 8.f);
+	Add(Col, TextLabel(TEXT("The city keeps living while you are away: every midnight the whole economy moves on."), 10, false, GPStyle::Faint), 28.f);
+	return SNew(SBorder)
+		.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
+		.BorderBackgroundColor(GPStyle::Bg)
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			SNew(SBox).WidthOverride(460.f)[Col]
 		];
 }
 

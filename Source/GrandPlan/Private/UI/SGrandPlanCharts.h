@@ -204,6 +204,29 @@ private:
 	float Height = 22.f;
 };
 
+/** A pie drawn as a thick ring of slices, with an optional label in the middle. */
+class SGrandPlanPie : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanPie) : _Size(120.f) {}
+		SLATE_ARGUMENT(TArray<float>, Values)
+		SLATE_ARGUMENT(TArray<FLinearColor>, Colors)
+		SLATE_ARGUMENT(FString, Center)
+		SLATE_ARGUMENT(float, Size)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	TArray<float> Values;
+	TArray<FLinearColor> Colors;
+	FString Center;
+	float Size = 120.f;
+};
+
 /** A ring gauge with a value in the middle (morale, coverage, share...). */
 class SGrandPlanDonut : public SLeafWidget
 {
@@ -299,3 +322,7 @@ private:
 	float Width = 160.f;
 	FLinearColor Color;
 };
+
+/** A pie with its legend beside it: label, share and a value text for each slice. */
+TSharedRef<SWidget> GPPieWithLegend(const TArray<FString>& Labels, const TArray<float>& Values, const TArray<FString>& ValueTexts,
+	const TArray<FLinearColor>& Colors, const FString& Center, float Size = 120.f);

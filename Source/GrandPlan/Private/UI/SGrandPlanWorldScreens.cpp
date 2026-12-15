@@ -394,6 +394,81 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildEconomy()
 	Tiles.Add(Tile(TEXT("Prime rate"), Pct1(W->macro.primeRate), TEXT("central bank meets every 6 weeks")));
 	Add(Box, TileRow(Tiles), 12.f);
 
+	// Where we are in the cycle, in words, and what it means for an owner.
+	{
+		const double Trend = W->macro.confidence - Prev.confidence;
+		const bool bHigh = W->macro.confidence >= 100.0;
+		const FString Phase = Trend >= 0 ? (bHigh ? TEXT("Expansion") : TEXT("Recovery")) : (bHigh ? TEXT("Cooling") : TEXT("Slowdown"));
+		const FString Means = Trend >= 0 ? (bHigh ? TEXT("Spending is strong and still rising. A good time to open or expand, if you can staff it.")
+												  : TEXT("Confidence is turning up before spending does. Early movers get the cheap rents."))
+										 : (bHigh ? TEXT("Still busy, but confidence is slipping. Spending follows in a few months: keep cash, go easy on new debt.")
+												  : TEXT("Spending is weak. Luxuries suffer most; bargains and necessities hold up. Rivals may sell cheap."));
+		const float Clock = Trend >= 0 ? (bHigh ? 0.125f : 0.875f) : (bHigh ? 0.375f : 0.625f);
+		TSharedRef<SHorizontalBox> Row = HBox();
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 16.f, 0.f))
+		[
+			SNew(SGrandPlanDonut).Size(84.f).Fraction(Clock).Center(Phase.Left(4)).Color(Trend >= 0 ? GPStyle::Good : GPStyle::Warn)
+		];
+		TSharedRef<SVerticalBox> Words = Column();
+		Add(Words, TextLabel(Phase, 18, true, FLinearColor::White), 0.f);
+		Add(Words, Para(Means, GPStyle::Text, 11), 4.f);
+		Row->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Words];
+		Add(Box, Panel(Row, TEXT("Where we are in the cycle"), TEXT("a read of the indicators, not a forecast")), 8.f);
+	}
+
+	// The city's economy by sector, and your slice of it.
+	{
+		TMap<FString, double> BySector;
+		double City = 0.0;
+		int32 OpenN = 0, Opened = 0, Closed = 0, Staff = 0;
+		for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
+		{
+			const gp::IndustryStats St = W->industryStats(T);
+			BySector.FindOrAdd(S(D.types[static_cast<size_t>(T)].sector)) += gp::toDollars(St.revenue30);
+			City += gp::toDollars(St.revenue30);
+			OpenN += St.open;
+			Opened += St.opened90;
+			Closed += St.closed90;
+			Staff += St.employees;
+		}
+		double Mine = 0.0;
+		for (const gp::Id Id : W->playerBusinesses())
+		{
+			const gp::Business& Bz = W->businesses[static_cast<size_t>(Id)];
+			const int32 N = static_cast<int32>(Bz.history.size());
+			for (int32 I = FMath::Max(0, N - 30); I < N; ++I)
+			{
+				Mine += gp::toDollars(Bz.history[static_cast<size_t>(I)].revenue);
+			}
+		}
+		BySector.ValueSort([](double A, double B) { return A > B; });
+		TArray<FString> Labels;
+		TArray<float> Values;
+		TArray<FString> Texts;
+		TArray<FLinearColor> Colors;
+		int32 Ci = 0;
+		for (const TPair<FString, double>& Pair : BySector)
+		{
+			Labels.Add(Pair.Key);
+			Values.Add(static_cast<float>(Pair.Value));
+			Texts.Add(MS(gp::toCents(Pair.Value)));
+			Colors.Add(GPStyle::TypeColor(Ci * 3));
+			++Ci;
+		}
+		TSharedRef<SHorizontalBox> Pies = HBox();
+		AddFill(Pies, Panel(GPPieWithLegend(Labels, Values, Texts, Colors, MS(gp::toCents(City)), 140.f), TEXT("Sales by sector"), TEXT("last 30 days, all of Calder")));
+		TArray<TSharedRef<SWidget>> Pulse;
+		Pulse.Add(Tile(TEXT("Businesses open"), FString::FromInt(OpenN), FString::Printf(TEXT("%d opened, %d closed in 90 days"), Opened, Closed)));
+		Pulse.Add(Tile(TEXT("People employed"), Num(Staff), TEXT("by the businesses we track")));
+		TSharedRef<SVerticalBox> Right = Column();
+		Add(Right, TileRow(Pulse), 0.f);
+		Add(Right, GPPieWithLegend({TEXT("You"), TEXT("Everyone else")}, {static_cast<float>(Mine), static_cast<float>(FMath::Max(0.0, City - Mine))},
+			{MS(gp::toCents(Mine)), MS(gp::toCents(FMath::Max(0.0, City - Mine)))}, {GPStyle::Good, FLinearColor(0.35f, 0.38f, 0.45f, 1.f)},
+			City > 0.0 ? FString::Printf(TEXT("%.1f%%"), Mine / City * 100.0) : FString(TEXT("0%")), 100.f), 10.f);
+		AddFill(Pies, Panel(Right, TEXT("City pulse"), TEXT("your share of Calder's sales")), 0.f);
+		Add(Box, Pies, 8.f);
+	}
+
 	Add(Box, Panel(Para(S(W->economyOutlook()), GPStyle::Text, 12), TEXT("Outlook"), TEXT("Calder Business Journal")), 4.f);
 
 	TArray<float> Confidence;
@@ -441,16 +516,28 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildEconomy()
 	AddFill(Charts, SNew(SGrandPlanLineChart).Series(Rates).Labels(Labels).Title(TEXT("Prime rate")).Suffix(TEXT("%")).Height(180.f), 0.f);
 	Add(Box, Charts, 10.f);
 
-	// How each industry is moving with the economy right now.
-	TSharedRef<SGridPanel> Grid = SNew(SGridPanel).FillColumn(0, 1.f);
-	HeaderRow(Grid, {TEXT("Industry"), TEXT("Sensitivity to the cycle"), TEXT("Effect on demand today")});
+	// How each industry is moving with the economy right now: winners and losers side by side.
+	TArray<TPair<double, int32>> Moves;
 	for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
 	{
-		const double Effect = W->typeDemandMult(T) - 1.0;
-		const double Cyc = D.types[static_cast<size_t>(T)].cyclicality;
-		Cell(Grid, 0, T + 1, TextLabel(S(D.types[static_cast<size_t>(T)].name), 11, true, FLinearColor::White));
-		Cell(Grid, 1, T + 1, SNew(SGrandPlanMeter).Width(140.f).Color(GPStyle::TypeColor(T)).Fraction(static_cast<float>(FMath::Clamp(Cyc / 1.5, 0.0, 1.0))));
-		Cell(Grid, 2, T + 1, TextLabel(SignedPct(Effect), 11, true, TrendColor(Effect)));
+		Moves.Add(TPair<double, int32>(W->typeDemandMult(T) - 1.0, T));
+	}
+	Moves.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key > B.Key; });
+	TSharedRef<SHorizontalBox> Grid = HBox();
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		TSharedRef<SVerticalBox> Col = Column();
+		Add(Col, TextLabel(Side == 0 ? TEXT("Helped most") : TEXT("Hit hardest"), 12, true, Side == 0 ? GPStyle::Good : GPStyle::Bad), 0.f);
+		for (int32 K = 0; K < FMath::Min(6, Moves.Num()); ++K)
+		{
+			const TPair<double, int32>& Mv = Side == 0 ? Moves[K] : Moves[Moves.Num() - 1 - K];
+			TSharedRef<SHorizontalBox> Line = HBox();
+			Line->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))[SNew(SGrandPlanTypeIcon).TypeId(S(D.types[static_cast<size_t>(Mv.Value)].id)).Size(22.f).Color(GPStyle::TypeColor(Mv.Value))];
+			Line->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(S(D.types[static_cast<size_t>(Mv.Value)].name), 11, false, FLinearColor::White)];
+			Line->AddSlot().AutoWidth().VAlign(VAlign_Center)[TextLabel(SignedPct(Mv.Key), 11, true, TrendColor(Mv.Key))];
+			Add(Col, Line, 4.f);
+		}
+		AddFill(Grid, Panel(Col), Side == 0 ? 10.f : 0.f);
 	}
 	Add(Box, Panel(Grid, TEXT("Who feels the cycle"), TEXT("luxuries swing more than necessities")), 10.f);
 	return Box;

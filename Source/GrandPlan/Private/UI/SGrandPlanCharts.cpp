@@ -4,6 +4,10 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Rendering/DrawElements.h"
 #include "UI/GrandPlanStyle.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Text/STextBlock.h"
 
 namespace
 {
@@ -605,6 +609,71 @@ int32 SGrandPlanDonut::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	return LayerId + 2;
 }
 
+// ---- Pie ------------------------------------------------------------------------------------
+
+void SGrandPlanPie::Construct(const FArguments& InArgs)
+{
+	Values = InArgs._Values;
+	Colors = InArgs._Colors;
+	Center = InArgs._Center;
+	Size = InArgs._Size;
+}
+
+FVector2D SGrandPlanPie::ComputeDesiredSize(float) const
+{
+	return FVector2D(Size, Size);
+}
+
+int32 SGrandPlanPie::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	float Total = 0.f;
+	for (const float V : Values)
+	{
+		Total += FMath::Max(0.f, V);
+	}
+	const FVector2D C(Size * 0.5f, Size * 0.5f);
+	const float Thick = Size * 0.22f;
+	const float R = Size * 0.5f - Thick * 0.5f - 2.f;
+	auto Arc = [&](float From, float To, const FLinearColor& Tint)
+	{
+		TArray<FVector2D> Points;
+		const int32 Steps = FMath::Max(2, FMath::CeilToInt((To - From) * 72.f));
+		for (int32 I = 0; I <= Steps; ++I)
+		{
+			const float A = (From + (To - From) * I / Steps) * 2.f * PI - PI * 0.5f;
+			Points.Add(C + FVector2D(FMath::Cos(A), FMath::Sin(A)) * R);
+		}
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Tint, true, Thick);
+	};
+	if (Total <= 0.f)
+	{
+		Arc(0.f, 1.f, FLinearColor(1.f, 1.f, 1.f, 0.08f));
+	}
+	else
+	{
+		float At = 0.f;
+		for (int32 I = 0; I < Values.Num(); ++I)
+		{
+			const float Part = FMath::Max(0.f, Values[I]) / Total;
+			if (Part <= 0.002f)
+			{
+				continue;
+			}
+			// A hair of gap between slices keeps them readable.
+			Arc(At, At + Part - FMath::Min(0.004f, Part * 0.2f), Colors.IsValidIndex(I) ? Colors[I] : GPStyle::TypeColor(I));
+			At += Part;
+		}
+	}
+	if (!Center.IsEmpty())
+	{
+		const FSlateFontInfo Font = GPStyle::ChartFont(FMath::Max(8, FMath::RoundToInt(Size / 9.f)), true);
+		const float TextW = Center.Len() * Size / 17.f;
+		ChartText(OutDrawElements, LayerId + 2, AllottedGeometry, static_cast<float>(C.X) - TextW * 0.5f, static_cast<float>(C.Y) - Size / 14.f, Center, Font, GPStyle::Text);
+	}
+	return LayerId + 2;
+}
+
 // ---- Type icon ------------------------------------------------------------------------------
 
 void SGrandPlanTypeIcon::Construct(const FArguments& InArgs)
@@ -1169,4 +1238,43 @@ int32 SGrandPlanRangeBar::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, ChartRect(AllottedGeometry, Size.X * Lo, 1.f, FMath::Max(Size.X * (Hi - Lo), 3.f), Size.Y - 2.f), ChartRounded(),
 		ESlateDrawEffect::None, Color.CopyWithNewOpacity(0.25f + 0.75f * Known));
 	return LayerId + 2;
+}
+
+TSharedRef<SWidget> GPPieWithLegend(const TArray<FString>& Labels, const TArray<float>& Values, const TArray<FString>& ValueTexts,
+	const TArray<FLinearColor>& Colors, const FString& Center, float Size)
+{
+	float Total = 0.f;
+	for (const float V : Values)
+	{
+		Total += FMath::Max(0.f, V);
+	}
+	TSharedRef<SVerticalBox> Legend = SNew(SVerticalBox);
+	for (int32 I = 0; I < Labels.Num(); ++I)
+	{
+		const float Share = Total > 0.f && Values.IsValidIndex(I) ? FMath::Max(0.f, Values[I]) / Total : 0.f;
+		const FLinearColor Col = Colors.IsValidIndex(I) ? Colors[I] : GPStyle::TypeColor(I);
+		Legend->AddSlot().AutoHeight().Padding(FMargin(0.f, 2.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 6.f, 0.f))
+			[
+				SNew(SBox).WidthOverride(10.f).HeightOverride(10.f)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(Col)]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))
+			[
+				SNew(STextBlock).Text(FText::FromString(Labels[I])).Font(GPStyle::Font(10)).ColorAndOpacity(GPStyle::Text)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("%.0f%%"), Share * 100.f) + (ValueTexts.IsValidIndex(I) ? TEXT("  ") + ValueTexts[I] : FString())))
+				.Font(GPStyle::Font(10)).ColorAndOpacity(GPStyle::Muted)
+			]
+		];
+	}
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 14.f, 0.f))
+		[
+			SNew(SGrandPlanPie).Values(Values).Colors(Colors).Center(Center).Size(Size)
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Legend];
 }

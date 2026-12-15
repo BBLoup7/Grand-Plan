@@ -113,6 +113,10 @@ private:
 	TSharedPtr<SBox> SideArea;
 	TSharedPtr<SBox> MenuArea;
 	TSharedPtr<SBox> PopupArea;
+	TSharedPtr<SBox> MainMenuArea;
+	bool bMainMenu = true;          // the title screen shows first
+	bool bConfirmNewCity = false;
+	TSharedRef<SWidget> BuildMainMenu();
 	// A short toast at the bottom of the screen after every action, so a click always answers.
 	FString ToastText;
 	double ToastUntil = 0.0;
