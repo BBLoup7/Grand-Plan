@@ -176,7 +176,8 @@ Statement World::statement(const Business& b, Day from, Day to) const {
                 case Account::Utilities: s.utilities += l.amount; break;
                 case Account::Marketing: s.marketing += l.amount; break;
                 case Account::Insurance: s.insurance += l.amount; break;
-                case Account::Fees: case Account::Permits: s.feesPermits += l.amount; break;
+                case Account::Fees: s.feesPermits += l.amount; s.fees += l.amount; break;
+                case Account::Permits: s.feesPermits += l.amount; s.permits += l.amount; break;
                 case Account::Spoilage: s.spoilage += l.amount; break;
                 case Account::OtherExpense: s.other += l.amount; break;
                 case Account::Depreciation: s.depreciation += l.amount; break;
@@ -192,6 +193,15 @@ Statement World::statement(const Business& b, Day from, Day to) const {
     s.operating = s.ebitda - s.depreciation;
     s.pretax = s.operating - s.interest;
     s.net = s.pretax - s.tax;
+    s.costOfSales = s.cogs + s.spoilage;
+    s.selling = s.marketing + s.fees;
+    s.people = s.wages;
+    s.admin = s.rent + s.utilities + s.insurance + s.permits + s.other;
+    s.variable = s.cogs + s.spoilage + s.fees;
+    s.semiVariable = s.wages + s.utilities;
+    s.fixed = s.rent + s.insurance + s.permits + s.depreciation + s.interest;
+    s.discretionary = s.marketing + s.other;
+    s.contribution = s.revenue - s.variable;
     return s;
 }
 

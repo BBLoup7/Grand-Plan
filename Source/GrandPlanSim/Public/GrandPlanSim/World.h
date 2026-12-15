@@ -171,6 +171,37 @@ struct UpcomingBill {
     std::string kind;   // rent, insurance, loan, tax, payroll, service
 };
 
+// An upgrade a business has added (upgrades.csv).
+struct UpgradeState {
+    int def = 0;
+    Day since = 0;
+    Day readyDay = 0;            // works from this day
+};
+
+// What a business might be worth: a range, since every buyer sees it differently.
+struct Valuation {
+    Money low = 0, mid = 0, high = 0;
+    Money earnings = 0;          // seller's discretionary earnings, last 12 months (annualised)
+    double multiple = 0;         // applied to earnings
+    Money assets = 0;            // equipment, stock and cash
+    Money debt = 0;
+    Money revenue = 0;           // annualised
+    std::string basis;           // how the number was reached
+};
+
+// Who buys from a business, against who lives in the city and who its ads reach.
+struct SegmentInsight {
+    int segment = 0;
+    double cityShare = 0;        // share of residents
+    double nearShare = 0;        // share of people around the business at midday
+    double customerShare = 0;    // share of recent customers
+    double awareness = 0;
+    double reputation = 0;
+    double adReach = 0;          // reach per $100 of current campaigns
+    double index = 0;            // customerShare / cityShare: 1 = buys like the city
+    Money spendPerYear = 0;      // what this group spends on this kind of business, city-wide
+};
+
 // How a big purchase is paid for.
 enum class AssetPay : std::int8_t { Cash = 0, Loan = 1, Lease = 2 };
 
@@ -280,7 +311,32 @@ struct Employee {
     int absences = 0;                             // no-shows while employed
     Day absentDay = -1;                           // day they did not show up
     std::int8_t rank = 0;                         // 0 staff, 1 shift lead, 2 manager
+    // ---- Performance, growth and contract type -------------------------------------------
+    double performance = 0.5;                     // smoothed day-to-day output, 0..1
+    Day lastReview = -1;                          // -1: never reviewed (counts from hiredDay)
+    int reviewsHad = 0;
+    std::vector<int> certs;                       // training.csv courses passed with a certificate
+    std::vector<int> courses;                     // every course taken
+    int training = -1;                            // course in progress
+    Day trainingUntil = -1;                       // away at training through this day
+    bool temp = false;                            // agency temp or seasonal hire
+    bool seasonal = false;
+    Day tempUntil = -1;                           // the contract ends after this day
 };
+
+// What a player sees about one of their people.
+struct StaffStats {
+    double performance = 0.5;    // 0..1
+    double satisfaction = 0.5;   // 0..1
+    double leaveRisk = 0;        // chance they leave within 90 days
+    std::string leaveWhy;        // the biggest reason
+    Money valueAdded = 0;        // their share of gross profit over 30 days, minus what they cost
+    Money cost30 = 0;            // wages, payroll tax and benefits over 30 days
+    int daysSinceReview = 0;
+    bool reviewDue = false;
+};
+
+enum ReviewOutcome : int { ReviewPraise = 0, ReviewRaise = 1, ReviewBonus = 2, ReviewWarning = 3 };
 
 GP_API const char* rankName(int rank);
 
@@ -432,6 +488,18 @@ struct Statement {
     Money revenue = 0, cogs = 0, gross = 0;
     Money wages = 0, rent = 0, utilities = 0, marketing = 0, insurance = 0, feesPermits = 0, spoilage = 0, other = 0, opex = 0;
     Money ebitda = 0, depreciation = 0, operating = 0, interest = 0, pretax = 0, tax = 0, net = 0;
+    Money fees = 0, permits = 0;
+    // The same costs grouped the way an accountant presents them.
+    Money costOfSales = 0;   // goods sold and spoiled
+    Money selling = 0;       // marketing and card fees
+    Money admin = 0;         // rent, utilities, insurance, permits, services, other overhead
+    Money people = 0;        // wages, payroll taxes and benefits
+    // ...and by how they behave when sales move.
+    Money variable = 0;      // rise and fall with sales: goods, spoilage, card fees
+    Money semiVariable = 0;  // wages and utilities: follow the hours you open
+    Money fixed = 0;         // rent, insurance, permits, depreciation, interest, services
+    Money discretionary = 0; // marketing and other spending you choose month to month
+    Money contribution = 0;  // sales minus variable costs
 };
 
 // Where cash is heading: sales follow the season and the week, costs follow recent habits,
@@ -630,6 +698,19 @@ struct Business {
     std::int8_t cashMode = 1;    // CashMode: who takes the till to the bank
     Day lastDeposit = 0;
     Money tillLostTotal = 0;     // stolen or missing, all time
+    std::vector<UpgradeState> upgrades;   // software, storage, expansions, product lines
+    std::array<double, kMaxSegments> customerMix{}; // smoothed share of customers by segment
+    double investorShare = 0;    // owned by outside investors
+    Money investorPaidIn = 0;
+    Money dividendsPaid = 0;
+    Money saleOffer = 0;         // a buyer's standing offer for the player's business
+    Day saleOfferUntil = -1;
+    std::string saleBuyer;
+    bool franchising = false;    // the player's brand is offered to franchisees
+    double royaltyRate = 0.06;
+    Id franchiseOf = kNoId;      // a franchisee: the franchisor's business id
+    Money royaltiesTotal = 0;
+    Day offerRefusedUntil = -1;  // an owner who said no will not hear another offer before this
     double kitCondition = 1.0;   // equipment and decor wear: 1 new, 0 worn out
     Day renovatedDay = -1000;
     bool wearWarned = false;
@@ -829,6 +910,46 @@ public:
     CommandResult setCashMode(Id business, int mode);
     CommandResult bankRun(Id business);                 // the owner takes the till to the bank
     std::vector<UpcomingBill> upcomingBills(const Business& b, int days) const;
+    // Staff: performance, reviews, training, temps and support roles.
+    StaffStats staffStats(const Employee& e) const;
+    CommandResult reviewEmployee(Id employee, int outcome);
+    std::vector<int> coursesFor(const Employee& e) const;
+    CommandResult startTraining(Id employee, int course, bool viaAssistant = false);
+    CommandResult hireTemp(Id business, int role, int days, bool seasonal, bool viaAssistant = false);
+    CommandResult keepTemp(Id employee);
+    bool isSupportRole(int role) const;              // bookkeeper, HR, operations manager
+    int supportRoleMinStaff(int role) const;         // staff needed before the job makes sense
+    bool hasSupport(const Business& b, const std::string& roleId) const;
+    double certEffect(const Business& b, const std::string& effect) const;
+    bool staffDay(Business& b, Employee& e, bool worked, Rng& rng); // true: they left today
+    // Growth: software, storage, expansions and product lines.
+    std::vector<int> upgradesFor(int type, const std::string& kind) const;
+    bool hasUpgrade(const Business& b, int def) const;
+    double upgradeEffect(const Business& b, const std::string& effect, bool second = false) const;
+    CommandResult addUpgrade(Id business, int def, bool viaAssistant = false);
+    CommandResult removeUpgrade(Id business, int def);
+    Money upgradeMonthly(const Business& b, const UpgradeDef& u) const;
+    Money stockCapacity(const Business& b) const;    // stock at cost it can hold
+    Money stockValue(const Business& b) const;       // on hand and on order, at cost
+    bool stockFits(const Business& b, Money more) const;
+    void settleUpgrades(Business& b);
+    // Deals: what a business is worth, investors, selling, buying and franchising.
+    Valuation valuation(const Business& b) const;
+    Money stakeOffer(const Business& b, double share) const;
+    CommandResult sellStake(Id business, double share);
+    CommandResult buyBackStake(Id business);
+    CommandResult listBusiness(Id business, Money asking);
+    CommandResult unlistBusiness(Id business);
+    CommandResult acceptSaleOffer(Id business);
+    CommandResult offerForBusiness(Id target, Money price);
+    CommandResult mergeBusinesses(Id from, Id into);
+    CommandResult startFranchising(Id business, double royalty);
+    CommandResult stopFranchising(Id business);
+    std::vector<Id> franchisees(Id franchisor) const;
+    void stepDeals(Rng& rng);                        // buyers, franchisees and royalties, once a day
+    void settleInvestors(Business& b);               // quarterly dividends
+    // Customers: who buys, against the city.
+    std::vector<SegmentInsight> demographics(const Business& b) const;
     // Big purchases: vehicles and major equipment.
     std::vector<int> assetsFor(int type) const;
     AssetQuote quoteAsset(Id business, int asset, bool used, AssetPay pay) const;

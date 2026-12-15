@@ -106,7 +106,7 @@ const Employee* World::findEmployee(Id id) const {
 std::vector<Id> World::playerBusinesses() const {
     std::vector<Id> out;
     for (const Business& b : businesses) {
-        if (b.playerOwned && b.state != BizState::Bankrupt) out.push_back(b.id);
+        if (b.playerOwned && b.state != BizState::Bankrupt && b.state != BizState::Closed) out.push_back(b.id);
     }
     return out;
 }
@@ -1099,6 +1099,9 @@ CommandResult World::orderStock(Id id, int product, double qty, bool viaAssistan
     const OrderQuote q = quoteOrder(id, product, qty, supplier);
     if (budgetBlocks(*b, BudgetStock, toCents(q.total)))
         return CommandResult::fail("Over the stock budget: " + formatMoney(budgetRoom(*b, BudgetStock)) + " left this month. Raise it on the Finance page or order less.");
+    if (!stockFits(*b, toCents(q.total)))
+        return CommandResult::fail("No room for it: the back room holds about " + formatMoneyShort(stockCapacity(*b)) + " of stock and " + formatMoneyShort(stockValue(*b)) +
+                                   " is there or on the way. Rent storage on the Growth screen, or order less.");
     if (!spendTime("order_stock", viaAssistant, r)) return r;
     placeOrder(*b, product, qty, supplier);
     char buf[256];
@@ -1167,6 +1170,8 @@ CommandResult World::postJob(Id id, int role, bool viaAssistant) {
     for (const JobPosting& p : postings) {
         if (p.business == id && p.role == role) return CommandResult::fail("That job is already posted. Candidates arrive tomorrow.");
     }
+    if (isSupportRole(role) && static_cast<int>(b->staff.size()) < supportRoleMinStaff(role))
+        return CommandResult::fail("A " + data.roles[static_cast<size_t>(role)].name + " pays off from about " + std::to_string(supportRoleMinStaff(role)) + " staff.");
     CommandResult r;
     if (!spendTime("post_job", viaAssistant, r)) return r;
     postings.push_back(JobPosting{id, role});

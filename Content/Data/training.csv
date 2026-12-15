@@ -1,0 +1,22 @@
+# Courses for staff. days = away from work; cert = ends in an exam (pass_rate before skill); effect applies to the business by share of staff certified.
+id,name,cost,days,skill_gain,cert,pass_rate,effect,value,roles
+customer_service,Customer service course,240,1,0.03,0,1.0,sales,0.03,any
+food_safety,Food handler certificate,160,1,0.01,1,0.9,spoilage,0.25,barista;baker;cook;bartender;clerk
+responsible_serving,Responsible alcohol serving,70,1,0.0,1,0.92,insurance,0.06,bartender;clerk
+first_aid,First aid and CPR,130,1,0.0,1,0.95,insurance,0.04,any
+craft_workshop,Advanced craft workshop,850,3,0.09,0,1.0,skill,0,stylist;barber;nail_tech;baker;cook;florist;tattooist;print_tech;landscaper
+color_specialist,Colour specialist certification,1900,5,0.08,1,0.7,sales,0.06,stylist
+master_barber,Master barber licence,1400,4,0.07,1,0.72,sales,0.06,barber
+nail_art,Nail art and gel certification,650,2,0.06,1,0.85,sales,0.05,nail_tech
+pastry_cert,Pastry arts certificate,1600,5,0.09,1,0.75,sales,0.05,baker;cook
+latte_art,Latte art and coffee quality,380,2,0.05,1,0.85,sales,0.04,barista
+ase_cert,ASE technician certification,1250,4,0.08,1,0.68,sales,0.07,mechanic
+personal_training,Certified personal trainer exam,700,3,0.06,1,0.74,sales,0.06,trainer
+realestate_designation,Advanced sales designation,1100,3,0.05,1,0.7,sales,0.07,agent
+safe_lifting,Safe lifting and moving,220,1,0.03,1,0.95,insurance,0.08,mover;landscaper;cleaner
+green_cleaning,Green cleaning certification,300,1,0.04,1,0.9,sales,0.04,cleaner;attendant;presser
+pesticide_licence,Pesticide applicator licence,450,2,0.03,1,0.8,sales,0.05,landscaper
+tattoo_bloodborne,Bloodborne pathogens certificate,90,1,0.01,1,0.95,insurance,0.05,tattooist;nail_tech
+shift_leadership,Shift leadership training,900,2,0.03,0,1.0,lead,0.05,any
+lean_operations,Lean operations workshop,1200,2,0.03,0,1.0,speed,0.06,any
+bookkeeping_course,Bookkeeping and payroll course,600,3,0.0,0,1.0,finance,0.2,assistant;bookkeeper;hr;clerk

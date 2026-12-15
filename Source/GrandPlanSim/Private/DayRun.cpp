@@ -24,6 +24,7 @@ public:
         servedBySegment.assign(world.businesses.size(), std::array<double, kMaxSegments>{});
         for (size_t t = 0; t < d.types.size(); ++t) simulateTrading(static_cast<int>(t));
         for (Business& b : world.businesses) settleBusiness(b);
+        world.stepDeals(rng);
         settleLoans();
         decideApplications();
         updateStaff();
@@ -165,14 +166,20 @@ private:
         for (Id pid : b.staff) {
             if (strike) break;
             const Employee& e = world.people[static_cast<size_t>(pid)];
-            if (e.role != role || !e.shifts[static_cast<size_t>(weekday)].covers(hour) || e.absentDay == today) continue;
+            if (e.role != role || !e.shifts[static_cast<size_t>(weekday)].covers(hour) || e.absentDay == today || e.trainingUntil >= today) continue;
             // Friendly people keep customers moving; morale shows in the pace too.
             const double pace = 0.92 + 0.12 * e.trait[TraitFriendliness] + 0.1 * (e.morale - 0.5);
             minutes += 60.0 * clampValue((0.7 + 0.5 * e.skill - 0.3 * e.fatigue) * pace, 0.3, 1.4);
             // A shift lead or manager on the floor keeps the whole crew organised.
-            if (e.rank >= 1) leadBoost = std::max(leadBoost, 0.03 + 0.05 * e.skill);
+            if (e.rank >= 1) {
+                bool trainedLead = false;
+                for (int c : e.courses) trainedLead = trainedLead || d.training[static_cast<size_t>(c)].effect == "lead";
+                leadBoost = std::max(leadBoost, 0.03 + 0.05 * e.skill + (trainedLead ? 0.04 : 0.0));
+            }
         }
+        if (b.playerOwned && world.hasSupport(b, "manager")) leadBoost += 0.04;
         minutes *= 1.0 + leadBoost;
+        if (b.playerOwned) minutes *= 1.0 + world.upgradeEffect(b, "speed") + world.upgradeEffect(b, "pos") + world.certEffect(b, "speed");
         if (b.ownerShiftStart >= 0 && hour >= b.ownerShiftStart && hour < b.ownerShiftEnd) {
             const double share = b.ownerRole == RoleServe ? 1.0 : (b.ownerRole == RoleCoach ? 0.5 : 0.0);
             minutes += 60.0 * (0.7 + 0.5 * world.player.ownerSkill) * share;
@@ -199,12 +206,14 @@ private:
         std::vector<double> bizNoise(members.size());
         std::vector<double> mpv(members.size());
         std::vector<double> stationCap(members.size());
+        std::vector<double> ticket(members.size(), 1.0);   // product lines change what each visit buys
         for (size_t i = 0; i < members.size(); ++i) {
             const Business& b = world.businesses[static_cast<size_t>(members[i])];
             basket[i] = sim::basketIndex(world, b);
             for (size_t s = 0; s < d.segments.size(); ++s) base[i][s] = sim::baseScore(world, b, static_cast<int>(s), basket[i]);
             bizNoise[i] = 1.0 + 0.5 * d.economy.dailyNoise * (2.0 * typeRng.uniform() - 1.0);
             mpv[i] = sim::minutesPerVisit(world, b);
+            ticket[i] = b.playerOwned ? std::max(0.5, 1.0 + world.upgradeEffect(b, "line", true)) : 1.0;
             stationCap[i] = sim::stationCapacity(world, b);
         }
 
@@ -253,7 +262,7 @@ private:
                 for (size_t p = 0; p < b.products.size(); ++p) {
                     const ProductDef& def = t.products[p];
                     ProductState& ps = b.products[p];
-                    const double want = served * sim::unitsPerVisit(world, b, static_cast<int>(p), basket[i]);
+                    const double want = served * sim::unitsPerVisit(world, b, static_cast<int>(p), basket[i]) * ticket[i];
                     double sold = want;
                     if (def.stocked) {
                         sold = 0;
@@ -356,7 +365,8 @@ private:
             bool shady = false;
             for (Id pid : b.staff) shady = shady || world.people[static_cast<size_t>(pid)].redFlag;
             // Most nights the deposit arrives. Sometimes an envelope does not.
-            if (till > 0 && rng.chance(shady ? 0.02 : 0.003)) {
+            const double careful = (world.upgradeEffect(b, "pos") > 0 ? 0.5 : 1.0) * (world.hasSupport(b, "bookkeeper") ? 0.5 : 1.0);
+            if (till > 0 && rng.chance((shady ? 0.02 : 0.003) * careful)) {
                 const Money lost = toCents(toDollars(till) * rng.range(0.3, 1.0));
                 b.ledger.post(today, "Deposit went missing", {{Account::OtherExpense, lost}, {Account::CashOnHand, -lost}});
                 b.tillLostTotal += lost;
@@ -386,7 +396,10 @@ private:
     void settleBusiness(Business& b) {
         if (!isActive(b)) return;
         world.rollBudgetMonth(b);
-        if (b.playerOwned) world.settleAssets(b, rng);
+        if (b.playerOwned) {
+            world.settleAssets(b, rng);
+            world.settleUpgrades(b);
+        }
         handleTill(b);
         const BusinessTypeDef& t = d.types[static_cast<size_t>(b.type)];
         const int weekday = weekdayOf(today);
@@ -477,7 +490,8 @@ private:
             if (b.space >= 0 && world.spaces[static_cast<size_t>(b.space)].landlord == kPlayerLandlord) {
                 world.player.ledger.post(today, "Rent from " + b.name, {{Account::Cash, b.monthlyRent}, {Account::Revenue, -b.monthlyRent}});
             }
-            world.payFromBusiness(b, toCents(t.insurancePerMonth), Account::Insurance, "Insurance");
+            // Certified staff (first aid, safe lifting, responsible serving) lower the premium.
+            world.payFromBusiness(b, toCents(t.insurancePerMonth * (1.0 - world.certEffect(b, "insurance"))), Account::Insurance, "Insurance");
         }
         if (dom == 20) {
             const Money salesTax = b.ledger.balance(Account::SalesTaxPayable);
@@ -507,19 +521,27 @@ private:
                 ps.avgDaily = ps.avgDaily <= 0 ? wanted : 0.85 * ps.avgDaily + 0.15 * wanted;
             }
             ps.lots.erase(std::remove_if(ps.lots.begin(), ps.lots.end(), [](const StockLot& l) { return l.qty <= 1e-9; }), ps.lots.end());
+            if (b.playerOwned) {
+                // Food safety training, inventory software, cold storage and an operations manager all cut waste.
+                const double cut = world.certEffect(b, "spoilage") + world.upgradeEffect(b, "inventory") + world.upgradeEffect(b, "storage", true) +
+                                   (world.hasSupport(b, "manager") ? 0.15 : 0.0);
+                spoiled *= 1.0 - std::min(0.6, cut);
+            }
             const Money waste = toCents(spoiled);
             b.ledger.post(today, "Spoilage: " + def.name, {{Account::Spoilage, waste}, {Account::Inventory, -waste}});
             if (ps.ruleMode == 1) {
                 if (ps.stock() + ps.onOrder <= ps.reorderPoint && ps.orderUpTo > 0) {
                     const double qty = ps.orderUpTo - ps.stock() - ps.onOrder;
-                    if (!world.budgetBlocks(b, BudgetStock, toCents(qty * world.supplierUnitCost(b, static_cast<int>(p), world.supplierFor(b, static_cast<int>(p))))))
+                    const Money cost = toCents(qty * world.supplierUnitCost(b, static_cast<int>(p), world.supplierFor(b, static_cast<int>(p))));
+                    if (!world.budgetBlocks(b, BudgetStock, cost) && world.stockFits(b, cost))
                         world.placeOrder(b, static_cast<int>(p), qty);
                 }
             } else if (ps.ruleMode == 2 && today - ps.lastOrder >= ps.everyDays) {
                 // Enough to last until the delivery after next, with a 15% cushion.
                 const int lead = std::max(1, d.suppliers[static_cast<size_t>(world.supplierFor(b, static_cast<int>(p)))].leadDays);
                 const double need = ps.avgDaily * (ps.everyDays + lead) * 1.15 - ps.stock() - ps.onOrder;
-                if (need >= 1.0 && !world.budgetBlocks(b, BudgetStock, toCents(need * world.supplierUnitCost(b, static_cast<int>(p), world.supplierFor(b, static_cast<int>(p))))))
+                const Money needCost = toCents(need * world.supplierUnitCost(b, static_cast<int>(p), world.supplierFor(b, static_cast<int>(p))));
+                if (need >= 1.0 && !world.budgetBlocks(b, BudgetStock, needCost) && world.stockFits(b, needCost))
                     world.placeOrder(b, static_cast<int>(p), need);
                 else ps.lastOrder = today;
             }
@@ -532,8 +554,16 @@ private:
 
         // Weekly books, owed every Sunday night.
         if (weekday == 6 && b.playerOwned && b.state == BizState::Open) {
+            const bool inHouse = world.hasSupport(b, "bookkeeper");
+            bool software = false;
+            for (const UpgradeState& u : b.upgrades) software = software || (d.upgrades[static_cast<size_t>(u.def)].effect == "books" && u.readyDay <= today);
             if (b.accountingService) {
                 world.payFromBusiness(b, toCents(d.economy.accountingServiceWeekly), Account::Fees, "Accounting service");
+            } else if (inHouse) {
+                // The bookkeeper files them.
+            } else if (software && !b.booksDone) {
+                // Bank feeds sort most of it; now and then a miscoded item costs a small penalty.
+                if (rng.chance(0.08)) world.payFromBusiness(b, toCents(d.economy.lateBooksFee * 0.5), Account::Fees, "Books: a miscoded item corrected");
             } else if (!b.booksDone) {
                 world.payFromBusiness(b, toCents(d.economy.lateBooksFee), Account::Fees, "Late filing and payroll penalties");
                 for (Id pid : b.staff) {
@@ -560,6 +590,7 @@ private:
                 b.profitAtLastTax -= taxDue; // the tax itself is not taxable profit
                 b.taxCarry = 0;
             }
+            if (b.playerOwned) world.settleInvestors(b);
         }
 
         // AI owners renew permits a week before they lapse.
@@ -638,6 +669,7 @@ private:
         for (size_t s = 0; s < d.segments.size(); ++s) {
             const double experience = 0.4 * quality + 0.35 * ratio + 0.25 * sim::priceFit(basket, d.segments[s]);
             const double share = served > 0 ? servedBySegment[static_cast<size_t>(b.id)][s] / served : 0.0;
+            if (served > 0) b.customerMix[s] = 0.93 * b.customerMix[s] + 0.07 * share;
             const double speed = d.economy.reputationSpeed * std::min(1.0, servedBySegment[static_cast<size_t>(b.id)][s] / 10.0);
             b.reputation[s] += speed * (experience - b.reputation[s]);
             const double gain = d.economy.wordOfMouth * b.reputation[s] * volume * (0.5 + share) * (1.0 - b.awareness[s]);
@@ -897,7 +929,11 @@ private:
             e.shownLo = std::min(e.skill, e.shownLo + 0.01);
             e.shownHi = std::max(e.skill, e.shownHi - 0.01);
 
-            if (rng.chance(std::max(0.0, 0.35 - e.morale) * 0.06)) {
+            if (world.staffDay(b, e, sh.works() && b.state == BizState::Open && e.trainingUntil < today, rng)) {
+                if (!b.playerOwned) world.scheduleStaff(b);
+                continue;
+            }
+            if (rng.chance(std::max(0.0, 0.35 - e.morale) * 0.06 * (e.temp ? 0.3 : 1.0))) {
                 b.staff.erase(std::remove(b.staff.begin(), b.staff.end(), e.id), b.staff.end());
                 if (b.playerOwned) {
                     world.addInbox("note", e.name + " quit", e.name + " left " + b.name + ". Morale was too low (pay, hours or fatigue).", {}, 0, today);

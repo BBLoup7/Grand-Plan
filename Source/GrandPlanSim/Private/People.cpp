@@ -302,6 +302,9 @@ void World::employ(Business& b, Employee& e, const JobTerms& terms) {
             hours += len;
             ++assigned;
         }
+    } else if (isSupportRole(e.role)) {
+        // Office jobs: weekdays, nine to five.
+        for (int wd = 0; wd < 5; ++wd) e.shifts[static_cast<size_t>(wd)] = Shift{9, 17};
     }
     unlock("first_hire");
 }

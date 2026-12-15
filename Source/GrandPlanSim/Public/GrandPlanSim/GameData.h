@@ -219,6 +219,38 @@ struct GP_API AssetDef {
     bool boostsDemandFor(const std::string& type) const;
 };
 
+// A course staff can take (training.csv). Certificates can fail; skills always grow a little.
+struct GP_API TrainingDef {
+    std::string id;
+    std::string name;
+    double cost = 0;
+    int days = 1;                // away from work while training
+    double skillGain = 0;
+    bool cert = false;           // ends in an exam and a certificate
+    double passRate = 1.0;
+    std::string effect;          // skill, sales, spoilage, insurance, lead, finance, speed
+    double value = 0;
+    std::vector<std::string> roles; // empty = any role
+    bool forRole(const std::string& role) const;
+};
+
+// Something a business can add: software, storage, more room or a new product line (upgrades.csv).
+struct GP_API UpgradeDef {
+    std::string id;
+    std::string name;
+    std::string kind;            // software, storage, expansion, line
+    std::vector<std::string> types; // empty = any type
+    double setup = 0;            // one-off
+    double monthly = 0;          // subscription, rent or running cost
+    std::string effect;          // speed, books, inventory, crm, hr, booking, pos, storage, capacity, line
+    double value = 0;
+    double value2 = 0;
+    int days = 0;                // setup time, closed or not
+    int minStaff = 0;            // only worth it past this many staff
+    std::string blurb;
+    bool forType(const std::string& type) const;
+};
+
 struct ActionDef {
     std::string id;
     std::string name;
@@ -253,6 +285,12 @@ struct Economy {
     double cardTerminalMonthly = 39;  // its monthly service
     double cashOnlyLoss = 0.25;       // share of card-paying customers who leave a cash-only business
     double armoredMonthly = 220;      // twice-weekly armored cash pickup
+    double tempMarkup = 0.35;         // a staffing agency's cut on top of the wage
+    double seasonalMarkup = 0.10;     // seasonal hires: recruiting and paperwork
+    double agencyBuyout = 750;        // fee to keep an agency temp on your own payroll
+    double stockPerSqft = 20;         // stock (at cost) a store can hold per square foot
+    double franchiseSetup = 35000;    // disclosure document, legal and the operations manual
+    double franchiseFee = 30000;      // paid by each new franchisee
     double accountingServiceWeekly = 125;
     double lateBooksFee = 75;
     int candidatesPerPosting = 4;
@@ -289,6 +327,8 @@ public:
     std::vector<ActionDef> actions;
     std::vector<EventDef> events;
     std::vector<AssetDef> assets;
+    std::vector<TrainingDef> training;
+    std::vector<UpgradeDef> upgrades;
     std::vector<std::string> firstNames;
     std::vector<std::string> lastNames;
     std::map<std::string, std::vector<std::string>> businessNameSuffixes; // per type id

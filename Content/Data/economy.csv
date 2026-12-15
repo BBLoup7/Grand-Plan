@@ -30,3 +30,9 @@ card_terminal_setup,399
 card_terminal_monthly,39
 cash_only_loss,0.25
 armored_monthly,220
+temp_markup,0.35
+seasonal_markup,0.10
+agency_buyout,750
+stock_per_sqft,20
+franchise_setup,35000
+franchise_fee,30000

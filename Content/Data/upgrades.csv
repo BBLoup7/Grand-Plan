@@ -1,0 +1,30 @@
+# What a business can add. kind: software, storage, expansion, line. effect values are fractions unless noted.
+# speed: staff work faster. books: weekly books done by the software (still checked). inventory: less spoilage and smarter reorders. crm: repeat customers (demand). hr: morale. booking: online bookings (demand). pos: fewer cash errors and faster checkout. storage: value = $ of stock it holds. capacity: value = extra stations, value2 = extra sq ft. line: value = extra customers, value2 = bigger tickets.
+id,name,kind,types,setup,monthly,effect,value,value2,days,min_staff,blurb
+pos_basic,Point-of-sale system,software,any,600,69,pos,0.04,0,0,0,Faster checkout and cash counts that add up
+sched_app,Staff scheduling app,software,any,0,4,hr,0.03,0,0,4,Fewer scheduling fights; priced per employee
+acct_cloud,Cloud accounting,software,any,0,55,books,0,0,0,0,Bank feeds sort most of the books
+inventory_sys,Inventory management,software,store;bakery;cafe;pizzeria;pub;florist;liquor;petstore;hardware;bookstore;catering;printshop,300,89,inventory,0.3,0,0,0,Tracks expiry and stock levels so less goes to waste
+crm_loyalty,Loyalty and CRM,software,any,250,79,crm,0.04,0,0,0,Points and reminders bring regulars back
+booking_online,Online booking,software,salon;barber;nails;tattoo;gym;autorepair;cleaning;landscaping;moving;catering;realestate,0,49,booking,0.06,0,0,0,Customers book at midnight instead of calling
+hr_suite,HR and payroll suite,software,any,500,8,hr,0.05,0,0,8,Reviews and paperwork on time; priced per employee
+fleet_tracking,Fleet tracking and routing,software,moving;cleaning;landscaping;catering;autorepair,200,35,speed,0.05,0,0,0,Shorter drives between jobs; per vehicle
+storage_10x10,Self-storage unit 10x10,storage,any,0,165,storage,12000,0,0,0,Overflow stock a short drive away
+storage_bay,Warehouse bay,storage,store;hardware;liquor;petstore;bookstore;printshop;catering;moving;landscaping,1500,950,storage,60000,0,0,0,Pallet racking and a loading door
+cold_room,Walk-in cold room,storage,cafe;bakery;pizzeria;pub;florist;catering;store;liquor,9500,140,storage,18000,0.15,3,0,Holds more and keeps it fresh longer
+expand_next_door,Take the unit next door,expansion,any,25000,0,capacity,2,800,10,0,More floor and more stations; rent rises with the space
+expand_patio,Patio seating,expansion,cafe;pizzeria;pub;bakery,8000,60,capacity,1,0,4,0,Summer seats outside
+extra_chair,Add a chair or station,expansion,salon;barber;nails;tattoo,4500,0,capacity,1,0,2,0,One more chair to rent or staff
+extra_bay,Add a service bay,expansion,autorepair;carwash,32000,0,capacity,1,0,7,0,A lift and tools for another car
+line_breakfast,Breakfast menu,line,cafe;bakery,1800,0,line,0.06,0.05,2,0,Morning crowd and bigger orders
+line_delivery,Delivery through apps,line,pizzeria;cafe;bakery;catering;florist;liquor,500,0,line,0.09,-0.04,1,0,More orders; the apps take a cut of each
+line_wholesale,Wholesale to cafes and offices,line,bakery;catering;printshop;florist,2500,0,line,0.07,0.08,3,0,Steady trade orders from other businesses
+line_retail,Retail products shelf,line,salon;barber;nails;gym;tattoo;petstore,1200,0,line,0.02,0.10,1,0,Shampoo and supplements at the counter
+line_grooming,Pet grooming corner,line,petstore,6500,0,line,0.05,0.07,5,0,Grooming brings owners back every month
+line_craft_beer,Craft beer and events,line,pub;liquor,3500,0,line,0.05,0.06,3,0,Tap takeovers and tasting nights
+line_rentals,Equipment rentals,line,hardware;moving;landscaping,9000,0,line,0.04,0.09,3,0,Rent out tools and trucks by the day
+line_commercial,Commercial contracts,line,cleaning;landscaping;laundromat;drycleaner;printshop,1500,0,line,0.08,0.06,2,0,Offices and property managers on monthly terms
+line_classes,Classes and workshops,line,gym;florist;bookstore;tattoo;bakery,900,0,line,0.04,0.04,2,0,Evening classes fill quiet hours
+line_detailing,Detailing packages,line,carwash;autorepair,5000,0,line,0.03,0.12,3,0,Higher tickets on the same cars
+line_events,Private events,line,pub;pizzeria;catering;gym,2200,0,line,0.03,0.08,2,0,Birthdays and office parties
+line_mgmt,Property management,line,realestate,4000,0,line,0.03,0.10,3,0,Monthly fees from landlords

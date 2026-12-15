@@ -115,6 +115,12 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         else if (k == "card_terminal_monthly") e.cardTerminalMonthly = v;
         else if (k == "cash_only_loss") e.cashOnlyLoss = v;
         else if (k == "armored_monthly") e.armoredMonthly = v;
+        else if (k == "temp_markup") e.tempMarkup = v;
+        else if (k == "seasonal_markup") e.seasonalMarkup = v;
+        else if (k == "agency_buyout") e.agencyBuyout = v;
+        else if (k == "stock_per_sqft") e.stockPerSqft = v;
+        else if (k == "franchise_setup") e.franchiseSetup = v;
+        else if (k == "franchise_fee") e.franchiseFee = v;
         else if (k == "budget_minutes") e.budgetMinutes = static_cast<int>(v);
         else if (k == "logit_k") e.logitK = v;
         else if (k == "outside_score") e.outsideScore = v;
@@ -367,6 +373,42 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         assets.push_back(a);
     }
 
+    if (!loadTable(directory, "training.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        TrainingDef c;
+        c.id = r.text("id");
+        c.name = r.text("name");
+        c.cost = r.number("cost");
+        c.days = std::max(1, r.integer("days"));
+        c.skillGain = r.number("skill_gain");
+        c.cert = r.integer("cert") != 0;
+        c.passRate = r.number("pass_rate");
+        c.effect = r.text("effect");
+        c.value = r.number("value");
+        for (const std::string& x : splitText(r.text("roles"), ';')) if (!x.empty() && x != "any") c.roles.push_back(x);
+        training.push_back(c);
+    }
+
+    if (!loadTable(directory, "upgrades.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        UpgradeDef u;
+        u.id = r.text("id");
+        u.name = r.text("name");
+        u.kind = r.text("kind");
+        for (const std::string& x : splitText(r.text("types"), ';')) if (!x.empty() && x != "any") u.types.push_back(x);
+        u.setup = r.number("setup");
+        u.monthly = r.number("monthly");
+        u.effect = r.text("effect");
+        u.value = r.number("value");
+        u.value2 = r.number("value2");
+        u.days = r.integer("days");
+        u.minStaff = r.integer("min_staff");
+        u.blurb = r.text("blurb");
+        upgrades.push_back(u);
+    }
+
     if (!loadTable(directory, "events.csv", t, error)) return false;
     for (const auto& row : t.rows) {
         RowView r{t, row};
@@ -483,6 +525,14 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         return false;
     }
     return true;
+}
+
+bool TrainingDef::forRole(const std::string& role) const {
+    return roles.empty() || std::find(roles.begin(), roles.end(), role) != roles.end();
+}
+
+bool UpgradeDef::forType(const std::string& type) const {
+    return types.empty() || std::find(types.begin(), types.end(), type) != types.end();
 }
 
 bool AssetDef::addsCapacityFor(const std::string& type) const {

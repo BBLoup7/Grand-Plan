@@ -482,6 +482,84 @@ void testCityEvents() {
     CHECK(w.eventBusinessMult(3, w.data.typeIndex("cafe"), w.today()) == 1.0);
 }
 
+void testManagementDepth() {
+    World w = newWorld(47);
+    const int cafe = w.data.typeIndex("cafe");
+    Id id = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (ob.type == cafe && ob.state == BizState::Open && ob.staff.size() >= 2) id = ob.id;
+    }
+    CHECK(id != kNoId);
+    w.businesses[static_cast<size_t>(id)].playerOwned = true;
+    w.businesses[static_cast<size_t>(id)].ledger.post(w.today(), "test cash", {{Account::Cash, toCents(200000)}, {Account::OwnerEquity, -toCents(200000)}});
+    w.player.ledger.post(w.today(), "test cash", {{Account::Cash, toCents(900000)}, {Account::OwnerEquity, -toCents(900000)}});
+    // Staff: stats, a review, a course, a temp.
+    const Id pid = w.businesses[static_cast<size_t>(id)].staff.front();
+    const StaffStats st = w.staffStats(w.people[static_cast<size_t>(pid)]);
+    CHECK(st.cost30 > 0);
+    CHECK(st.leaveRisk >= 0 && st.leaveRisk <= 1);
+    CHECK(w.reviewEmployee(pid, ReviewRaise).ok);
+    CHECK(!w.reviewEmployee(pid, ReviewPraise).ok); // too soon
+    const std::vector<int> courses = w.coursesFor(w.people[static_cast<size_t>(pid)]);
+    CHECK(!courses.empty());
+    CHECK(w.startTraining(pid, courses.front()).ok);
+    CHECK(w.people[static_cast<size_t>(pid)].trainingUntil > w.today());
+    const size_t before = w.businesses[static_cast<size_t>(id)].staff.size();
+    CHECK(w.hireTemp(id, -1, 3, false).ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].staff.size() == before + 1);
+    CHECK(!w.postJob(id, w.data.roleIndex("hr"), false).ok); // too small for HR
+    // Growth: software, storage, a product line.
+    const std::vector<int> soft = w.upgradesFor(cafe, "software");
+    const std::vector<int> lines = w.upgradesFor(cafe, "line");
+    const std::vector<int> store = w.upgradesFor(cafe, "storage");
+    CHECK(!soft.empty() && !lines.empty() && !store.empty());
+    const Money capBefore = w.stockCapacity(w.businesses[static_cast<size_t>(id)]);
+    CHECK(w.addUpgrade(id, store.front()).ok);
+    CHECK(w.addUpgrade(id, lines.front()).ok);
+    CHECK(!w.addUpgrade(id, lines.front()).ok);
+    for (int i = 0; i < 8; ++i) w.runMidnight();
+    CHECK(w.stockCapacity(w.businesses[static_cast<size_t>(id)]) > capBefore);
+    const Business& b = w.businesses[static_cast<size_t>(id)];
+    for (Id p : b.staff) {
+        const Employee& e = w.people[static_cast<size_t>(p)];
+        CHECK(e.temp || e.tempUntil < 0);
+    }
+    CHECK(b.staff.size() == before || b.staff.size() == before - 1 || b.staff.size() == before + 1);
+    // Deals: valuation, demographics, an offer for a rival.
+    const Valuation v = w.valuation(b);
+    CHECK(v.low <= v.mid && v.mid <= v.high);
+    const std::vector<SegmentInsight> demo = w.demographics(b);
+    CHECK(demo.size() == w.data.segments.size());
+    Id rival = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (!ob.playerOwned && ob.type == cafe && ob.state == BizState::Open) rival = ob.id;
+    }
+    CHECK(rival != kNoId);
+    CHECK(w.offerForBusiness(rival, toCents(1000)).ok); // a lowball is refused, but the call goes through
+    CHECK(!w.businesses[static_cast<size_t>(rival)].playerOwned);
+    CHECK(w.offerForBusiness(rival, toCents(800000)).ok == false || w.businesses[static_cast<size_t>(rival)].offerRefusedUntil > w.today());
+    Id second = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (!ob.playerOwned && ob.type == cafe && ob.state == BizState::Open && ob.id != rival) second = ob.id;
+    }
+    CHECK(second != kNoId);
+    w.player.minutesLeft = 960;
+    CHECK(w.offerForBusiness(second, toCents(850000)).ok);
+    CHECK(w.businesses[static_cast<size_t>(second)].playerOwned);
+    const size_t staffInto = w.businesses[static_cast<size_t>(id)].staff.size() + w.businesses[static_cast<size_t>(second)].staff.size();
+    CHECK(w.mergeBusinesses(second, id).ok);
+    CHECK(w.businesses[static_cast<size_t>(second)].state == BizState::Closed);
+    CHECK(w.businesses[static_cast<size_t>(id)].staff.size() == staffInto);
+    CHECK(allBooksBalance(w));
+    CHECK(w.listBusiness(id, toCents(10000)).ok);
+    for (int i = 0; i < 40 && w.businesses[static_cast<size_t>(id)].saleOffer <= 0; ++i) w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(id)].saleOffer > 0);
+    w.player.minutesLeft = 960;
+    CHECK(w.acceptSaleOffer(id).ok);
+    CHECK(!w.businesses[static_cast<size_t>(id)].playerOwned);
+    CHECK(allBooksBalance(w));
+}
+
 void testCashHandling() {
     World w = newWorld(43);
     const int cafe = w.data.typeIndex("cafe");
@@ -1008,6 +1086,7 @@ int main() {
         {"city events", testCityEvents},
         {"assets and spots", testAssetsAndSpots},
         {"cash handling", testCashHandling},
+        {"management depth", testManagementDepth},
         {"city plan", testCityPlan},
         {"media feed", testMediaFeed},
         {"finance views", testFinanceViews},
