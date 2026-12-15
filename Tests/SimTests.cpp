@@ -332,10 +332,17 @@ void testOrdering() {
     CHECK(big.unitCost < small.unitCost);
     // Another supplier for one product.
     int other = -1;
-    for (size_t s = 0; s < w.data.suppliers.size(); ++s) {
-        if (w.data.suppliers[s].typeId == "store" && static_cast<int>(s) != b.supplier) other = static_cast<int>(s);
+    for (const int s : w.suppliersFor(b.type, snacks)) {
+        if (s != b.supplier) other = s;
     }
     CHECK(other >= 0);
+    CHECK(!w.data.suppliers[static_cast<size_t>(other)].generalist());  // a per-product specialist
+    for (size_t s = 0; s < w.data.suppliers.size(); ++s) {
+        if (!w.supplies(static_cast<int>(s), b.type, snacks) && w.data.suppliers[s].typeId == "store") {
+            CHECK(!w.setProductSupplier(id, snacks, static_cast<int>(s)).ok);  // it does not carry snacks
+            break;
+        }
+    }
     CHECK(w.setProductSupplier(id, snacks, other).ok);
     CHECK(w.supplierFor(b, snacks) == other);
     // Lines ordered the same day from one supplier share the tier.

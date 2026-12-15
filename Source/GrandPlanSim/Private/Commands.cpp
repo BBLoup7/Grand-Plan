@@ -136,8 +136,18 @@ double World::distanceKm(int districtA, int districtB) const {
 double World::storeQuality(const Business& b) const {
     const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
     const double kit = kitQuality(b);
-    (void)t;
-    const SupplierDef& s = data.suppliers[static_cast<size_t>(b.supplier)];
+    // Supply quality: the main supplier, blended with whoever supplies each stocked product, by sales weight.
+    double supQ = data.suppliers[static_cast<size_t>(b.supplier)].quality;
+    {
+        double w = 0, q = 0;
+        for (size_t p = 0; p < t.products.size() && p < b.products.size(); ++p) {
+            if (!t.products[p].stocked) continue;
+            const double share = std::max(0.01, t.products[p].basketShare);
+            q += share * data.suppliers[static_cast<size_t>(supplierFor(b, static_cast<int>(p)))].quality;
+            w += share;
+        }
+        if (w > 0) supQ = 0.5 * supQ + 0.5 * q / w;
+    }
     const int role = data.roleIndex(t.staffRole);
     double skillSum = 0;
     int count = 0;
@@ -151,7 +161,7 @@ double World::storeQuality(const Business& b) const {
     const double variety = b.exclusive ? -0.04 : 0.0; // an exclusive supplier means fewer choices
     // Worn equipment and tired decor drag the kit's quality down, up to 40%.
     const double kitNow = kit * (0.6 + 0.4 * clampValue(b.kitCondition, 0.0, 1.0));
-    return clampValue(0.5 * kitNow + 0.3 * staffSkill + 0.2 * s.quality + variety, 0.0, 1.0);
+    return clampValue(0.5 * kitNow + 0.3 * staffSkill + 0.2 * supQ + variety, 0.0, 1.0);
 }
 
 double World::marketPrice(int type, int product) const {
@@ -584,7 +594,7 @@ CommandResult World::startBusiness(int type, Id spaceId, int kitTier, const std:
     b.kitTier = kitTier;
     b.name = name.empty() ? "My " + t.name : name;
     for (size_t i = 0; i < data.suppliers.size(); ++i) {
-        if (data.suppliers[i].typeId == t.id) {
+        if (data.suppliers[i].typeId == t.id && data.suppliers[i].generalist()) {
             b.supplier = static_cast<int>(i);
             break;
         }
@@ -1091,8 +1101,7 @@ CommandResult World::orderStock(Id id, int product, double qty, bool viaAssistan
     if (!data.types[static_cast<size_t>(b->type)].products[static_cast<size_t>(product)].stocked) return CommandResult::fail("Services have no stock.");
     if (qty <= 0) return CommandResult::fail("Enter a quantity.");
     CommandResult r;
-    if (supplier >= 0 && (supplier >= static_cast<int>(data.suppliers.size()) ||
-                          data.suppliers[static_cast<size_t>(supplier)].typeId != data.types[static_cast<size_t>(b->type)].id)) {
+    if (supplier >= 0 && !supplies(supplier, b->type, product)) {
         return CommandResult::fail("That supplier does not carry this.");
     }
     const OrderQuote q = quoteOrder(id, product, qty, supplier);
@@ -1134,8 +1143,7 @@ CommandResult World::setProductSupplier(Id id, int product, int supplier) {
     Business* b = findBusiness(id);
     if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
     if (product < 0 || product >= static_cast<int>(b->products.size())) return CommandResult::fail("Unknown product.");
-    if (supplier >= static_cast<int>(data.suppliers.size()) ||
-        (supplier >= 0 && data.suppliers[static_cast<size_t>(supplier)].typeId != data.types[static_cast<size_t>(b->type)].id)) {
+    if (supplier >= static_cast<int>(data.suppliers.size()) || (supplier >= 0 && !supplies(supplier, b->type, product))) {
         return CommandResult::fail("That supplier does not carry this.");
     }
     CommandResult r;
@@ -1150,8 +1158,9 @@ CommandResult World::chooseSupplier(Id id, int supplier, bool exclusive, bool vi
     Business* b = findBusiness(id);
     if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
     if (supplier < 0 || supplier >= static_cast<int>(data.suppliers.size()) ||
-        data.suppliers[static_cast<size_t>(supplier)].typeId != data.types[static_cast<size_t>(b->type)].id) {
-        return CommandResult::fail("That supplier does not serve this business.");
+        data.suppliers[static_cast<size_t>(supplier)].typeId != data.types[static_cast<size_t>(b->type)].id ||
+        !data.suppliers[static_cast<size_t>(supplier)].generalist()) {
+        return CommandResult::fail("That supplier does not serve this business (specialists are chosen per product).");
     }
     CommandResult r;
     if (!spendTime("choose_supplier", viaAssistant, r)) return r;
@@ -1952,4 +1961,25 @@ CommandResult World::setStations(Id id, int count) {
     return r;
 }
 
+} // namespace gp
+
+namespace gp {
+bool World::supplies(int supplier, int type, int product) const {
+    if (supplier < 0 || supplier >= static_cast<int>(data.suppliers.size())) return false;
+    const SupplierDef& s = data.suppliers[static_cast<size_t>(supplier)];
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(type)];
+    if (s.typeId != t.id || product < 0 || product >= static_cast<int>(t.products.size())) return false;
+    return s.carries(t.products[static_cast<size_t>(product)].id);
+}
+
+std::vector<int> World::suppliersFor(int type, int product) const {
+    std::vector<int> out;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (size_t i = 0; i < data.suppliers.size(); ++i) {
+            if ((pass == 0) != data.suppliers[i].generalist()) continue;
+            if (supplies(static_cast<int>(i), type, product)) out.push_back(static_cast<int>(i));
+        }
+    }
+    return out;
+}
 } // namespace gp

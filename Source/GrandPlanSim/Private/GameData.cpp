@@ -306,6 +306,17 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         s.bulk1Disc = r.number("bulk1_disc");
         s.bulk2Over = r.number("bulk2_over");
         s.bulk2Disc = r.number("bulk2_disc");
+        {
+            const std::string items = r.text("items");
+            size_t start = 0;
+            while (start < items.size()) {
+                const size_t end = items.find(';', start);
+                const std::string one = items.substr(start, end == std::string::npos ? std::string::npos : end - start);
+                if (!one.empty()) s.items.push_back(one);
+                if (end == std::string::npos) break;
+                start = end + 1;
+            }
+        }
         suppliers.push_back(s);
     }
 

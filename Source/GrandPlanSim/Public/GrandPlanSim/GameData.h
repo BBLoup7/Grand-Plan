@@ -127,6 +127,13 @@ struct SupplierDef {
     std::string id;
     std::string name;
     std::string typeId;
+    std::vector<std::string> items; // product ids it carries; empty = a full-line supplier for the type
+    bool generalist() const { return items.empty(); }
+    bool carries(const std::string& productId) const {
+        if (items.empty()) return true;
+        for (const std::string& i : items) if (i == productId) return true;
+        return false;
+    }
     double priceMult = 1.0;
     double quality = 0.5;
     int leadDays = 2;

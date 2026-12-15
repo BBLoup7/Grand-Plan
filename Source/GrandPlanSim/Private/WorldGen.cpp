@@ -300,7 +300,7 @@ Id World::generateAiBusiness(Rng& rng, int type, Id spaceId) {
     if (b.style == AiStyle::QualityFocused && b.kitTier < 3 && rng.chance(0.5)) ++b.kitTier;
     std::vector<int> supplierOptions;
     for (size_t s = 0; s < data.suppliers.size(); ++s) {
-        if (data.suppliers[s].typeId == t.id) supplierOptions.push_back(static_cast<int>(s));
+        if (data.suppliers[s].typeId == t.id && data.suppliers[s].generalist()) supplierOptions.push_back(static_cast<int>(s));
     }
     b.supplier = supplierOptions.empty() ? 0 : supplierOptions[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(supplierOptions.size()) - 1))];
 

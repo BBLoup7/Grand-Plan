@@ -1,75 +1,337 @@
-id,name,type,price_mult,quality,lead_days,reliability,exclusive_discount,delivery_fee,free_over,bulk1_over,bulk1_disc,bulk2_over,bulk2_disc
-beautypro,Beauty Pro Supply,salon,1.00,0.60,2,0.97,0.08,25,750,750,0.03,2000,0.06
-salondirect,Salon Direct,salon,0.92,0.45,3,0.90,0.12,45,1500,1000,0.04,3000,0.08
-luxehair,Luxe Hair Co,salon,1.15,0.85,2,0.98,0.05,15,300,500,0.02,1500,0.04
-valleyfoods,Valley Foods,cafe,1.00,0.55,1,0.97,0.07,25,750,750,0.03,2000,0.06
-beancrumb,Bean and Crumb Wholesale,cafe,0.93,0.45,1,0.92,0.10,45,1500,1000,0.04,3000,0.08
-artisankitchen,Artisan Kitchen Supply,cafe,1.18,0.85,1,0.98,0.05,15,300,500,0.02,1500,0.04
-metrowholesale,Metro Wholesale,store,1.00,0.50,2,0.97,0.06,25,750,750,0.03,2000,0.06
-discountdist,Discount Distributors,store,0.90,0.40,3,0.90,0.10,45,1500,1000,0.04,3000,0.08
-primeretail,Prime Retail Supply,store,1.10,0.70,1,0.99,0.04,15,300,500,0.02,1500,0.04
-barberdepot,Barber Depot,barber,1.00,0.55,2,0.97,0.08,25,750,750,0.03,2000,0.06
-sharpedge,Sharp Edge Supply,barber,1.12,0.80,2,0.98,0.05,15,300,500,0.02,1500,0.04
-nailpro,Nail Pro Wholesale,nails,1.00,0.55,2,0.96,0.08,25,750,750,0.03,2000,0.06
-polishco,Polish and Co,nails,0.90,0.40,3,0.90,0.12,45,1500,1000,0.04,3000,0.08
-calderflour,Calder Flour Mill,bakery,1.00,0.60,1,0.98,0.07,25,750,750,0.03,2000,0.06
-goldengrain,Golden Grain Supply,bakery,0.92,0.45,2,0.92,0.10,45,1500,1000,0.04,3000,0.08
-northside,Northside Restaurant Supply,pizzeria,1.00,0.55,1,0.97,0.07,25,750,750,0.03,2000,0.06
-pronto,Pronto Italian Imports,pizzeria,1.15,0.85,2,0.97,0.05,15,300,500,0.02,1500,0.04
-lakebev,Lakeshore Beverage,pub,1.00,0.60,2,0.98,0.06,25,750,750,0.03,2000,0.06
-harbourbrew,Harbour Brewing Wholesale,pub,1.08,0.80,1,0.97,0.05,15,300,500,0.02,1500,0.04
-cleanchem,CleanChem Supply,drycleaner,1.00,0.55,3,0.96,0.08,25,750,750,0.03,2000,0.06
-pressperfect,Press Perfect,drycleaner,0.93,0.45,3,0.92,0.10,45,1500,1000,0.04,3000,0.08
-flowermarket,Calder Flower Market,florist,1.00,0.60,1,0.95,0.07,25,750,750,0.03,2000,0.06
-bloomdirect,Bloom Direct,florist,0.90,0.45,2,0.90,0.12,45,1500,1000,0.04,3000,0.08
-fitsource,FitSource,gym,1.00,0.60,3,0.97,0.06,25,750,750,0.03,2000,0.06
-ironoak,Iron and Oak,gym,1.15,0.85,4,0.98,0.05,15,300,500,0.02,1500,0.04
-caldermls,Calder Listing Services,realestate,1.00,0.60,1,0.98,0.08,25,750,750,0.03,2000,0.06
-homeshowcase,Home Showcase Staging,realestate,1.15,0.80,2,0.95,0.10,15,300,500,0.02,1500,0.04
-cashcarry,Calder Cash and Carry,store,0.95,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05
-freshlink,FreshLink Dairy,store,1.05,0.75,1,0.98,0.06,10,150,300,0.02,800,0.04
-cashcarrycafe,Calder Cash and Carry,cafe,0.97,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05
-dawnbakery,Dawn Bake Wholesale,cafe,1.05,0.70,1,0.97,0.06,12,200,300,0.02,900,0.04
-cashcarrypizza,Calder Cash and Carry,pizzeria,0.96,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05
-sysco,Great Lakes Foodservice,pizzeria,0.94,0.55,2,0.95,0.09,35,1200,1500,0.04,4000,0.08
-cashcarrypub,Calder Cash and Carry,pub,0.97,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05
-millbakers,Mill Street Bakers Supply,bakery,1.10,0.85,1,0.98,0.05,15,300,500,0.02,1500,0.04
-gymwholesale,Muscle Wholesale,gym,0.90,0.45,5,0.92,0.10,40,1000,800,0.04,2500,0.08
-provincialliquor,Provincial Liquor Distributors,liquor,1.00,0.60,2,0.98,0.05,30,1000,1500,0.03,5000,0.06
-craftcellars,Craft Cellars Import,liquor,1.12,0.85,3,0.96,0.06,20,400,800,0.02,2500,0.05
-bargainbev,Bargain Beverage,liquor,0.93,0.45,3,0.90,0.10,50,2000,2000,0.04,6000,0.09
-petpartners,Pet Partners Distribution,petstore,1.00,0.60,2,0.97,0.07,25,750,750,0.03,2000,0.06
-naturalpaws,Natural Paws Wholesale,petstore,1.12,0.85,3,0.97,0.05,15,400,600,0.02,1500,0.04
-valuepet,Value Pet Supply,petstore,0.91,0.40,4,0.90,0.11,45,1500,1200,0.04,3500,0.08
-orgill,Great Plains Hardware Supply,hardware,1.00,0.60,3,0.97,0.06,35,1000,1500,0.03,5000,0.06
-proline,ProLine Tools,hardware,1.10,0.85,2,0.98,0.05,20,500,1000,0.02,3000,0.05
-buildbulk,BuildBulk Direct,hardware,0.90,0.45,5,0.90,0.10,60,2500,2500,0.04,8000,0.09
-uboxsupply,Calder Box and Packaging,moving,1.00,0.55,2,0.97,0.07,20,400,500,0.03,1500,0.06
-fleetparts,Fleet Parts and Fuel,moving,1.08,0.80,1,0.98,0.05,15,300,800,0.02,2500,0.05
-calderparts,Calder Auto Parts,autorepair,1.00,0.55,1,0.97,0.06,0,0,800,0.03,2500,0.06
-premiertire,Premier Tire and Parts,autorepair,1.08,0.80,2,0.98,0.05,20,500,1000,0.03,3000,0.06
-washsupply,Spin Cycle Supply,laundromat,1.00,0.55,3,0.96,0.07,25,400,500,0.03,1500,0.06
-shinesupply,Shine Car Care Supply,carwash,1.00,0.60,3,0.96,0.07,25,400,500,0.03,1500,0.06
-inkwell,InkWell Studio Supply,tattoo,1.00,0.65,3,0.97,0.06,15,250,400,0.03,1200,0.06
-prairiebooks,Prairie Book Distributors,bookstore,1.00,0.65,4,0.96,0.05,30,800,1500,0.03,5000,0.06
-secondshelf,Second Shelf Wholesale,bookstore,0.85,0.45,6,0.90,0.10,40,1000,800,0.04,2500,0.08
-greenacres,Green Acres Nursery Supply,landscaping,1.00,0.60,2,0.96,0.06,45,600,800,0.03,2500,0.06
-chefsupply,Chef's Depot,catering,1.00,0.55,2,0.97,0.06,20,300,500,0.03,1500,0.06
-midwestpaper,Midwest Paper and Toner,printshop,1.00,0.60,2,0.97,0.06,20,300,600,0.03,2000,0.06
-greencoffeeco,Green Coffee Importers,roastery,1.00,0.60,5,0.96,0.07,40,1000,1500,0.03,5000,0.06
-origindirect,Origin Direct Trade,roastery,1.20,0.88,10,0.93,0.05,60,1500,2000,0.03,6000,0.05
-maltandhop,Malt and Hop Supply,brewery,1.00,0.60,3,0.97,0.08,50,1200,2000,0.03,6000,0.06
-craftgrains,Craft Grains Co-op,brewery,1.12,0.82,5,0.95,0.05,40,1500,2000,0.02,6000,0.05
-dairyfresh,Dairy Fresh Distributors,icecream,1.00,0.55,1,0.97,0.07,25,500,800,0.03,2500,0.06
-creamery,Hillside Creamery,icecream,1.18,0.88,2,0.95,0.04,20,400,800,0.02,2500,0.04
-kidsupply,Kids Supply Depot,daycare,1.00,0.55,3,0.97,0.06,20,400,600,0.03,2000,0.05
-vetsource,VetSource Distribution,vet,1.00,0.60,2,0.98,0.06,25,600,1000,0.03,4000,0.05
-animalhealth,Animal Health Direct,vet,0.93,0.50,3,0.93,0.09,35,900,1000,0.04,4000,0.07
-yogagear,Studio Gear Wholesale,yoga,1.00,0.55,4,0.96,0.08,20,300,500,0.03,1500,0.05
-partsplanet,Parts Planet,phonerepair,1.00,0.50,3,0.92,0.08,15,200,400,0.04,1500,0.08
-oemparts,Certified OEM Parts,phonerepair,1.25,0.90,4,0.98,0.04,10,200,400,0.02,1500,0.04
-prairiemeats,Prairie Meat Packers,butcher,1.00,0.55,1,0.97,0.07,30,800,1200,0.03,4000,0.06
-heritagefarms,Heritage Farms Co-op,butcher,1.22,0.90,2,0.94,0.05,25,600,1200,0.02,4000,0.04
-cycledist,Cycle Distribution Inc,bikeshop,1.00,0.60,4,0.96,0.08,30,800,2000,0.03,8000,0.06
-bikeimports,Velo Imports,bikeshop,0.90,0.45,10,0.90,0.10,50,1500,2000,0.04,8000,0.08
-taxsoft,TaxPro Software and Forms,accounting,1.00,0.60,1,0.99,0.05,0,0,500,0.02,2000,0.04
+id,name,type,price_mult,quality,lead_days,reliability,exclusive_discount,delivery_fee,free_over,bulk1_over,bulk1_disc,bulk2_over,bulk2_disc,items
+beautypro,Beauty Pro Supply,salon,1.00,0.60,2,0.97,0.08,25,750,750,0.03,2000,0.06,
+salondirect,Salon Direct,salon,0.92,0.45,3,0.90,0.12,45,1500,1000,0.04,3000,0.08,
+luxehair,Luxe Hair Co,salon,1.15,0.85,2,0.98,0.05,15,300,500,0.02,1500,0.04,
+valleyfoods,Valley Foods,cafe,1.00,0.55,1,0.97,0.07,25,750,750,0.03,2000,0.06,
+beancrumb,Bean and Crumb Wholesale,cafe,0.93,0.45,1,0.92,0.10,45,1500,1000,0.04,3000,0.08,
+artisankitchen,Artisan Kitchen Supply,cafe,1.18,0.85,1,0.98,0.05,15,300,500,0.02,1500,0.04,
+metrowholesale,Metro Wholesale,store,1.00,0.50,2,0.97,0.06,25,750,750,0.03,2000,0.06,
+discountdist,Discount Distributors,store,0.90,0.40,3,0.90,0.10,45,1500,1000,0.04,3000,0.08,
+primeretail,Prime Retail Supply,store,1.10,0.70,1,0.99,0.04,15,300,500,0.02,1500,0.04,
+barberdepot,Barber Depot,barber,1.00,0.55,2,0.97,0.08,25,750,750,0.03,2000,0.06,
+sharpedge,Sharp Edge Supply,barber,1.12,0.80,2,0.98,0.05,15,300,500,0.02,1500,0.04,
+nailpro,Nail Pro Wholesale,nails,1.00,0.55,2,0.96,0.08,25,750,750,0.03,2000,0.06,
+polishco,Polish and Co,nails,0.90,0.40,3,0.90,0.12,45,1500,1000,0.04,3000,0.08,
+calderflour,Calder Flour Mill,bakery,1.00,0.60,1,0.98,0.07,25,750,750,0.03,2000,0.06,
+goldengrain,Golden Grain Supply,bakery,0.92,0.45,2,0.92,0.10,45,1500,1000,0.04,3000,0.08,
+northside,Northside Restaurant Supply,pizzeria,1.00,0.55,1,0.97,0.07,25,750,750,0.03,2000,0.06,
+pronto,Pronto Italian Imports,pizzeria,1.15,0.85,2,0.97,0.05,15,300,500,0.02,1500,0.04,
+lakebev,Lakeshore Beverage,pub,1.00,0.60,2,0.98,0.06,25,750,750,0.03,2000,0.06,
+harbourbrew,Harbour Brewing Wholesale,pub,1.08,0.80,1,0.97,0.05,15,300,500,0.02,1500,0.04,
+cleanchem,CleanChem Supply,drycleaner,1.00,0.55,3,0.96,0.08,25,750,750,0.03,2000,0.06,
+pressperfect,Press Perfect,drycleaner,0.93,0.45,3,0.92,0.10,45,1500,1000,0.04,3000,0.08,
+flowermarket,Calder Flower Market,florist,1.00,0.60,1,0.95,0.07,25,750,750,0.03,2000,0.06,
+bloomdirect,Bloom Direct,florist,0.90,0.45,2,0.90,0.12,45,1500,1000,0.04,3000,0.08,
+fitsource,FitSource,gym,1.00,0.60,3,0.97,0.06,25,750,750,0.03,2000,0.06,
+ironoak,Iron and Oak,gym,1.15,0.85,4,0.98,0.05,15,300,500,0.02,1500,0.04,
+caldermls,Calder Listing Services,realestate,1.00,0.60,1,0.98,0.08,25,750,750,0.03,2000,0.06,
+homeshowcase,Home Showcase Staging,realestate,1.15,0.80,2,0.95,0.10,15,300,500,0.02,1500,0.04,
+cashcarry,Calder Cash and Carry,store,0.95,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05,
+freshlink,FreshLink Dairy,store,1.05,0.75,1,0.98,0.06,10,150,300,0.02,800,0.04,
+cashcarrycafe,Calder Cash and Carry,cafe,0.97,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05,
+dawnbakery,Dawn Bake Wholesale,cafe,1.05,0.70,1,0.97,0.06,12,200,300,0.02,900,0.04,
+cashcarrypizza,Calder Cash and Carry,pizzeria,0.96,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05,
+sysco,Great Lakes Foodservice,pizzeria,0.94,0.55,2,0.95,0.09,35,1200,1500,0.04,4000,0.08,
+cashcarrypub,Calder Cash and Carry,pub,0.97,0.45,1,0.99,0.00,0,0,400,0.02,1200,0.05,
+millbakers,Mill Street Bakers Supply,bakery,1.10,0.85,1,0.98,0.05,15,300,500,0.02,1500,0.04,
+gymwholesale,Muscle Wholesale,gym,0.90,0.45,5,0.92,0.10,40,1000,800,0.04,2500,0.08,
+provincialliquor,Provincial Liquor Distributors,liquor,1.00,0.60,2,0.98,0.05,30,1000,1500,0.03,5000,0.06,
+craftcellars,Craft Cellars Import,liquor,1.12,0.85,3,0.96,0.06,20,400,800,0.02,2500,0.05,
+bargainbev,Bargain Beverage,liquor,0.93,0.45,3,0.90,0.10,50,2000,2000,0.04,6000,0.09,
+petpartners,Pet Partners Distribution,petstore,1.00,0.60,2,0.97,0.07,25,750,750,0.03,2000,0.06,
+naturalpaws,Natural Paws Wholesale,petstore,1.12,0.85,3,0.97,0.05,15,400,600,0.02,1500,0.04,
+valuepet,Value Pet Supply,petstore,0.91,0.40,4,0.90,0.11,45,1500,1200,0.04,3500,0.08,
+orgill,Great Plains Hardware Supply,hardware,1.00,0.60,3,0.97,0.06,35,1000,1500,0.03,5000,0.06,
+proline,ProLine Tools,hardware,1.10,0.85,2,0.98,0.05,20,500,1000,0.02,3000,0.05,
+buildbulk,BuildBulk Direct,hardware,0.90,0.45,5,0.90,0.10,60,2500,2500,0.04,8000,0.09,
+uboxsupply,Calder Box and Packaging,moving,1.00,0.55,2,0.97,0.07,20,400,500,0.03,1500,0.06,
+fleetparts,Fleet Parts and Fuel,moving,1.08,0.80,1,0.98,0.05,15,300,800,0.02,2500,0.05,
+calderparts,Calder Auto Parts,autorepair,1.00,0.55,1,0.97,0.06,0,0,800,0.03,2500,0.06,
+premiertire,Premier Tire and Parts,autorepair,1.08,0.80,2,0.98,0.05,20,500,1000,0.03,3000,0.06,
+washsupply,Spin Cycle Supply,laundromat,1.00,0.55,3,0.96,0.07,25,400,500,0.03,1500,0.06,
+shinesupply,Shine Car Care Supply,carwash,1.00,0.60,3,0.96,0.07,25,400,500,0.03,1500,0.06,
+inkwell,InkWell Studio Supply,tattoo,1.00,0.65,3,0.97,0.06,15,250,400,0.03,1200,0.06,
+prairiebooks,Prairie Book Distributors,bookstore,1.00,0.65,4,0.96,0.05,30,800,1500,0.03,5000,0.06,
+secondshelf,Second Shelf Wholesale,bookstore,0.85,0.45,6,0.90,0.10,40,1000,800,0.04,2500,0.08,
+greenacres,Green Acres Nursery Supply,landscaping,1.00,0.60,2,0.96,0.06,45,600,800,0.03,2500,0.06,
+chefsupply,Chef's Depot,catering,1.00,0.55,2,0.97,0.06,20,300,500,0.03,1500,0.06,
+midwestpaper,Midwest Paper and Toner,printshop,1.00,0.60,2,0.97,0.06,20,300,600,0.03,2000,0.06,
+greencoffeeco,Green Coffee Importers,roastery,1.00,0.60,5,0.96,0.07,40,1000,1500,0.03,5000,0.06,
+origindirect,Origin Direct Trade,roastery,1.20,0.88,10,0.93,0.05,60,1500,2000,0.03,6000,0.05,
+maltandhop,Malt and Hop Supply,brewery,1.00,0.60,3,0.97,0.08,50,1200,2000,0.03,6000,0.06,
+craftgrains,Craft Grains Co-op,brewery,1.12,0.82,5,0.95,0.05,40,1500,2000,0.02,6000,0.05,
+dairyfresh,Dairy Fresh Distributors,icecream,1.00,0.55,1,0.97,0.07,25,500,800,0.03,2500,0.06,
+creamery,Hillside Creamery,icecream,1.18,0.88,2,0.95,0.04,20,400,800,0.02,2500,0.04,
+kidsupply,Kids Supply Depot,daycare,1.00,0.55,3,0.97,0.06,20,400,600,0.03,2000,0.05,
+vetsource,VetSource Distribution,vet,1.00,0.60,2,0.98,0.06,25,600,1000,0.03,4000,0.05,
+animalhealth,Animal Health Direct,vet,0.93,0.50,3,0.93,0.09,35,900,1000,0.04,4000,0.07,
+yogagear,Studio Gear Wholesale,yoga,1.00,0.55,4,0.96,0.08,20,300,500,0.03,1500,0.05,
+partsplanet,Parts Planet,phonerepair,1.00,0.50,3,0.92,0.08,15,200,400,0.04,1500,0.08,
+oemparts,Certified OEM Parts,phonerepair,1.25,0.90,4,0.98,0.04,10,200,400,0.02,1500,0.04,
+prairiemeats,Prairie Meat Packers,butcher,1.00,0.55,1,0.97,0.07,30,800,1200,0.03,4000,0.06,
+heritagefarms,Heritage Farms Co-op,butcher,1.22,0.90,2,0.94,0.05,25,600,1200,0.02,4000,0.04,
+cycledist,Cycle Distribution Inc,bikeshop,1.00,0.60,4,0.96,0.08,30,800,2000,0.03,8000,0.06,
+bikeimports,Velo Imports,bikeshop,0.90,0.45,10,0.90,0.10,50,1500,2000,0.04,8000,0.08,
+taxsoft,TaxPro Software and Forms,accounting,1.00,0.60,1,0.99,0.05,0,0,500,0.02,2000,0.04,
+# --- specialists (Tools/make_specialists.py): one product each
+salon_hair_products_0,Metro Hair care products Bulk Imports,salon,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,hair_products
+salon_hair_products_1,Bright Hair care products Express,salon,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,hair_products
+salon_hair_products_2,Metro Hair care products Select,salon,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,hair_products
+cafe_pastry_0,Prairie Pastry Bulk Imports,cafe,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,pastry
+cafe_pastry_1,Lakeside Pastry Express,cafe,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,pastry
+cafe_pastry_2,Metro Pastry Select,cafe,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,pastry
+cafe_sandwich_0,Granite Sandwich Bulk Imports,cafe,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,sandwich
+cafe_sandwich_1,True Sandwich Express,cafe,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,sandwich
+cafe_sandwich_2,Bright Sandwich Select,cafe,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,sandwich
+cafe_bottled_drink_0,Granite Bottled drink Bulk Imports,cafe,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,bottled_drink
+cafe_bottled_drink_1,Cedar Bottled drink Express,cafe,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,bottled_drink
+cafe_bottled_drink_2,Union Bottled drink Select,cafe,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,bottled_drink
+store_snacks_0,Silver Snacks Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,snacks
+store_snacks_1,Metro Snacks Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,snacks
+store_snacks_2,North Snacks Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,snacks
+store_cold_drinks_0,True Cold drinks Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,cold_drinks
+store_cold_drinks_1,Maple Cold drinks Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,cold_drinks
+store_cold_drinks_2,Maple Cold drinks Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,cold_drinks
+store_dairy_0,Granite Milk and dairy Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,dairy
+store_dairy_1,Bright Milk and dairy Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,dairy
+store_dairy_2,Summit Milk and dairy Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,dairy
+store_household_0,Lakeside Household goods Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,household
+store_household_1,Silver Household goods Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,household
+store_household_2,Cedar Household goods Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,household
+store_tobacco_0,Iron Tobacco Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,tobacco
+store_tobacco_1,Pioneer Tobacco Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,tobacco
+store_tobacco_2,Harbor Tobacco Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,tobacco
+store_hot_food_0,Harbor Hot food Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,hot_food
+store_hot_food_1,North Hot food Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,hot_food
+store_hot_food_2,Union Hot food Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,hot_food
+barber_grooming_0,Bright Grooming products Bulk Imports,barber,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,grooming
+barber_grooming_1,Harbor Grooming products Express,barber,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,grooming
+barber_grooming_2,Pioneer Grooming products Select,barber,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,grooming
+bakery_bread_0,Iron Bread loaf Bulk Imports,bakery,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,bread
+bakery_bread_1,Iron Bread loaf Express,bakery,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,bread
+bakery_bread_2,True Bread loaf Select,bakery,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,bread
+bakery_pastries_0,Maple Pastries Bulk Imports,bakery,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,pastries
+bakery_pastries_1,Granite Pastries Express,bakery,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,pastries
+bakery_pastries_2,Golden Pastries Select,bakery,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,pastries
+bakery_cakes_0,Summit Whole cake Bulk Imports,bakery,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,cakes
+bakery_cakes_1,Silver Whole cake Express,bakery,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,cakes
+bakery_cakes_2,Granite Whole cake Select,bakery,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,cakes
+pizzeria_pizza_0,Golden Whole pizza Bulk Imports,pizzeria,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,pizza
+pizzeria_pizza_1,Lakeside Whole pizza Express,pizzeria,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,pizza
+pizzeria_pizza_2,Silver Whole pizza Select,pizzeria,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,pizza
+pizzeria_slice_0,Lakeside Pizza slice Bulk Imports,pizzeria,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,slice
+pizzeria_slice_1,Metro Pizza slice Express,pizzeria,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,slice
+pizzeria_slice_2,Bright Pizza slice Select,pizzeria,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,slice
+pizzeria_wings_0,Iron Wings Bulk Imports,pizzeria,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,wings
+pizzeria_wings_1,North Wings Express,pizzeria,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,wings
+pizzeria_wings_2,Metro Wings Select,pizzeria,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,wings
+pizzeria_soft_drink_0,Harbor Soft drink Bulk Imports,pizzeria,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,soft_drink
+pizzeria_soft_drink_1,Summit Soft drink Express,pizzeria,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,soft_drink
+pizzeria_soft_drink_2,Bright Soft drink Select,pizzeria,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,soft_drink
+pizzeria_salad_0,Golden Salad Bulk Imports,pizzeria,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,salad
+pizzeria_salad_1,North Salad Express,pizzeria,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,salad
+pizzeria_salad_2,Maple Salad Select,pizzeria,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,salad
+pub_draft_beer_0,Union Draft beer Bulk Imports,pub,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,draft_beer
+pub_draft_beer_1,Pioneer Draft beer Express,pub,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,draft_beer
+pub_draft_beer_2,Bright Draft beer Select,pub,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,draft_beer
+pub_cocktail_0,Silver Cocktail Bulk Imports,pub,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,cocktail
+pub_cocktail_1,Prairie Cocktail Express,pub,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,cocktail
+pub_cocktail_2,Granite Cocktail Select,pub,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,cocktail
+pub_wine_0,Maple Glass of wine Bulk Imports,pub,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,wine
+pub_wine_1,Granite Glass of wine Express,pub,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,wine
+pub_wine_2,Union Glass of wine Select,pub,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,wine
+pub_pub_food_0,Maple Pub food Bulk Imports,pub,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,pub_food
+pub_pub_food_1,Maple Pub food Express,pub,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,pub_food
+pub_pub_food_2,Union Pub food Select,pub,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,pub_food
+florist_bouquet_0,Metro Bouquet Bulk Imports,florist,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,bouquet
+florist_bouquet_1,Cedar Bouquet Express,florist,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,bouquet
+florist_bouquet_2,Bright Bouquet Select,florist,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,bouquet
+florist_arrangement_0,Golden Event arrangement Bulk Imports,florist,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,arrangement
+florist_arrangement_1,Maple Event arrangement Express,florist,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,arrangement
+florist_arrangement_2,Pioneer Event arrangement Select,florist,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,arrangement
+florist_plant_0,Granite Potted plant Bulk Imports,florist,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,plant
+florist_plant_1,Iron Potted plant Express,florist,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,plant
+florist_plant_2,Harbor Potted plant Select,florist,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,plant
+gym_protein_drink_0,North Protein drink Bulk Imports,gym,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,protein_drink
+gym_protein_drink_1,Bright Protein drink Express,gym,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,protein_drink
+gym_protein_drink_2,Maple Protein drink Select,gym,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,protein_drink
+store_candy_0,True Candy and gum Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,candy
+store_candy_1,Metro Candy and gum Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,candy
+store_candy_2,Summit Candy and gum Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,candy
+store_ice_cream_0,Cedar Ice cream Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,ice_cream
+store_ice_cream_1,Bright Ice cream Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,ice_cream
+store_ice_cream_2,Harbor Ice cream Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,ice_cream
+store_bread_0,Prairie Bread and buns Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,bread
+store_bread_1,Iron Bread and buns Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,bread
+store_bread_2,Pioneer Bread and buns Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,bread
+store_produce_0,Granite Fresh fruit Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,produce
+store_produce_1,True Fresh fruit Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,produce
+store_produce_2,Iron Fresh fruit Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,produce
+store_frozen_0,Silver Frozen meals Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,frozen
+store_frozen_1,Prairie Frozen meals Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,frozen
+store_frozen_2,Cedar Frozen meals Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,frozen
+store_phone_cards_0,Bright Phone and gift cards Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,phone_cards
+store_phone_cards_1,Lakeside Phone and gift cards Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,phone_cards
+store_phone_cards_2,Prairie Phone and gift cards Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,phone_cards
+store_personal_care_0,Iron Personal care Bulk Imports,store,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,personal_care
+store_personal_care_1,Lakeside Personal care Express,store,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,personal_care
+store_personal_care_2,Union Personal care Select,store,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,personal_care
+liquor_beer_case_0,Maple Beer 12-pack Bulk Imports,liquor,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,beer_case
+liquor_beer_case_1,Lakeside Beer 12-pack Express,liquor,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,beer_case
+liquor_beer_case_2,Summit Beer 12-pack Select,liquor,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,beer_case
+liquor_wine_0,Cedar Bottle of wine Bulk Imports,liquor,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,wine
+liquor_wine_1,Cedar Bottle of wine Express,liquor,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,wine
+liquor_wine_2,Metro Bottle of wine Select,liquor,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,wine
+liquor_spirits_0,Maple Spirits 750 ml Bulk Imports,liquor,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,spirits
+liquor_spirits_1,Metro Spirits 750 ml Express,liquor,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,spirits
+liquor_spirits_2,Golden Spirits 750 ml Select,liquor,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,spirits
+liquor_seltzer_0,North Hard seltzer 12-pack Bulk Imports,liquor,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,seltzer
+liquor_seltzer_1,Silver Hard seltzer 12-pack Express,liquor,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,seltzer
+liquor_seltzer_2,Granite Hard seltzer 12-pack Select,liquor,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,seltzer
+liquor_mixers_0,Harbor Mixers and soda Bulk Imports,liquor,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,mixers
+liquor_mixers_1,Pioneer Mixers and soda Express,liquor,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,mixers
+liquor_mixers_2,Metro Mixers and soda Select,liquor,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,mixers
+liquor_liquor_snacks_0,Prairie Chips and snacks Bulk Imports,liquor,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,liquor_snacks
+liquor_liquor_snacks_1,Maple Chips and snacks Express,liquor,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,liquor_snacks
+liquor_liquor_snacks_2,Pioneer Chips and snacks Select,liquor,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,liquor_snacks
+liquor_ice_0,Pioneer Bag of ice Bulk Imports,liquor,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,ice
+liquor_ice_1,Summit Bag of ice Express,liquor,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,ice
+liquor_ice_2,Summit Bag of ice Select,liquor,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,ice
+petstore_dog_food_0,Summit Dog food 30 lb bag Bulk Imports,petstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,dog_food
+petstore_dog_food_1,Bright Dog food 30 lb bag Express,petstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,dog_food
+petstore_dog_food_2,Union Dog food 30 lb bag Select,petstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,dog_food
+petstore_cat_food_0,Granite Cat food Bulk Imports,petstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,cat_food
+petstore_cat_food_1,Harbor Cat food Express,petstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,cat_food
+petstore_cat_food_2,Lakeside Cat food Select,petstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,cat_food
+petstore_treats_0,North Treats and chews Bulk Imports,petstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,treats
+petstore_treats_1,Metro Treats and chews Express,petstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,treats
+petstore_treats_2,Prairie Treats and chews Select,petstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,treats
+petstore_litter_0,Silver Cat litter Bulk Imports,petstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,litter
+petstore_litter_1,Iron Cat litter Express,petstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,litter
+petstore_litter_2,Pioneer Cat litter Select,petstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,litter
+petstore_pet_toys_0,Maple Toys and accessories Bulk Imports,petstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,pet_toys
+petstore_pet_toys_1,Harbor Toys and accessories Express,petstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,pet_toys
+petstore_pet_toys_2,Maple Toys and accessories Select,petstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,pet_toys
+petstore_fish_0,Cedar Aquarium fish Bulk Imports,petstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,fish
+petstore_fish_1,Iron Aquarium fish Express,petstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,fish
+petstore_fish_2,Iron Aquarium fish Select,petstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,fish
+hardware_fasteners_0,Harbor Fasteners and hardware Bulk Imports,hardware,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,fasteners
+hardware_fasteners_1,Maple Fasteners and hardware Express,hardware,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,fasteners
+hardware_fasteners_2,Union Fasteners and hardware Select,hardware,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,fasteners
+hardware_paint_0,Maple Paint gallon Bulk Imports,hardware,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,paint
+hardware_paint_1,Cedar Paint gallon Express,hardware,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,paint
+hardware_paint_2,Iron Paint gallon Select,hardware,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,paint
+hardware_tools_0,Silver Hand and power tools Bulk Imports,hardware,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,tools
+hardware_tools_1,Golden Hand and power tools Express,hardware,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,tools
+hardware_tools_2,Metro Hand and power tools Select,hardware,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,tools
+hardware_plumbing_0,Maple Plumbing parts Bulk Imports,hardware,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,plumbing
+hardware_plumbing_1,Bright Plumbing parts Express,hardware,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,plumbing
+hardware_plumbing_2,Granite Plumbing parts Select,hardware,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,plumbing
+hardware_electrical_0,Cedar Electrical supplies Bulk Imports,hardware,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,electrical
+hardware_electrical_1,True Electrical supplies Express,hardware,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,electrical
+hardware_electrical_2,Silver Electrical supplies Select,hardware,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,electrical
+hardware_garden_0,Pioneer Garden and soil Bulk Imports,hardware,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,garden
+hardware_garden_1,Iron Garden and soil Express,hardware,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,garden
+hardware_garden_2,Golden Garden and soil Select,hardware,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,garden
+moving_boxes_0,Iron Boxes and supplies Bulk Imports,moving,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,boxes
+moving_boxes_1,Pioneer Boxes and supplies Express,moving,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,boxes
+moving_boxes_2,Bright Boxes and supplies Select,moving,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,boxes
+autorepair_tires_0,Summit Tire Bulk Imports,autorepair,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,tires
+autorepair_tires_1,Granite Tire Express,autorepair,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,tires
+autorepair_tires_2,True Tire Select,autorepair,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,tires
+autorepair_wipers_0,True Wiper blades Bulk Imports,autorepair,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,wipers
+autorepair_wipers_1,Lakeside Wiper blades Express,autorepair,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,wipers
+autorepair_wipers_2,Iron Wiper blades Select,autorepair,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,wipers
+laundromat_detergent_0,Pioneer Detergent pack Bulk Imports,laundromat,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,detergent
+laundromat_detergent_1,Pioneer Detergent pack Express,laundromat,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,detergent
+laundromat_detergent_2,Metro Detergent pack Select,laundromat,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,detergent
+carwash_freshener_0,Harbor Air freshener Bulk Imports,carwash,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,freshener
+carwash_freshener_1,Iron Air freshener Express,carwash,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,freshener
+carwash_freshener_2,Granite Air freshener Select,carwash,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,freshener
+tattoo_aftercare_0,Pioneer Aftercare balm Bulk Imports,tattoo,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,aftercare
+tattoo_aftercare_1,Maple Aftercare balm Express,tattoo,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,aftercare
+tattoo_aftercare_2,Prairie Aftercare balm Select,tattoo,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,aftercare
+bookstore_new_book_0,Harbor New book Bulk Imports,bookstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,new_book
+bookstore_new_book_1,Lakeside New book Express,bookstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,new_book
+bookstore_new_book_2,Prairie New book Select,bookstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,new_book
+bookstore_used_book_0,Bright Used book Bulk Imports,bookstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,used_book
+bookstore_used_book_1,Metro Used book Express,bookstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,used_book
+bookstore_used_book_2,True Used book Select,bookstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,used_book
+bookstore_magazine_0,Golden Magazine Bulk Imports,bookstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,magazine
+bookstore_magazine_1,Pioneer Magazine Express,bookstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,magazine
+bookstore_magazine_2,Union Magazine Select,bookstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,magazine
+bookstore_gifts_0,Silver Cards and gifts Bulk Imports,bookstore,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,gifts
+bookstore_gifts_1,Summit Cards and gifts Express,bookstore,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,gifts
+bookstore_gifts_2,North Cards and gifts Select,bookstore,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,gifts
+landscaping_mulch_0,Lakeside Mulch Bulk Imports,landscaping,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,mulch
+landscaping_mulch_1,Lakeside Mulch Express,landscaping,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,mulch
+landscaping_mulch_2,Cedar Mulch Select,landscaping,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,mulch
+catering_disposables_0,Prairie Plates and cutlery set Bulk Imports,catering,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,disposables
+catering_disposables_1,Union Plates and cutlery set Express,catering,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,disposables
+catering_disposables_2,Silver Plates and cutlery set Select,catering,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,disposables
+printshop_paper_0,Lakeside Paper ream Bulk Imports,printshop,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,paper
+printshop_paper_1,Bright Paper ream Express,printshop,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,paper
+printshop_paper_2,True Paper ream Select,printshop,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,paper
+roastery_beans_0,Bright Coffee beans Bulk Imports,roastery,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,beans
+roastery_beans_1,North Coffee beans Express,roastery,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,beans
+roastery_beans_2,Cedar Coffee beans Select,roastery,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,beans
+roastery_wholesale_case_0,Harbor Wholesale case Bulk Imports,roastery,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,wholesale_case
+roastery_wholesale_case_1,North Wholesale case Express,roastery,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,wholesale_case
+roastery_wholesale_case_2,Maple Wholesale case Select,roastery,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,wholesale_case
+brewery_crowler_0,Silver 4-pack to go Bulk Imports,brewery,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,crowler
+brewery_crowler_1,Harbor 4-pack to go Express,brewery,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,crowler
+brewery_crowler_2,Pioneer 4-pack to go Select,brewery,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,crowler
+brewery_keg_0,Silver Half-barrel keg Bulk Imports,brewery,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,keg
+brewery_keg_1,Metro Half-barrel keg Express,brewery,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,keg
+brewery_keg_2,Iron Half-barrel keg Select,brewery,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,keg
+brewery_merch_0,Granite T-shirt Bulk Imports,brewery,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,merch
+brewery_merch_1,Granite T-shirt Express,brewery,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,merch
+brewery_merch_2,Harbor T-shirt Select,brewery,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,merch
+icecream_pint_0,True Pint to go Bulk Imports,icecream,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,pint
+icecream_pint_1,Prairie Pint to go Express,icecream,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,pint
+icecream_pint_2,True Pint to go Select,icecream,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,pint
+icecream_cake_0,Granite Ice cream cake Bulk Imports,icecream,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,cake
+icecream_cake_1,Silver Ice cream cake Express,icecream,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,cake
+icecream_cake_2,Granite Ice cream cake Select,icecream,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,cake
+vet_rx_food_0,True Prescription diet bag Bulk Imports,vet,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,rx_food
+vet_rx_food_1,Silver Prescription diet bag Express,vet,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,rx_food
+vet_rx_food_2,Summit Prescription diet bag Select,vet,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,rx_food
+vet_meds_0,Pioneer Medication Bulk Imports,vet,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,meds
+vet_meds_1,Lakeside Medication Express,vet,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,meds
+vet_meds_2,Maple Medication Select,vet,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,meds
+yoga_apparel_0,Metro Mats and apparel Bulk Imports,yoga,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,apparel
+yoga_apparel_1,Pioneer Mats and apparel Express,yoga,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,apparel
+yoga_apparel_2,Golden Mats and apparel Select,yoga,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,apparel
+phonerepair_refurb_0,North Refurbished phone Bulk Imports,phonerepair,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,refurb
+phonerepair_refurb_1,True Refurbished phone Express,phonerepair,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,refurb
+phonerepair_refurb_2,Metro Refurbished phone Select,phonerepair,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,refurb
+phonerepair_accessories_0,Summit Case or charger Bulk Imports,phonerepair,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,accessories
+phonerepair_accessories_1,Golden Case or charger Express,phonerepair,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,accessories
+phonerepair_accessories_2,Prairie Case or charger Select,phonerepair,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,accessories
+butcher_steaks_0,Prairie Steaks Bulk Imports,butcher,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,steaks
+butcher_steaks_1,Bright Steaks Express,butcher,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,steaks
+butcher_steaks_2,North Steaks Select,butcher,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,steaks
+butcher_ground_0,Lakeside Ground beef Bulk Imports,butcher,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,ground
+butcher_ground_1,Golden Ground beef Express,butcher,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,ground
+butcher_ground_2,Prairie Ground beef Select,butcher,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,ground
+butcher_sausages_0,Metro Sausages Bulk Imports,butcher,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,sausages
+butcher_sausages_1,Lakeside Sausages Express,butcher,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,sausages
+butcher_sausages_2,Harbor Sausages Select,butcher,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,sausages
+butcher_chicken_0,True Whole chicken Bulk Imports,butcher,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,chicken
+butcher_chicken_1,Bright Whole chicken Express,butcher,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,chicken
+butcher_chicken_2,Golden Whole chicken Select,butcher,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,chicken
+butcher_bbq_box_0,Lakeside BBQ box Bulk Imports,butcher,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,bbq_box
+butcher_bbq_box_1,Bright BBQ box Express,butcher,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,bbq_box
+butcher_bbq_box_2,Union BBQ box Select,butcher,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,bbq_box
+butcher_wholesale_0,Lakeside Restaurant cuts Bulk Imports,butcher,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,wholesale
+butcher_wholesale_1,North Restaurant cuts Express,butcher,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,wholesale
+butcher_wholesale_2,Silver Restaurant cuts Select,butcher,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,wholesale
+bikeshop_bike_0,True Bicycle Bulk Imports,bikeshop,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,bike
+bikeshop_bike_1,Harbor Bicycle Express,bikeshop,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,bike
+bikeshop_bike_2,Bright Bicycle Select,bikeshop,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,bike
+bikeshop_ebike_0,Harbor E-bike Bulk Imports,bikeshop,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,ebike
+bikeshop_ebike_1,Bright E-bike Express,bikeshop,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,ebike
+bikeshop_ebike_2,Golden E-bike Select,bikeshop,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,ebike
+bikeshop_parts_0,Prairie Parts and tubes Bulk Imports,bikeshop,0.8,0.4,6,0.85,0.1,60,2000,1500,0.05,4000,0.1,parts
+bikeshop_parts_1,North Parts and tubes Express,bikeshop,0.95,0.62,1,0.98,0.06,10,250,500,0.02,1500,0.04,parts
+bikeshop_parts_2,Silver Parts and tubes Select,bikeshop,1.28,0.93,3,0.95,0.04,20,400,800,0.02,2000,0.03,parts

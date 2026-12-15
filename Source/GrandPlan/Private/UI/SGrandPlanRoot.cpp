@@ -1527,7 +1527,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 		for (int32 Si = 0; Si < static_cast<int32>(D.suppliers.size()); ++Si)
 		{
 			const gp::SupplierDef& Def = D.suppliers[static_cast<size_t>(Si)];
-			if (Def.typeId != Type.id)
+			if (Def.typeId != Type.id || !Def.generalist())
 			{
 				continue;
 			}
@@ -1615,7 +1615,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 	std::vector<int32> TypeSuppliers;
 	for (int32 Si = 0; Si < static_cast<int32>(D.suppliers.size()); ++Si)
 	{
-		if (D.suppliers[static_cast<size_t>(Si)].typeId == Type.id)
+		if (D.suppliers[static_cast<size_t>(Si)].typeId == Type.id && D.suppliers[static_cast<size_t>(Si)].generalist())
 		{
 			TypeSuppliers.push_back(Si);
 		}
@@ -1640,15 +1640,16 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 			Cell(Grid, 5, R, Text(Def.shelfLifeDays >= 365 ? FString(TEXT("long")) : FString::Printf(TEXT("%d days"), Def.shelfLifeDays), 10, false, Def.shelfLifeDays <= 7 ? GPStyle::Warn : ColDim));
 			// Supplier: click to move this product to the next supplier.
 			int32 NextSup = Sup;
-			for (size_t K = 0; K < TypeSuppliers.size(); ++K)
+			const std::vector<int> ForP = W->suppliersFor(B->type, P);
+			for (size_t K = 0; K < ForP.size(); ++K)
 			{
-				if (TypeSuppliers[K] == Sup)
+				if (ForP[K] == Sup)
 				{
-					NextSup = TypeSuppliers[(K + 1) % TypeSuppliers.size()];
+					NextSup = ForP[(K + 1) % ForP.size()];
 				}
 			}
 			Cell(Grid, 6, R, Btn(S(D.suppliers[static_cast<size_t>(Sup)].name) + (Sup == B->supplier ? FString(TEXT("")) : FString(TEXT(" *"))),
-				[this, Id, P, NextSup]() { Run(Sim()->setProductSupplier(Id, P, NextSup)); }, GPStyle::EButton::Ghost, TypeSuppliers.size() > 1));
+				[this, Id, P, NextSup]() { Run(Sim()->setProductSupplier(Id, P, NextSup)); }, GPStyle::EButton::Ghost, ForP.size() > 1));
 			const int32 NextMode = (State.ruleMode + 1) % 3;
 			const TCHAR* ModeNames[] = {TEXT("Manual only"), TEXT("When low"), TEXT("Every N days")};
 			Cell(Grid, 7, R, Btn(ModeNames[FMath::Clamp(State.ruleMode, 0, 2)], [this, Id, P, NextMode, Every = State.everyDays]() { Run(Sim()->setOrderRule(Id, P, NextMode, Every)); },
@@ -1706,22 +1707,25 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 			const FString OrderKey = FString::Printf(TEXT("ord_%d_%d"), Id, P);
 			const FString FromKey = FString::Printf(TEXT("from_%d_%d"), Id, P);
 			int32 From = Inputs.Contains(FromKey) ? FCString::Atoi(*Inputs.FindRef(FromKey)) : W->supplierFor(*B, P);
-			if (From < 0 || From >= static_cast<int32>(D.suppliers.size()) || D.suppliers[static_cast<size_t>(From)].typeId != Type.id)
+			if (!W->supplies(From, B->type, P))
 			{
 				From = W->supplierFor(*B, P);
 			}
+			const std::vector<int> FromList = W->suppliersFor(B->type, P);
 			int32 NextFrom = From;
-			for (size_t K = 0; K < TypeSuppliers.size(); ++K)
+			for (size_t K = 0; K < FromList.size(); ++K)
 			{
-				if (TypeSuppliers[K] == From)
+				if (FromList[K] == From)
 				{
-					NextFrom = TypeSuppliers[(K + 1) % TypeSuppliers.size()];
+					NextFrom = FromList[(K + 1) % FromList.size()];
 				}
 			}
+			const gp::SupplierDef& FromDef = D.suppliers[static_cast<size_t>(From)];
 			Cell(Grid, 0, R, Text(S(Def.name)));
 			Cell(Grid, 1, R, Input(OrderKey, TEXT("0"), 60.f));
-			Cell(Grid, 2, R, Btn(S(D.suppliers[static_cast<size_t>(From)].name), [this, FromKey, NextFrom]() { Inputs.Add(FromKey, FString::FromInt(NextFrom)); bNeedsRebuild = true; },
-				GPStyle::EButton::Ghost, TypeSuppliers.size() > 1));
+			Cell(Grid, 2, R, Btn(FString::Printf(TEXT("%s  (%d of %d)"), *S(FromDef.name), static_cast<int32>(std::find(FromList.begin(), FromList.end(), From) - FromList.begin()) + 1,
+				static_cast<int32>(FromList.size())), [this, FromKey, NextFrom]() { Inputs.Add(FromKey, FString::FromInt(NextFrom)); bNeedsRebuild = true; },
+				GPStyle::EButton::Ghost, FromList.size() > 1));
 			// The quote follows the quantity as it is typed.
 			auto Quote = [this, Id, P, OrderKey, From]() { return Sim()->quoteOrder(Id, P, InputNumber(OrderKey), From); };
 			auto Live = [](TFunction<FString()> Make) -> TSharedRef<SWidget>
@@ -1750,12 +1754,36 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 	// Supplier price sheets
 	{
 		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
-		HeaderRow(Grid, {TEXT("Supplier"), TEXT("Prices"), TEXT("Quality"), TEXT("Lead time"), TEXT("On time"), TEXT("Delivery fee"), TEXT("Bulk tier 1"), TEXT("Bulk tier 2")});
+		HeaderRow(Grid, {TEXT("Supplier"), TEXT("Prices"), TEXT("Quality"), TEXT("Lead time"), TEXT("On time"), TEXT("Delivery fee"), TEXT("Bulk tier 1"), TEXT("Bulk tier 2"), TEXT("Carries")});
 		int32 R = 0;
-		for (const int32 Si : TypeSuppliers)
+		std::vector<int32> Sheet = TypeSuppliers;
+		for (const int32 P : Stocked)
+		{
+			for (const int Si : W->suppliersFor(B->type, P))
+			{
+				if (!D.suppliers[static_cast<size_t>(Si)].generalist())
+				{
+					Sheet.push_back(Si);
+				}
+			}
+		}
+		for (const int32 Si : Sheet)
 		{
 			++R;
 			const gp::SupplierDef& Def = D.suppliers[static_cast<size_t>(Si)];
+			FString Carries = TEXT("everything");
+			if (!Def.generalist())
+			{
+				Carries.Reset();
+				for (size_t Pi = 0; Pi < Type.products.size(); ++Pi)
+				{
+					if (Def.carries(Type.products[Pi].id))
+					{
+						Carries += (Carries.IsEmpty() ? FString() : FString(TEXT(", "))) + S(Type.products[Pi].name);
+					}
+				}
+			}
+			Cell(Grid, 8, R, Text(Carries, 10, false, Def.generalist() ? ColDim : ColText));
 			Cell(Grid, 0, R, Text(S(Def.name), 11, Si == B->supplier));
 			Cell(Grid, 1, R, Text(FString::Printf(TEXT("x%.2f"), Def.priceMult)));
 			Cell(Grid, 2, R, Text(FString::Printf(TEXT("%.0f"), Def.quality * 100.0)));
@@ -1765,7 +1793,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 			Cell(Grid, 6, R, Text(FString::Printf(TEXT("-%.0f%% over %s"), Def.bulk1Disc * 100.0, *MS(gp::toCents(Def.bulk1Over))), 10, false, ColDim));
 			Cell(Grid, 7, R, Text(FString::Printf(TEXT("-%.0f%% over %s"), Def.bulk2Disc * 100.0, *MS(gp::toCents(Def.bulk2Over))), 10, false, ColDim));
 		}
-		Add(Box, Panel(Grid, TEXT("Supplier price sheets")), 10.f);
+		Add(Box, Panel(Grid, TEXT("Supplier price sheets"), TEXT("full-line suppliers first, then specialists for single products")), 10.f);
 	}
 
 	// Incoming deliveries

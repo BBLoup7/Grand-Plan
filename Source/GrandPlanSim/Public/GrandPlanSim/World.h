@@ -878,6 +878,8 @@ public:
     CommandResult setProductSupplier(Id business, int product, int supplier);
     OrderQuote quoteOrder(Id business, int product, double qty, int supplier = -1) const;
     int supplierFor(const Business& b, int product) const;
+    std::vector<int> suppliersFor(int type, int product) const;  // every supplier that carries it, full-line first
+    bool supplies(int supplier, int type, int product) const;
     double supplierUnitCost(const Business& b, int product, int supplier) const; // list price, exclusive deal included
     CommandResult chooseSupplier(Id business, int supplier, bool exclusive, bool viaAssistant = false);
     CommandResult postJob(Id business, int role = -1, bool viaAssistant = false);
