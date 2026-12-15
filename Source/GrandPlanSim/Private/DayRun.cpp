@@ -148,6 +148,8 @@ private:
             if (b.state == BizState::Setup && today >= b.readyDay && world.permitValid(b, today)) {
                 b.state = BizState::Open;
                 b.openedDay = today;
+                // Opening day: neighbours notice the new place.
+                for (size_t s = 0; s < d.segments.size(); ++s) b.awareness[s] = std::min(0.95, b.awareness[s] + 0.1);
                 if (b.playerOwned) {
                     world.unlock("first_launch");
                     world.addNews("Openings", b.name + " opens its doors in " + d.districts[static_cast<size_t>(b.district)].name + ".");
@@ -508,7 +510,10 @@ private:
             }
             const Money waste = toCents(spoiled);
             b.ledger.post(today, "Spoilage: " + def.name, {{Account::Spoilage, waste}, {Account::Inventory, -waste}});
-            if (ps.ruleMode == 1) {
+            // While the place is being fitted out, the reorder rule waits until a delivery would land on opening day.
+            const bool tooEarly = b.state == BizState::Setup &&
+                                  b.readyDay - today > world.data.suppliers[static_cast<size_t>(world.supplierFor(b, static_cast<int>(p)))].leadDays;
+            if (ps.ruleMode == 1 && !tooEarly) {
                 if (ps.stock() + ps.onOrder <= ps.reorderPoint && ps.orderUpTo > 0) {
                     const double qty = ps.orderUpTo - ps.stock() - ps.onOrder;
                     const Money cost = toCents(qty * world.supplierUnitCost(b, static_cast<int>(p), world.supplierFor(b, static_cast<int>(p))));
@@ -665,7 +670,7 @@ private:
             b.awareness[s] = clampValue(b.awareness[s] + gain - d.economy.awarenessDecay * 0.5 * b.awareness[s], 0.02, 0.95);
             // People walking past notice an open shop: awareness creeps up to a street-front floor.
             const Space& sp = world.spaces[static_cast<size_t>(b.space)];
-            const double floor = sp.kind == "industrial" ? 0.26 : 0.44;
+            const double floor = sp.kind == "industrial" ? 0.3 : 0.48;
             if (b.awareness[s] < floor) b.awareness[s] = std::min(floor, b.awareness[s] + 0.005);
         }
 

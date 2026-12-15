@@ -367,6 +367,8 @@ void World::placeOrder(Business& b, int product, double qty, int supplier) {
     o.placed = day;
     o.listCost = supplierUnitCost(b, product, sup);
     o.arrives = day + std::max(1, s.leadDays) + (rng.chance(s.reliability) ? 0 : 1);
+    // Stock for a shop still being fitted out is booked to arrive the day before it opens.
+    if (b.state == BizState::Setup && b.readyDay - 1 > o.arrives) o.arrives = b.readyDay - 1;
     b.products[static_cast<size_t>(product)].onOrder += o.qty;
     b.products[static_cast<size_t>(product)].lastOrder = day;
     orders.push_back(o);
@@ -672,11 +674,11 @@ CommandResult World::launchBusiness(Id id) {
         ps.expires = 0;
         b->permits.push_back(ps);
     }
+    b->state = BizState::Setup;
+    b->readyDay = day + fitoutDays(b->type, b->space);
     for (size_t p = 0; p < b->products.size(); ++p) {
         if (t.products[p].stocked) placeOrder(*b, static_cast<int>(p), b->products[p].orderUpTo);
     }
-    b->state = BizState::Setup;
-    b->readyDay = day + fitoutDays(b->type, b->space);
     Day openDay = b->readyDay;
     for (const PermitState& ps : b->permits) openDay = std::max(openDay, ps.readyDay);
     r.message = "Lease signed and kit ordered; it is ready on " + formatDay(openDay) +
