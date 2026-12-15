@@ -979,11 +979,44 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 	Add(Box, Top, 0.f);
 	PlanType = FMath::Clamp(PlanType, 0, static_cast<int32>(D.types.size()) - 1);
 
-	// 1. Industry cards
+	// 1. Industry cards, with filters by risk tier and sector.
+	const FString RiskPick = Inputs.FindRef(TEXT("plan_risk"));
+	const FString SectorPick = Inputs.FindRef(TEXT("plan_sector"));
+	TSharedRef<SVerticalBox> Filters = Column();
+	{
+		TSharedRef<SWrapBox> RiskRow = SNew(SWrapBox).UseAllottedSize(true);
+		RiskRow->AddSlot().Padding(FMargin(0.f, 0.f, 8.f, 4.f)).VAlign(VAlign_Center)[Text(TEXT("Risk"), 10, true, ColDim)];
+		const TCHAR* Tiers[] = {TEXT(""), TEXT("A"), TEXT("B"), TEXT("C"), TEXT("D")};
+		for (const TCHAR* Tier : Tiers)
+		{
+			const FString Val(Tier);
+			RiskRow->AddSlot().Padding(FMargin(0.f, 0.f, 4.f, 4.f))[Btn(Val.IsEmpty() ? FString(TEXT("All")) : Val, [this, Val]() { Inputs.Add(TEXT("plan_risk"), Val); bNeedsRebuild = true; },
+				RiskPick == Val ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)];
+		}
+		Add(Filters, RiskRow, 0.f);
+		TSharedRef<SWrapBox> SecRow = SNew(SWrapBox).UseAllottedSize(true);
+		SecRow->AddSlot().Padding(FMargin(0.f, 0.f, 8.f, 4.f)).VAlign(VAlign_Center)[Text(TEXT("Industry"), 10, true, ColDim)];
+		TArray<FString> Sectors;
+		Sectors.Add(FString());
+		for (const gp::BusinessTypeDef& Td : D.types)
+		{
+			Sectors.AddUnique(S(Td.sector));
+		}
+		for (const FString& Sec : Sectors)
+		{
+			SecRow->AddSlot().Padding(FMargin(0.f, 0.f, 4.f, 4.f))[Btn(Sec.IsEmpty() ? FString(TEXT("All")) : Sec, [this, Sec]() { Inputs.Add(TEXT("plan_sector"), Sec); bNeedsRebuild = true; },
+				SectorPick == Sec ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)];
+		}
+		Add(Filters, SecRow, 4.f);
+	}
 	TSharedRef<SWrapBox> Types = SNew(SWrapBox).UseAllottedSize(true);
 	for (int32 T = 0; T < static_cast<int32>(D.types.size()); ++T)
 	{
 		const gp::BusinessTypeDef& Def = D.types[static_cast<size_t>(T)];
+		if ((!RiskPick.IsEmpty() && RiskPick[0] != static_cast<TCHAR>(Def.riskTier)) || (!SectorPick.IsEmpty() && SectorPick != S(Def.sector)))
+		{
+			continue;
+		}
 		const gp::IndustryStats Stats = W->industryStats(T);
 		const bool bSel = T == PlanType;
 		TSharedRef<SVerticalBox> Inner = Column();
@@ -1018,20 +1051,24 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 			]
 		];
 	}
-	Add(Box, Panel(Types, TEXT("1. Industry"), TEXT("the letter is the risk tier: how banks see it (A safest)")), 14.f);
+	Add(Filters, Types, 8.f);
+	Add(Box, Panel(Filters, TEXT("1. Industry"), TEXT("the letter is the risk tier: how banks see it (A safest)")), 14.f);
 	const gp::BusinessTypeDef& Type = D.types[static_cast<size_t>(PlanType)];
 
-	// 2. District
-	TSharedRef<SGridPanel> DGrid = SNew(SGridPanel);
-	HeaderRow(DGrid, {TEXT("District"), TEXT("Residents"), TEXT("Jobs"), TEXT("Rent level"), TEXT("Rivals"), TEXT("Free spaces"), TEXT("Ready-built")});
-	int32 RowIndex = 0;
+	// 2. District: cards with the character of each place, and how it looks for this industry.
+	TSharedRef<SWrapBox> DCards = SNew(SWrapBox).UseAllottedSize(true);
+	double MaxPeople = 1.0;
+	for (const gp::DistrictDef& Dd : D.districts)
+	{
+		MaxPeople = FMath::Max(MaxPeople, Dd.residents + Dd.jobs);
+	}
 	for (int32 Di = 0; Di < static_cast<int32>(D.districts.size()); ++Di)
 	{
 		const gp::DistrictDef& Dist = D.districts[static_cast<size_t>(Di)];
 		int32 Rivals = 0;
-		for (const gp::Business& B : W->businesses)
+		for (const gp::Business& Bz : W->businesses)
 		{
-			Rivals += (B.type == PlanType && B.district == Di && B.state == gp::BizState::Open) ? 1 : 0;
+			Rivals += (Bz.type == PlanType && Bz.district == Di && Bz.state == gp::BizState::Open) ? 1 : 0;
 		}
 		int32 FreeSpaces = 0;
 		int32 Ready = 0;
@@ -1044,18 +1081,42 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 			++FreeSpaces;
 			Ready += W->spaces[static_cast<size_t>(Sid)].lastType == PlanType ? 1 : 0;
 		}
-		++RowIndex;
+		FString Feel = Dist.tourism > 0.15 ? TEXT("Tourists and nightlife") : (Dist.students > 0.25 ? TEXT("Students and cheap eats")
+			: (Dist.jobs > Dist.residents * 1.2 ? TEXT("Office crowds at lunch") : (Dist.wealth > 0.5 ? TEXT("Well-off, quiet streets") : TEXT("Families and locals"))));
 		const bool bSel = Di == PlanDistrict;
-		Cell(DGrid, 0, RowIndex, Btn(S(Dist.name), [this, Di]() { PlanDistrict = Di; PlanSpace = gp::kNoId; bNeedsRebuild = true; },
-			bSel ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip, FreeSpaces > 0));
-		Cell(DGrid, 1, RowIndex, Text(Num(Dist.residents)));
-		Cell(DGrid, 2, RowIndex, Text(Num(Dist.jobs)));
-		Cell(DGrid, 3, RowIndex, Text(FString::Printf(TEXT("x%.1f"), Dist.rentMult), 11, false, Dist.rentMult > 1.2 ? ColWarn : ColText));
-		Cell(DGrid, 4, RowIndex, Text(FString::FromInt(Rivals)));
-		Cell(DGrid, 5, RowIndex, Text(FString::FromInt(FreeSpaces), 11, false, FreeSpaces > 0 ? ColText : ColDim));
-		Cell(DGrid, 6, RowIndex, Ready > 0 ? Pill(FString::Printf(TEXT("%d ready"), Ready), GPStyle::Good) : Text(TEXT("-"), 11, false, ColDim));
+		const float People = static_cast<float>((Dist.residents + Dist.jobs) / MaxPeople);
+		const float RivalBar = FMath::Clamp(static_cast<float>(Rivals) / 6.f, 0.f, 1.f);
+		const float RentBar = FMath::Clamp(static_cast<float>((Dist.rentMult - 0.6) / 1.2), 0.f, 1.f);
+		TSharedRef<SVerticalBox> Inner = Column();
+		Add(Inner, TextLabel(S(Dist.name), 12, true, FLinearColor::White), 0.f);
+		Add(Inner, TextLabel(Feel, 10, false, GPStyle::Accent), 2.f);
+		auto BarRow = [](const TCHAR* Label, float Frac, FLinearColor Col) -> TSharedRef<SWidget>
+		{
+			return SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(64.f)[SNew(STextBlock).Text(FText::FromString(Label)).Font(GPStyle::Font(9)).ColorAndOpacity(GPStyle::Muted)]]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SNew(SGrandPlanMeter).Width(120.f).Fraction(Frac).Color(Col)];
+		};
+		Add(Inner, BarRow(TEXT("People"), People, GPStyle::Good), 6.f);
+		Add(Inner, BarRow(TEXT("Rivals"), RivalBar, GPStyle::Bad), 3.f);
+		Add(Inner, BarRow(TEXT("Rent"), RentBar, GPStyle::Warn), 3.f);
+		Add(Inner, TextLabel(FreeSpaces == 0 ? FString(TEXT("No free space"))
+			: FString::Printf(TEXT("%d free space%s%s"), FreeSpaces, FreeSpaces == 1 ? TEXT("") : TEXT("s"), Ready > 0 ? *FString::Printf(TEXT(", %d ready-built"), Ready) : TEXT("")),
+			10, false, FreeSpaces > 0 ? (Ready > 0 ? GPStyle::Good : GPStyle::Text) : GPStyle::Faint), 6.f);
+		DCards->AddSlot().Padding(FMargin(0.f, 0.f, 10.f, 10.f))
+		[
+			SNew(SBox).WidthOverride(220.f)
+			[
+				SNew(SButton)
+				.ButtonStyle(&GPStyle::Button(bSel ? GPStyle::EButton::ChipActive : GPStyle::EButton::Secondary))
+				.IsEnabled(FreeSpaces > 0)
+				.OnClicked_Lambda([this, Di]() { PlanDistrict = Di; PlanSpace = gp::kNoId; bNeedsRebuild = true; return FReply::Handled(); })
+				[
+					SNew(SBox).Padding(FMargin(4.f, 6.f))[Inner]
+				]
+			]
+		];
 	}
-	Add(Box, Panel(DGrid, TEXT("2. District"), TEXT("busy districts: more customers, more rivals, higher rent")), 10.f);
+	Add(Box, Panel(DCards, TEXT("2. District"), TEXT("busy places bring customers, rivals and rent; each crowd buys differently")), 10.f);
 
 	// 3. Space
 	if (PlanDistrict >= 0)
@@ -1083,6 +1144,10 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 			Cell(SGrid, 4, SRow, Text(S(W->landlords[static_cast<size_t>(Sp.landlord)].name), 10, false, ColDim));
 		}
 		Add(Box, Panel(SGrid, TEXT("3. Space"), TEXT("rent is triple net plus common-area charges")), 10.f);
+		if (PlanSpace != gp::kNoId)
+		{
+			Add(Box, Panel(BuildSpotReport(PlanType, PlanSpace, false), TEXT("What this spot could do"), TEXT("estimates, not promises: walk the block or buy a study to narrow them")), 10.f);
+		}
 	}
 
 	// 4. Kit and cost
