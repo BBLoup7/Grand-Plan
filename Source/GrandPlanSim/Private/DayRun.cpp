@@ -663,6 +663,10 @@ private:
             b.reputation[s] += speed * (experience - b.reputation[s]);
             const double gain = d.economy.wordOfMouth * b.reputation[s] * volume * (0.5 + share) * (1.0 - b.awareness[s]);
             b.awareness[s] = clampValue(b.awareness[s] + gain - d.economy.awarenessDecay * 0.5 * b.awareness[s], 0.02, 0.95);
+            // People walking past notice an open shop: awareness creeps up to a street-front floor.
+            const Space& sp = world.spaces[static_cast<size_t>(b.space)];
+            const double floor = sp.kind == "industrial" ? 0.26 : 0.44;
+            if (b.awareness[s] < floor) b.awareness[s] = std::min(floor, b.awareness[s] + 0.005);
         }
 
         // Reviews come from real experiences: queues and stockouts show up the next day.
@@ -1247,8 +1251,9 @@ private:
         for (Business& b : world.businesses) {
             if (!isActive(b) && b.state != BizState::Planning) continue;
             if (b.ledger.cash() < 0) world.drawCredit(b, -b.ledger.cash());
-            // Dues already earned but billed on the 1st count as money coming in.
-            if (b.ledger.cash() + b.ledger.raw(Account::Receivables) >= 0) {
+            // Dues already earned but billed on the 1st, and cash sitting in the till, count as the business's money.
+            const Money onHand = b.ledger.raw(Account::Receivables) + b.ledger.raw(Account::CashOnHand);
+            if (b.ledger.cash() + onHand >= 0) {
                 b.overdrawnDays = 0;
                 if (b.ledger.cash() >= 0) continue;
             } else {
@@ -1256,7 +1261,7 @@ private:
             }
             const Money fee = toCents(toDollars(-b.ledger.cash()) * 0.0005);
             b.ledger.post(today, "Overdraft fee", {{Account::Fees, fee}, {Account::Cash, -fee}});
-            if (b.playerOwned && b.overdrawnDays == 1 && b.ledger.cash() + b.ledger.raw(Account::Receivables) < 0) {
+            if (b.playerOwned && b.overdrawnDays == 1 && b.ledger.cash() + onHand < 0) {
                 world.addInbox("note", b.name + " is overdrawn",
                                "The account is below zero. After 30 days the bank calls in your guarantee and the business goes bankrupt. "
                                "Invest personal money, cut costs or raise sales.",

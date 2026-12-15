@@ -19,6 +19,7 @@ struct ScriptedOwner {
     int type = -1;
     Id business = kNoId;
     int bankTry = 0;
+    bool adsDone = false;
 
     void act(World& w) {
         if (type < 0) return;
@@ -44,7 +45,7 @@ struct ScriptedOwner {
                 CommandResult r = w.launchBusiness(business);
                 std::printf("  [owner] %s\n", r.message.c_str());
             } else if (w.applications.empty()) {
-                const Money ask = c.total() + toCents(30000);
+                const Money ask = c.total() + std::min(toCents(30000), toCents(w.data.types[static_cast<size_t>(b->type)].startupCost * 0.3));
                 CommandResult r = w.applyForLoan(bankTry % static_cast<int>(w.data.banks.size()), business, ask, 84, false);
                 std::printf("  [owner] %s\n", r.message.c_str());
                 ++bankTry;
@@ -54,9 +55,18 @@ struct ScriptedOwner {
         const int coreRole = w.data.roleIndex(w.data.types[static_cast<size_t>(b->type)].staffRole);
         int crew = 0;
         for (Id pid : b->staff) if (w.people[static_cast<size_t>(pid)].role == coreRole) ++crew;
-        if (crew < 3 && b->candidates.empty()) {
+        // A sensible owner: enough people to cover the hours, not a crowd; a self-serve place needs one.
+        const BusinessTypeDef& tdef = w.data.types[static_cast<size_t>(b->type)];
+        const int want = tdef.selfServe ? 1 : std::max(2, tdef.minStaff + 1);
+        if (b->state == BizState::Open && !adsDone) {
+            // A month of flyers to announce the opening.
+            const CommandResult r = w.startAdCampaign(business, 0, 40.0, 30);
+            std::printf("  [owner] %s\n", r.message.c_str());
+            adsDone = true;
+        }
+        if (crew < want && b->candidates.empty()) {
             w.postJob(business);
-        } else if (crew < 3) {
+        } else if (crew < want) {
             // Hire the candidate with the best visible skill.
             Id pick = kNoId;
             for (Id pid : b->candidates) {
@@ -139,13 +149,44 @@ int main(int argc, char** argv) {
             const Business& b = w.businesses[static_cast<size_t>(owner.business)];
             if (!b.history.empty() && b.history.back().day == simulated) {
                 const DayStats& st = b.history.back();
-                std::printf("  you: %s sales %s, %.0f served, %.0f lost to queues, %.0f units short, profit %s, cash %s\n",
-                            bizStateName(b.state), formatMoney(st.revenue).c_str(), st.served, st.lostCapacity, st.lostStockUnits,
-                            formatMoney(st.profit).c_str(), formatMoney(b.ledger.cash()).c_str());
+                double aw = 0, rep = 0;
+                for (size_t s = 0; s < data.segments.size(); ++s) { aw += b.awareness[s]; rep += b.reputation[s]; }
+                aw /= static_cast<double>(data.segments.size());
+                rep /= static_cast<double>(data.segments.size());
+                std::printf("  you: %s sales %s, %.0f served (demand %.1f), %.0f lost, profit %s, cash %s, aware %.2f rep %.2f q %.2f svc %.2f staff %zu\n",
+                            bizStateName(b.state), formatMoney(st.revenue).c_str(), st.served, st.demand, st.lostCapacity,
+                            formatMoney(st.profit).c_str(), formatMoney(b.ledger.cash()).c_str(), aw, rep, w.storeQuality(b), b.service, b.staff.size());
             } else {
                 std::printf("  you: %s, cash %s\n", bizStateName(b.state), formatMoney(b.ledger.cash()).c_str());
             }
         }
+    }
+    if (owner.business != kNoId) {
+        const Business& b = w.businesses[static_cast<size_t>(owner.business)];
+        const Statement st = w.statement(b, w.today() - 30, w.today() - 1);
+        std::printf("\nYour last 30 days: revenue %s, cost of sales %s, people %s, selling %s, admin %s, depreciation %s, interest %s, operating %s\n",
+                    formatMoneyShort(st.revenue).c_str(), formatMoneyShort(st.costOfSales).c_str(), formatMoneyShort(st.people).c_str(),
+                    formatMoneyShort(st.selling).c_str(), formatMoneyShort(st.admin).c_str(), formatMoneyShort(st.depreciation).c_str(),
+                    formatMoneyShort(st.interest).c_str(), formatMoneyShort(st.operating).c_str());
+        for (const JournalEntry& e : b.ledger.journal()) {
+            if (e.day < w.today() - 130) continue;
+            Money cash = 0;
+            for (const JournalLine& l : e.lines) if (l.account == Account::Cash) cash += l.amount;
+            if (cash < -30000) std::printf("    %s %s %s\n", isoDay(e.day).c_str(), e.memo.c_str(), formatMoney(cash).c_str());
+        }
+    }
+    if (owner.type >= 0) {
+        double aw = 0, rep = 0, q = 0, served = 0;
+        int n = 0;
+        for (const Business& b : w.businesses) {
+            if (b.playerOwned || b.type != owner.type || b.state != BizState::Open || b.history.empty()) continue;
+            for (size_t s = 0; s < data.segments.size(); ++s) { aw += b.awareness[s]; rep += b.reputation[s]; }
+            q += w.storeQuality(b);
+            served += b.history.back().served;
+            ++n;
+        }
+        const double ns = static_cast<double>(data.segments.size());
+        if (n > 0) std::printf("AI %s: aware %.2f rep %.2f quality %.2f served %.1f (%d open)\n", data.types[static_cast<size_t>(owner.type)].id.c_str(), aw / n / ns, rep / n / ns, q / n, served / n, n);
     }
     std::printf("\nAI averages over the run (per business):\n");
     for (size_t t = 0; t < data.types.size(); ++t) {

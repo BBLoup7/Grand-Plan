@@ -587,7 +587,7 @@ CommandResult World::startBusiness(int type, Id spaceId, int kitTier, const std:
     b.type = type;
     b.playerOwned = true;
     b.acceptsCards = false;      // a card terminal is a choice, and it costs money
-    b.cashMode = CashByOwner;
+    b.cashMode = CashByStaff;   // whoever closes takes the day's cash to the bank; change it on the overview
     b.state = BizState::Planning;
     b.space = spaceId;
     b.district = s.district;
