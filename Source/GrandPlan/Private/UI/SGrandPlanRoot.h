@@ -21,6 +21,8 @@ enum class EGrandPlanScreen : uint8
 	Finance,
 	Banking,
 	Marketing,
+	Growth,
+	Deals,
 	Market,
 	Directory,
 	Economy,
@@ -75,6 +77,15 @@ private:
 	TSharedRef<SWidget> BuildDirectory();
 	TSharedRef<SWidget> BuildEconomy();
 	TSharedRef<SWidget> BuildScoutReport(const gp::Business& B, const gp::ScoutReport& Report) const;
+	// Management (SGrandPlanManageScreens.cpp)
+	TSharedRef<SWidget> BuildCashPanel(const gp::Business& B);
+	TSharedRef<SWidget> BuildBillsCard(const gp::Business& B);
+	TSharedRef<SWidget> BuildCostsCard(const gp::Statement& St);
+	TSharedRef<SWidget> BuildStaffManagePanel(const gp::Business& B);
+	TSharedRef<SWidget> BuildStaffDevelopPanel(const gp::Business& B);
+	TSharedRef<SWidget> BuildDemographicsPanel(const gp::Business& B);
+	TSharedRef<SWidget> BuildGrowth();
+	TSharedRef<SWidget> BuildDeals();
 	// People (SGrandPlanPeopleScreens.cpp)
 	TSharedRef<SWidget> BuildPersonFile();
 	TSharedRef<SWidget> BuildTermsEditor(const FString& Prefix, const gp::JobTerms& Defaults);

@@ -25,3 +25,13 @@ cleaning,Cleaning service,Personal and consumer services,A,SPR,TRADES,MOVING,400
 landscaping,Landscaping company,Construction and trades,B,LAWN,TRADES,MOVING,600000,90000,90,3000,industrial,landscaper,business_licence;pesticide_applicator,2.0,500,7,10,10,7,18,2,1.0,1,0,I
 catering,Catering company,Food and hospitality,C,SUM,FOOD,PIZZA,700000,150000,70,1800,restaurant,cook,business_licence;food_service,5.5,400,21,8,15,9,19,2,1.4,1,0,C;M;I
 printshop,Print and copy shop,Business services,B,FLAT,OFFICE,PRINT,450000,150000,35,1600,retail,print_tech,business_licence,4.0,250,10,8,5,8,19,1,1.2,1,0,C;M;I
+roastery,Coffee roastery,Food and beverage,C,FLAT,RETAIL,CAFE,900000,250000,18,3000,industrial,roaster,business_licence;food_service,5.0,400,21,4,2,8,17,1,0.6,1,0,C;I
+brewery,Brewery taproom,Food and beverage,C,SUM,BAR,BAR,1200000,600000,35,5000,industrial,brewer,business_licence;liquor;food_service,8.0,700,45,4,1,14,23,2,1.1,1,0,C;M;I
+icecream,Ice cream parlour,Food and beverage,C,SUM,CAFE,SWEET,350000,150000,30,1000,restaurant,clerk,business_licence;food_service,6.0,220,14,8,0.5,12,22,1,0.7,1,0,C;M
+daycare,Childcare centre,Education and childcare,B,FLAT,OFFICE,DAYCARE,900000,200000,140,4000,retail,childcare,business_licence;childcare_licence,4.0,900,30,6,5,7,18,2,0.5,1,0,C;M
+vet,Veterinary clinic,Health care,B,FLAT,OFFICE,OFFICE,1500000,450000,160,3000,retail,veterinarian,business_licence;veterinary,4.5,900,30,6,20,8,18,1,0.4,1,0,C;M
+yoga,Yoga and pilates studio,Personal and consumer services,B,FIT,FITNESS,GYM,300000,90000,45,1800,retail,instructor,business_licence,4.0,250,10,8,1,6,21,1,1.1,1,0,C;M
+phonerepair,Phone and computer repair,Personal and consumer services,B,FLAT,RETAIL,STORE,350000,60000,25,800,retail,repair_tech,business_licence,3.5,200,7,8,30,10,19,1,0.5,1,0,C;M
+butcher,Butcher shop,Retail and commerce,C,FLAT,RETAIL,BAKERY,900000,220000,45,1800,restaurant,butcher,business_licence;food_service,7.0,300,21,6,2,9,19,1,0.6,1,0,C;M
+bikeshop,Bicycle shop,Retail and commerce,B,SPR,RETAIL,STORE,700000,200000,25,2500,retail,bike_mech,business_licence,3.0,260,14,6,6,10,19,1,1.2,1,0,C;M
+accounting,Bookkeeping and tax practice,Business services,A,TAX,OFFICE,OFFICE,500000,40000,60,1200,retail,accountant,business_licence,2.5,300,5,8,45,9,18,1,0.4,1,0,C;M

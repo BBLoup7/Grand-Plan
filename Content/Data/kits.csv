@@ -75,3 +75,33 @@ catering,3,Full commissary and two vans,160000,0.85,4
 printshop,1,Used copiers,45000,0.35,2
 printshop,2,Production printer and cutter,90000,0.60,3
 printshop,3,Wide-format and finishing line,150000,0.85,4
+roastery,1,Used 5 kg roaster,40000,0.35,2
+roastery,2,15 kg roaster and packing line,95000,0.60,3
+roastery,3,30 kg roaster with afterburner,180000,0.85,4
+brewery,1,7-barrel used brewhouse,180000,0.35,3
+brewery,2,10-barrel brewhouse and taproom,320000,0.60,4
+brewery,3,15-barrel system and canning line,550000,0.85,6
+icecream,1,Basic dipping cabinet,30000,0.35,3
+icecream,2,Batch freezer and display,65000,0.60,4
+icecream,3,Artisan lab and parlour fit-out,110000,0.85,6
+daycare,1,Basic rooms,45000,0.35,3
+daycare,2,Standard classrooms and playground,90000,0.60,4
+daycare,3,Montessori fit-out,160000,0.85,5
+vet,1,Two exam rooms,120000,0.35,2
+vet,2,Exam rooms and surgery,260000,0.60,3
+vet,3,Full hospital with imaging,450000,0.85,4
+yoga,1,Mats and sound system,15000,0.35,3
+yoga,2,Heated studio,45000,0.60,4
+yoga,3,Reformer studio,90000,0.85,5
+phonerepair,1,Bench and tools,12000,0.35,2
+phonerepair,2,Micro-soldering station,30000,0.60,3
+phonerepair,3,Clean room and data lab,60000,0.85,4
+butcher,1,Used cases and saws,50000,0.35,2
+butcher,2,Dry-age cabinet and cases,95000,0.60,3
+butcher,3,Whole-animal shop with smoker,160000,0.85,4
+bikeshop,1,Workstand and tools,25000,0.35,2
+bikeshop,2,Two-stand workshop and showroom,55000,0.60,3
+bikeshop,3,Fitting studio and service bay,95000,0.85,4
+accounting,1,Desks and software,8000,0.35,2
+accounting,2,Offices and tax suite,20000,0.60,3
+accounting,3,Client lounge and partner offices,45000,0.85,4

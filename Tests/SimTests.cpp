@@ -165,6 +165,7 @@ void testSaveLoadRoundTrip() {
     World a = newWorld(5);
     const int salon = a.data.typeIndex("salon");
     CommandResult r = a.startBusiness(salon, firstVacant(a, salon), 2, "Test Salon");
+    if (!r.ok) std::printf("    %s\n", r.message.c_str());
     CHECK(r.ok);
     for (int i = 0; i < 10; ++i) a.runMidnight();
     const std::vector<std::uint8_t> bytes = a.saveToBytes();

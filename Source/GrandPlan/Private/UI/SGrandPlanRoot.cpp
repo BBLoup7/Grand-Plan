@@ -77,7 +77,8 @@ namespace GPRoot
 		TArray<FNavSection> Sections = {
 			{TEXT("Today"), {{EGrandPlanScreen::Briefing, TEXT("Morning briefing")}, {EGrandPlanScreen::Inbox, TEXT("Inbox")}, {EGrandPlanScreen::News, TEXT("News feed")}}},
 			{TEXT("My businesses"), {{EGrandPlanScreen::Business, TEXT("Overview")}, {EGrandPlanScreen::Products, TEXT("Products and stock")},
-				{EGrandPlanScreen::Staff, TEXT("Staff")}, {EGrandPlanScreen::Finance, TEXT("Finance")}, {EGrandPlanScreen::Marketing, TEXT("Marketing")}}},
+				{EGrandPlanScreen::Staff, TEXT("Staff")}, {EGrandPlanScreen::Finance, TEXT("Finance")}, {EGrandPlanScreen::Marketing, TEXT("Marketing")},
+				{EGrandPlanScreen::Growth, TEXT("Growth and tools")}, {EGrandPlanScreen::Deals, TEXT("Deals")}}},
 			{TEXT("The city"), {{EGrandPlanScreen::Market, TEXT("Industries")}, {EGrandPlanScreen::Directory, TEXT("Business directory")},
 				{EGrandPlanScreen::Economy, TEXT("Economy")}, {EGrandPlanScreen::City, TEXT("City map")}}},
 			{TEXT("You"), {{EGrandPlanScreen::Banking, TEXT("Banking and money")}}},
@@ -102,6 +103,8 @@ namespace GPRoot
 		case EGrandPlanScreen::Staff: return TEXT("ui_people");
 		case EGrandPlanScreen::Finance: return TEXT("ui_chart");
 		case EGrandPlanScreen::Marketing: return TEXT("ui_megaphone");
+		case EGrandPlanScreen::Growth: return TEXT("ui_trend");
+		case EGrandPlanScreen::Deals: return TEXT("ui_coin");
 		case EGrandPlanScreen::Market: return TEXT("ui_factory");
 		case EGrandPlanScreen::Directory: return TEXT("ui_list");
 		case EGrandPlanScreen::Economy: return TEXT("ui_globe");
@@ -637,7 +640,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMenu()
 				{
 					SelectedBusiness = Bid;
 					if (Screen != EGrandPlanScreen::Products && Screen != EGrandPlanScreen::Staff && Screen != EGrandPlanScreen::Finance &&
-						Screen != EGrandPlanScreen::Marketing)
+						Screen != EGrandPlanScreen::Marketing && Screen != EGrandPlanScreen::Growth && Screen != EGrandPlanScreen::Deals)
 					{
 						Screen = EGrandPlanScreen::Business;
 					}
@@ -764,6 +767,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildScreen()
 	case EGrandPlanScreen::Finance: return BuildFinance();
 	case EGrandPlanScreen::Banking: return BuildBanking();
 	case EGrandPlanScreen::Marketing: return BuildMarketing();
+	case EGrandPlanScreen::Growth: return BuildGrowth();
+	case EGrandPlanScreen::Deals: return BuildDeals();
 	case EGrandPlanScreen::Market: return BuildMarket();
 	case EGrandPlanScreen::Directory: return BuildDirectory();
 	case EGrandPlanScreen::Economy: return BuildEconomy();
@@ -1361,6 +1366,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	{
 		Add(Box, BuildAssetsPanel(*B), 10.f);
 	}
+	Add(Box, BuildCashPanel(*B), 10.f);
 
 	// The books worksheet, when open.
 	if (B->books.open)
@@ -1840,6 +1846,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 	}
 	// The row is wide (seven shift days plus actions): scroll sideways rather than clip "Let go".
 	Add(Box, Panel(SNew(SScrollBox).Orientation(Orient_Horizontal) + SScrollBox::Slot()[Team], TEXT("Team"), TEXT("type shifts as 9-17, or - for a day off")), 10.f);
+	Add(Box, BuildStaffManagePanel(*B), 10.f);
+	Add(Box, BuildStaffDevelopPanel(*B), 10.f);
 
 	// Candidates
 	TSharedRef<SVerticalBox> CandBox = Column();
@@ -1911,7 +1919,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 	};
 
 	// Panels the player can reorder.
-	const FString DefaultOrder = TEXT("kpi,budget,pnl,forecast,balance,charts,ledger");
+	const FString DefaultOrder = TEXT("kpi,bills,budget,pnl,costs,forecast,balance,charts,ledger");
 	if (!Inputs.Contains(TEXT("fin_order")))
 	{
 		Inputs.Add(TEXT("fin_order"), DefaultOrder);
@@ -1921,6 +1929,14 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 	if (!Order.Contains(TEXT("budget")))
 	{
 		Order.Insert(TEXT("budget"), FMath::Min(1, Order.Num()));
+	}
+	if (!Order.Contains(TEXT("bills")))
+	{
+		Order.Insert(TEXT("bills"), FMath::Min(1, Order.Num()));
+	}
+	if (!Order.Contains(TEXT("costs")))
+	{
+		Order.Insert(TEXT("costs"), FMath::Min(4, Order.Num()));
 	}
 	auto Mover = [this, Order](int32 Index, int32 Dir)
 	{
@@ -1954,6 +1970,18 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 				Fc.runwayDays > 0 ? GPStyle::Bad : GPStyle::Good));
 			Tiles.Add(Tile(TEXT("Break-even sales"), MS(Fc.breakEvenDaily) + TEXT("/day"), TEXT("covers every cost")));
 			Add(Content, TileRow(Tiles), 0.f);
+		}
+		else if (Id == TEXT("bills"))
+		{
+			Title = TEXT("Bills calendar");
+			Hint = TEXT("what is due over the next five weeks");
+			Add(Content, BuildBillsCard(*B), 0.f);
+		}
+		else if (Id == TEXT("costs"))
+		{
+			Title = TEXT("Where the money goes");
+			Hint = TEXT("last 30 days, grouped the way an accountant would");
+			Add(Content, BuildCostsCard(Now), 0.f);
 		}
 		else if (Id == TEXT("budget"))
 		{
@@ -2094,7 +2122,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 			Title = TEXT("Balance sheet");
 			Hint = TEXT("today");
 			const gp::Ledger& Lg = B->ledger;
-			const gp::Money CashV = Lg.balance(gp::Account::Cash);
+			const gp::Money CashV = Lg.balance(gp::Account::Cash) + Lg.balance(gp::Account::CashOnHand);
 			const gp::Money Inv = Lg.balance(gp::Account::Inventory);
 			const gp::Money Rec = Lg.balance(gp::Account::Receivables);
 			const gp::Money Equip = Lg.balance(gp::Account::Equipment) - Lg.balance(gp::Account::AccumulatedDepreciation);
@@ -2110,7 +2138,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildFinance()
 			const gp::Money Retained = Lg.lifetimeProfit();
 			TSharedRef<SGridPanel> G = SNew(SGridPanel).FillColumn(0, 1.f).FillColumn(3, 1.f);
 			struct FBs { const TCHAR* Name; gp::Money V; int32 Style; };
-			const FBs Left[] = {{TEXT("Cash"), CashV, 0}, {TEXT("Inventory"), Inv, 0}, {TEXT("Dues to collect"), Rec, 0}, {TEXT("Current assets"), Current, 1},
+			const FBs Left[] = {{TEXT("Cash, bank and till"), CashV, 0}, {TEXT("Inventory"), Inv, 0}, {TEXT("Dues to collect"), Rec, 0}, {TEXT("Current assets"), Current, 1},
 				{TEXT("Equipment, net"), Equip, 0}, {TEXT("Deposits"), Dep, 0}, {TEXT("Total assets"), Assets, 2}};
 			const FBs Right[] = {{TEXT("Wages owed"), WagesOwed, 0}, {TEXT("Taxes owed"), TaxOwed, 0}, {TEXT("Current liabilities"), CurLiab, 1},
 				{TEXT("Loans"), Loans, 0}, {TEXT("Total liabilities"), Liab, 1}, {TEXT("Owner money paid in"), PaidIn, 0}, {TEXT("Profit kept"), Retained, 0},
@@ -2682,17 +2710,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarketing()
 	Add(Box, BuildBusinessPicker());
 	Add(Box, Heading(TEXT("Marketing"), S(B->name)), 4.f);
 
-	TSharedRef<SGridPanel> Seg = SNew(SGridPanel);
-	HeaderCell(Seg, 0, TEXT("Segment"));
-	HeaderCell(Seg, 1, TEXT("Know you"));
-	HeaderCell(Seg, 2, TEXT("Reputation"));
-	for (int32 Si = 0; Si < static_cast<int32>(D.segments.size()); ++Si)
-	{
-		Cell(Seg, 0, Si + 1, Text(S(D.segments[static_cast<size_t>(Si)].name)));
-		Cell(Seg, 1, Si + 1, Text(Pct(B->awareness[static_cast<size_t>(Si)])));
-		Cell(Seg, 2, Si + 1, Text(Pct(B->reputation[static_cast<size_t>(Si)])));
-	}
-	Add(Box, Panel(Seg, TEXT("Customer segments"), TEXT("awareness and reputation by segment")), 10.f);
+	Add(Box, BuildDemographicsPanel(*B), 10.f);
 
 	const gp::BusinessTypeDef& MType = D.types[static_cast<size_t>(B->type)];
 	Add(Box, HintPara(FString::Printf(TEXT("Your customers: %.0f%% aged 18-34, %.0f%% 35-54, %.0f%% 55+; %.0f%% men, %.0f%% women. Ads that reach other people work less."),
