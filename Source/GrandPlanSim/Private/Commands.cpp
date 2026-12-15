@@ -1277,7 +1277,8 @@ CommandResult World::setWage(Id employee, double wage) {
 CommandResult World::workShift(Id id, int startH, int endH) {
     Business* b = findBusiness(id);
     if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
-    if (b->state != BizState::Open && b->state != BizState::Setup) return CommandResult::fail("The business is not open yet.");
+    if (b->state == BizState::Setup) return CommandResult::fail(b->name + " is still being fitted out; it opens on " + isoDay(b->readyDay) + " if its permits are in.");
+    if (b->state != BizState::Open) return CommandResult::fail("The business is not open yet.");
     if (startH < 0 || endH > 24 || endH <= startH) return CommandResult::fail("Invalid shift.");
     for (const Business& other : businesses) {
         if (other.playerOwned && other.id != id && other.ownerShiftStart >= 0) return CommandResult::fail("You are already working a shift elsewhere today.");

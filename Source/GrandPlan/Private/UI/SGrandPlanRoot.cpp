@@ -1163,6 +1163,17 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	AddRow(Header, Button(TEXT("+ Plan another business"), [this]() { SelectedBusiness = -2; bNeedsRebuild = true; }), 0.f);
 	Add(Box, Header, 0.f);
 
+	if (B->state == gp::BizState::Setup)
+	{
+		// Make the state impossible to miss: nothing runs until the doors open.
+		const bool bPermits = W->permitValid(*B, B->readyDay);
+		Add(Box, Panel(Column()
+			+ SVerticalBox::Slot().AutoHeight()[Text(FString::Printf(TEXT("SETTING UP: opens %s"), *S(gp::isoDay(FMath::Max(B->readyDay, W->today() + 1)))), 16, true, ColWarn)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))[Text(bPermits
+				? FString(TEXT("The kit is being installed. You can hire and plan shifts now; nobody works, sells or gets paid until opening day."))
+				: FString(TEXT("Waiting on permits: it cannot open until every required permit is in.")), 11, false, ColText)]), 10.f);
+	}
+
 	TSharedRef<SHorizontalBox> Title = HBox();
 	AddRow(Title, Heading(S(B->name), FString::Printf(TEXT("%s in %s"), *S(Type.name), *S(D.districts[static_cast<size_t>(B->district)].name))), 14.f);
 	const FLinearColor StateColor = B->state == gp::BizState::Open ? GPStyle::Good : (B->state == gp::BizState::Bankrupt ? GPStyle::Bad : GPStyle::Warn);

@@ -416,7 +416,8 @@ private:
         // Wages accrue for scheduled hours; cash goes out every other Friday.
         Money wages = 0;
         const bool strike = b.strikeUntil >= today;
-        for (Id pid : b.staff) {
+        // Nobody works (or is paid for shifts) until the doors open.
+        for (Id pid : b.state == BizState::Open ? b.staff : std::vector<Id>{}) {
             const Employee& e = world.people[static_cast<size_t>(pid)];
             int hours = e.shifts[static_cast<size_t>(weekday)].hours();
             if (e.role == assistantRole) hours = weekday < 5 ? 8 : 0;
