@@ -40,3 +40,4 @@ buy_asset,Buy or lease a vehicle or big equipment,60,1
 service_asset,Book a service for a vehicle or machine,30,1
 walk_spot,Walk the block around a space,120,1
 market_study,Commission a market study,30,1
+bank_run,Take the till to the bank,45,1

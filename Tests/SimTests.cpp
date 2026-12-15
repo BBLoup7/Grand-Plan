@@ -482,6 +482,44 @@ void testCityEvents() {
     CHECK(w.eventBusinessMult(3, w.data.typeIndex("cafe"), w.today()) == 1.0);
 }
 
+void testCashHandling() {
+    World w = newWorld(43);
+    const int cafe = w.data.typeIndex("cafe");
+    Id id = kNoId;
+    for (const Business& ob : w.businesses) {
+        if (ob.type == cafe && ob.state == BizState::Open) id = ob.id;
+    }
+    CHECK(id != kNoId);
+    Business& b = w.businesses[static_cast<size_t>(id)];
+    b.playerOwned = true;
+    b.acceptsCards = false;
+    b.cashMode = CashByOwner;
+    b.ledger.post(w.today(), "test cash", {{Account::Cash, toCents(50000)}, {Account::OwnerEquity, -toCents(50000)}});
+    for (int i = 0; i < 3; ++i) w.runMidnight();
+    const Money till = w.businesses[static_cast<size_t>(id)].ledger.raw(Account::CashOnHand);
+    CHECK(till > 0 || w.businesses[static_cast<size_t>(id)].tillLostTotal > 0);
+    if (till > 0) {
+        const Money bank = w.businesses[static_cast<size_t>(id)].ledger.cash();
+        CHECK(w.bankRun(id).ok);
+        CHECK(w.businesses[static_cast<size_t>(id)].ledger.raw(Account::CashOnHand) == 0);
+        CHECK(w.businesses[static_cast<size_t>(id)].ledger.cash() == bank + till);
+    }
+    CHECK(!w.bankRun(id).ok); // empty now
+    const Money beforeTerminal = w.businesses[static_cast<size_t>(id)].ledger.cash();
+    CHECK(w.setCardTerminal(id, true).ok);
+    CHECK(w.businesses[static_cast<size_t>(id)].ledger.cash() < beforeTerminal);
+    CHECK(!w.setCardTerminal(id, true).ok);
+    CHECK(w.setCashMode(id, CashByGuards).ok);
+    for (int i = 0; i < 10; ++i) w.runMidnight();
+    CHECK(w.businesses[static_cast<size_t>(id)].lastDeposit > 0);
+    const std::vector<UpcomingBill> bills = w.upcomingBills(w.businesses[static_cast<size_t>(id)], 40);
+    CHECK(!bills.empty());
+    bool hasRent = false;
+    for (const UpcomingBill& ub : bills) hasRent = hasRent || ub.kind == "rent";
+    CHECK(hasRent);
+    CHECK(allBooksBalance(w));
+}
+
 void testAssetsAndSpots() {
     World w = newWorld(41);
     const int moving = w.data.typeIndex("moving");
@@ -969,6 +1007,7 @@ int main() {
         {"budgets", testBudgets},
         {"city events", testCityEvents},
         {"assets and spots", testAssetsAndSpots},
+        {"cash handling", testCashHandling},
         {"city plan", testCityPlan},
         {"media feed", testMediaFeed},
         {"finance views", testFinanceViews},

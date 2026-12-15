@@ -19,6 +19,7 @@ enum class Account : int {
     Deposits,
     Investments,             // the player's stakes in their businesses
     Receivables,             // earned but not yet collected (monthly dues, invoices)
+    CashOnHand,              // notes and coins in the till, not yet in the bank
     // Liabilities (credit balances)
     LoansPayable,
     WagesPayable,

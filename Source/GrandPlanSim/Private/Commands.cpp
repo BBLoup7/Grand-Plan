@@ -574,6 +574,8 @@ CommandResult World::startBusiness(int type, Id spaceId, int kitTier, const std:
     b.id = static_cast<Id>(businesses.size());
     b.type = type;
     b.playerOwned = true;
+    b.acceptsCards = false;      // a card terminal is a choice, and it costs money
+    b.cashMode = CashByOwner;
     b.state = BizState::Planning;
     b.space = spaceId;
     b.district = s.district;
@@ -1496,7 +1498,7 @@ const char* bookCategoryName(int category) {
 namespace {
 int bookCategoryFor(Account a) {
     switch (a) {
-        case Account::Revenue: case Account::Receivables: case Account::SalesTaxPayable: return BookSales;
+        case Account::Revenue: case Account::Receivables: case Account::SalesTaxPayable: case Account::CashOnHand: return BookSales;
         case Account::Inventory: case Account::CostOfGoods: case Account::Spoilage: return BookSupplies;
         case Account::Wages: case Account::WagesPayable: return BookWages;
         case Account::Rent: case Account::Deposits: return BookRent;

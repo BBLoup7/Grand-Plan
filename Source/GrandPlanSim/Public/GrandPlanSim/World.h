@@ -160,6 +160,17 @@ struct AssetState {
     int breakdowns = 0;
 };
 
+// Who takes the till's cash to the bank.
+enum CashMode : int { CashByOwner = 0, CashByStaff = 1, CashByGuards = 2 };
+
+// A bill coming up, for the bills calendar.
+struct UpcomingBill {
+    Day day = 0;
+    std::string what;
+    Money amount = 0;
+    std::string kind;   // rent, insurance, loan, tax, payroll, service
+};
+
 // How a big purchase is paid for.
 enum class AssetPay : std::int8_t { Cash = 0, Loan = 1, Lease = 2 };
 
@@ -615,6 +626,10 @@ struct Business {
     std::vector<AdCampaign> ads;
     std::vector<FixtureState> fixtures;  // signs, displays, accessibility
     std::vector<AssetState> assets;      // vehicles and big equipment
+    bool acceptsCards = true;    // a card terminal; without one, card-only customers walk away
+    std::int8_t cashMode = 1;    // CashMode: who takes the till to the bank
+    Day lastDeposit = 0;
+    Money tillLostTotal = 0;     // stolen or missing, all time
     double kitCondition = 1.0;   // equipment and decor wear: 1 new, 0 worn out
     Day renovatedDay = -1000;
     bool wearWarned = false;
@@ -809,6 +824,11 @@ public:
     bool budgetBlocks(const Business& b, int category, Money amount) const;
     void noteBudgetSpend(Business& b, int category, Money amount);
     void rollBudgetMonth(Business& b);
+    // Payments and cash: card terminals, deposits and the risk of a full till.
+    CommandResult setCardTerminal(Id business, bool on);
+    CommandResult setCashMode(Id business, int mode);
+    CommandResult bankRun(Id business);                 // the owner takes the till to the bank
+    std::vector<UpcomingBill> upcomingBills(const Business& b, int days) const;
     // Big purchases: vehicles and major equipment.
     std::vector<int> assetsFor(int type) const;
     AssetQuote quoteAsset(Id business, int asset, bool used, AssetPay pay) const;

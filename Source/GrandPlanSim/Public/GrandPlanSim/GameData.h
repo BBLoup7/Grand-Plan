@@ -249,6 +249,10 @@ struct Economy {
     double wordOfMouth = 0.006;
     double reputationSpeed = 0.03;
     double camPerSqftYear = 6.0;
+    double cardTerminalSetup = 399;   // buying a card terminal
+    double cardTerminalMonthly = 39;  // its monthly service
+    double cashOnlyLoss = 0.25;       // share of card-paying customers who leave a cash-only business
+    double armoredMonthly = 220;      // twice-weekly armored cash pickup
     double accountingServiceWeekly = 125;
     double lateBooksFee = 75;
     int candidatesPerPosting = 4;

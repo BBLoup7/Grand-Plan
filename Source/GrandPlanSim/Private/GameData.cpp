@@ -111,6 +111,10 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         else if (k == "payroll_load") e.payrollLoad = v;
         else if (k == "card_share") e.cardShare = v;
         else if (k == "card_fee") e.cardFee = v;
+        else if (k == "card_terminal_setup") e.cardTerminalSetup = v;
+        else if (k == "card_terminal_monthly") e.cardTerminalMonthly = v;
+        else if (k == "cash_only_loss") e.cashOnlyLoss = v;
+        else if (k == "armored_monthly") e.armoredMonthly = v;
         else if (k == "budget_minutes") e.budgetMinutes = static_cast<int>(v);
         else if (k == "logit_k") e.logitK = v;
         else if (k == "outside_score") e.outsideScore = v;

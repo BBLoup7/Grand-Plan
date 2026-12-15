@@ -26,3 +26,7 @@ accounting_service_weekly,125
 late_books_fee,75
 candidates_per_posting,4
 daily_noise,0.10
+card_terminal_setup,399
+card_terminal_monthly,39
+cash_only_loss,0.25
+armored_monthly,220
