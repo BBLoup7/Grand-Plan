@@ -167,6 +167,13 @@ CommandResult World::askQuestion(Id candidate, int qi) {
     if (e->asked & bit) return CommandResult::fail("You already asked that.");
     const InterviewQuestion& q = data.interviewQuestions[static_cast<size_t>(qi)];
     if (player.minutesLeft < q.minutes) return CommandResult::fail("Not enough time left today.");
+    if (e->interviewDay != day) {
+        // A fresh slot each day they come in, a bit shorter each time.
+        e->interviewLeft = e->interviewDay < 0 ? e->interviewLeft : std::max(15, e->interviewLeft - 10);
+        e->interviewDay = day;
+    }
+    if (e->interviewLeft < q.minutes) return CommandResult::fail(e->name + " has to go. Ask more another day, if they are still looking.");
+    e->interviewLeft -= q.minutes;
     player.minutesLeft -= q.minutes;
     e->asked |= bit;
     Rng rng(mixSeed(seed, static_cast<std::uint64_t>(candidate) * 104729u, static_cast<std::uint64_t>(qi) + 17u));
@@ -331,54 +338,135 @@ CommandResult World::makeOffer(Id id, Id candidate, const JobTerms& offerIn) {
     }
     CommandResult r;
     if (!spendTime("negotiate", false, r)) return r;
-    const double score = offerScore(*e, o);
-    if (score >= 0.0) {
-        employ(*b, *e, o);
-        e->lastAnswer = "Accepted.";
-        r.message = e->name + " accepted and joins " + b->name + " at " + dollarsPerHour(e->wage) + ".";
+    Rng rng(mixSeed(seed, static_cast<std::uint64_t>(candidate) * 7919u, static_cast<std::uint64_t>(day) * 31u + static_cast<std::uint64_t>(e->goodwill * 1000.0)));
+    // Below their floor nothing else matters: perks do not pay rent.
+    if (o.wage < e->floorWage) {
+        e->goodwill -= o.wage < e->floorWage * 0.8 ? 0.4 : 0.2;
+        e->lastScore = -9;
+        if (e->goodwill <= 0) {
+            e->candidateFor = kNoId;
+            b->candidates.erase(std::remove(b->candidates.begin(), b->candidates.end(), e->id), b->candidates.end());
+            e->lastAnswer = "Walked away.";
+            r.message = e->name + " is insulted by the pay and leaves.";
+            return r;
+        }
+        static const char* kNo[] = {"\"I can't live on that. Not with any perks.\"", "\"That's not a serious number.\"", "\"No. The pay has to come up first.\""};
+        e->lastAnswer = kNo[rng.rangeInt(0, 2)];
+        r.message = e->name + ": " + e->lastAnswer;
         return r;
     }
-    e->patience -= score < -0.6 ? 2 : 1;
-    if (e->patience <= 0) {
+    // Stubborn people barely value perks: they want their number.
+    JobTerms valued = o;
+    const double perkWeight = 1.0 - 0.7 * e->stubborn;
+    const double plain = offerScore(*e, [&] { JobTerms t = minimumTerms(id); t.wage = o.wage; t.maxHoursWeek = o.maxHoursWeek; return t; }());
+    const double full = offerScore(*e, valued);
+    const double score = plain + (full - plain) * perkWeight;
+    // People who like to deal will close a little under their ask once you have moved toward them.
+    const double give = (1.0 - e->stubborn) * 0.25 * (e->lastScore > -9 && score > e->lastScore ? 1.0 : 0.4);
+    if (score >= -give) {
+        employ(*b, *e, o);
+        e->lastAnswer = "Accepted.";
+        r.message = e->name + " shakes on it and joins " + b->name + " at " + dollarsPerHour(e->wage) + ".";
+        return r;
+    }
+    // Haggling wears on them, less when you keep moving their way.
+    const bool better = e->lastScore > -9 && score > e->lastScore + 0.05;
+    e->goodwill -= (score < -0.8 ? 0.3 : 0.15) * (0.6 + 0.8 * e->stubborn) - (better ? 0.08 : 0.0);
+    e->lastScore = score;
+    if (e->goodwill <= 0) {
         e->candidateFor = kNoId;
         b->candidates.erase(std::remove(b->candidates.begin(), b->candidates.end(), e->id), b->candidates.end());
         e->lastAnswer = "Walked away.";
-        r.message = e->name + " turned the offer down and took another job.";
+        r.message = e->name + " has had enough haggling and takes another job.";
         return r;
     }
-    // A counter-offer: what single change would get them there?
-    std::string ask;
-    if (score > -0.6) {
-        int best = -1;
-        double bestGap = 0;
-        for (int w = 0; w < kWantCount; ++w) {
-            double gap = e->wants[static_cast<size_t>(w)];
-            if (w == WantRetirement && o.retirementMatch >= 0.04) gap = 0;
-            if (w == WantInsurance && o.healthInsurance) gap = 0;
-            if (w == WantBonus && o.bonusPct >= 0.08) gap = 0;
-            if (w == WantProfitShare && o.profitShare >= 0.03) gap = 0;
-            if (w == WantOvertime && o.overtimeMult >= 2.0) gap = 0;
-            if (w == WantTimeOff && o.paidDaysOff >= 15) gap = 0;
-            if (w == WantSchedule && o.fixedSchedule && o.weekendsOff) gap = 0;
-            if (gap > bestGap) {
-                bestGap = gap;
-                best = w;
-            }
-        }
-        if (best <= WantPay) {
-            // Each 1.0 of score is worth a quarter of their expected wage; close the gap from this offer.
-            const double needed = std::ceil((o.wage - e->expectedWage * score / 4.0) * 4.0) / 4.0;
-            ask = "would sign at " + dollarsPerHour(needed) + ".";
-        } else {
-            e->wantsKnown |= (1u << best);
-            ask = std::string("would sign if you add ") + wantName(best) + ".";
-        }
+    // A vague counter: you never hear the exact number.
+    std::string say;
+    if (score > -0.3) say = better ? "\"We're close. A little more and we have a deal.\"" : "\"Close, but not there yet.\"";
+    else if (score > -0.8) say = e->stubborn > 0.6 ? "\"I told you what I need. The pay isn't there.\"" : "\"Some way to go. Pay, or something I care about.\"";
+    else say = "\"We're far apart.\"";
+    if (e->goodwill < 0.25) say += " They look at the door.";
+    e->lastAnswer = say;
+    r.message = e->name + ": " + say;
+    return r;
+}
+
+void World::openCandidacy(Employee& e, Id business, Rng& rng) {
+    e.candidateFor = business;
+    e.lastAnswer.clear();
+    e.stubborn = clampValue(1.0 - e.trait[TraitFlexibility] + rng.range(-0.25, 0.25), 0.05, 0.95);
+    e.floorWage = std::max(data.economy.minWage, std::round(e.expectedWage * rng.range(0.86, 0.97) * 4.0) / 4.0);
+    e.goodwill = rng.range(0.55, 0.95);
+    e.lastScore = -9;
+    e.interviewLeft = 30 + 15 * rng.rangeInt(0, 2);
+    e.interviewDay = -1;
+    e.wantsAsked = false;
+    // Good people go fast.
+    e.candidateUntil = day + (e.skill > 0.65 ? rng.rangeInt(3, 6) : rng.rangeInt(5, 12));
+}
+
+CommandResult World::askWhatTheyWant(Id candidate) {
+    Employee* e = findEmployee(candidate);
+    if (!e || e->candidateFor == kNoId || e->employer != kNoId) return CommandResult::fail("That person is not a candidate.");
+    if (e->wantsAsked) return CommandResult::fail("You already asked; they told you what they will tell you.");
+    if (player.minutesLeft < 10) return CommandResult::fail("Not enough time left today.");
+    player.minutesLeft -= 10;
+    e->wantsAsked = true;
+    Rng rng(mixSeed(seed, static_cast<std::uint64_t>(candidate) * 337u, 0xA5Au));
+    int top = WantRetirement;
+    for (int w = WantRetirement; w < kWantCount; ++w) if (e->wants[static_cast<size_t>(w)] > e->wants[static_cast<size_t>(top)]) top = w;
+    e->wantsKnown |= (1u << top);
+    // Stubborn people name a firm number (a bit above what they would take); dealers give a range.
+    std::string money;
+    if (e->stubborn > 0.6) {
+        money = "\"I need " + dollarsPerHour(std::ceil(e->expectedWage * rng.range(1.02, 1.1) * 4.0) / 4.0) + ". That's not negotiable.\"";
     } else {
-        const double needed = std::ceil((o.wage - e->expectedWage * score / 4.0) * 4.0) / 4.0;
-        ask = "is far apart: they would need around " + dollarsPerHour(needed) + " on these terms.";
+        const double lo = std::floor(e->expectedWage * rng.range(0.9, 1.0) * 4.0) / 4.0;
+        const double hi = std::ceil(e->expectedWage * rng.range(1.08, 1.2) * 4.0) / 4.0;
+        money = "\"Somewhere between " + dollarsPerHour(lo) + " and " + dollarsPerHour(hi) + ", depending on the package.\"";
     }
-    e->lastAnswer = "Counter: " + ask;
-    r.message = e->name + " " + ask + " (" + std::to_string(e->patience) + (e->patience == 1 ? " round" : " rounds") + " of patience left)";
+    const std::string perk = std::string("\"What I'd really like: ") + wantName(top) + ".\"";
+    e->notes.push_back("Asked what they want: " + money + " " + perk);
+    CommandResult r;
+    r.ok = true;
+    r.message = e->name + ": " + money + " " + perk;
+    return r;
+}
+
+CommandResult World::offerPromotion(Id employee, int rank, const JobTerms& termsIn) {
+    Employee* e = findEmployee(employee);
+    if (!e) return CommandResult::fail("Unknown person.");
+    Business* b = findBusiness(e->employer);
+    if (!b || !b->playerOwned) return CommandResult::fail("That person does not work for you.");
+    if (rank <= e->rank || rank > 2) return CommandResult::fail("Pick a higher position.");
+    if (rank == 2) {
+        for (Id pid : b->staff) {
+            if (pid != employee && people[static_cast<size_t>(pid)].rank == 2) return CommandResult::fail(b->name + " already has a manager.");
+        }
+    }
+    if (termsIn.wage < data.economy.minWage) return CommandResult::fail("Below the minimum wage.");
+    CommandResult r;
+    if (!spendTime("negotiate", false, r)) return r;
+    // A bigger job means a bigger ask: they judge the new contract against what the role is worth to them.
+    Employee judge = *e;
+    judge.expectedWage = std::max(e->wage, e->expectedWage) * (rank == 2 ? 1.22 : 1.1);
+    const double score = offerScore(judge, termsIn) * (1.0 - 0.3 * e->stubborn) + 0.1 * (e->ambition >= rank ? 1.0 : 0.0);
+    if (score >= -0.1) {
+        e->terms = termsIn;
+        e->wage = std::round(termsIn.wage * 100.0) / 100.0;
+        e->terms.wage = e->wage;
+        e->expectedWage = std::max(e->expectedWage, e->wage);
+        e->rank = static_cast<std::int8_t>(rank);
+        e->pendingRank = -1;
+        e->morale = std::min(1.0, e->morale + (e->ambition >= rank ? 0.18 : 0.06));
+        e->loyalty = std::min(1.0, e->loyalty + 0.08);
+        e->lastAsk = day;
+        r.message = e->name + " signs the new contract and is now " + rankName(rank) + " at " + dollarsPerHour(e->wage) + ".";
+        return r;
+    }
+    e->pendingRank = static_cast<std::int8_t>(rank);
+    e->morale = std::max(0.0, e->morale - 0.04);
+    r.message = e->name + (score > -0.5 ? ": \"I'd love the job, but the package has to match it.\"" : ": \"For that much more work? No.\"");
     return r;
 }
 
@@ -680,6 +768,12 @@ CommandResult World::promote(Id employee, int rank) {
         for (Id pid : b->staff) {
             if (pid != employee && people[static_cast<size_t>(pid)].rank == 2) return CommandResult::fail(b->name + " already has a manager.");
         }
+    }
+    if (rank > e->rank) {
+        // A promotion is a whole new contract: see offerPromotion.
+        JobTerms t = e->terms;
+        t.wage = std::round(e->wage * (rank == 2 ? 1.25 : 1.12) * 4.0) / 4.0;
+        return offerPromotion(employee, rank, t);
     }
     CommandResult r;
     if (!spendTime("set_wage", false, r)) return r;

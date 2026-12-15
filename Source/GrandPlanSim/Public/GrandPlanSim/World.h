@@ -332,7 +332,17 @@ struct Employee {
     bool backgroundChecked = false;
     Day backgroundReady = -1;                     // the check comes back on this day
     bool redFlag = false;                         // a past problem a background check would find
-    int patience = 3;                             // negotiation rounds left before they walk away
+    int patience = 3;                             // unused since the haggle (goodwill replaced it)
+    // ---- Haggling (round 5) ----------------------------------------------------------------
+    double floorWage = 15;                        // below this no package will do: rent has to be paid
+    double stubborn = 0.5;                        // 1: stuck on their numbers; 0: will trade pay for perks
+    double goodwill = 0.7;                        // how much haggling they will put up with; 0 = they walk
+    double lastScore = -9;                        // how close the previous offer came
+    int interviewLeft = 45;                       // minutes they can give you today for questions
+    Day interviewDay = -1;
+    Day candidateUntil = -1;                      // they take another job after this day
+    bool wantsAsked = false;                      // you asked what they are after
+    std::int8_t pendingRank = -1;                 // a promotion waiting on a new contract
     std::string lastAnswer;                       // their reply to the latest offer
     JobTerms terms;                               // current contract (wage mirrors terms.wage)
     Day lastAsk = -100;                           // last time they asked for better terms
@@ -755,6 +765,8 @@ struct Business {
     bool accountingService = false;
     bool booksByHand = false;    // the owner sorts and reconciles the books on a worksheet
     BookWorksheet books;
+    std::vector<Id> tempOffers;          // temp profiles sent over, valid today only
+    Day tempOffersDay = -1;
     std::vector<BookGroup> bookGroups;   // the owner's chart of groups
     std::vector<BookItem> booked;        // sorted lines, newest last (last ~600 kept)
     int cleanBooksWeeks = 0;     // filings in a row with no errors
@@ -952,6 +964,9 @@ public:
     CommandResult startTraining(Id employee, int course, bool viaAssistant = false);
     CommandResult hireTemp(Id business, int role, int days, bool seasonal, bool viaAssistant = false);
     CommandResult keepTemp(Id employee);
+    // The agency (or the seasonal pool) sends profiles to choose from: rate, hours, experience, what the agency says.
+    CommandResult requestTemps(Id business, int role, bool seasonal, bool viaAssistant = false);
+    CommandResult hireTempProfile(Id business, Id person, int days);
     bool isSupportRole(int role) const;              // bookkeeper, HR, operations manager
     int supportRoleMinStaff(int role) const;         // staff needed before the job makes sense
     bool hasSupport(const Business& b, const std::string& roleId) const;
@@ -1036,6 +1051,9 @@ public:
     CommandResult checkReferences(Id candidate);
     CommandResult backgroundCheck(Id candidate);
     CommandResult makeOffer(Id business, Id candidate, const JobTerms& offer);
+    CommandResult askWhatTheyWant(Id candidate);                       // they say what matters and roughly what they need
+    void openCandidacy(Employee& e, Id business, Rng& rng);            // sets the hidden haggle values and the deadline
+    CommandResult offerPromotion(Id employee, int rank, const JobTerms& terms); // promotion = a whole new contract
     CommandResult changeTerms(Id employee, const JobTerms& terms);
     CommandResult workShiftAs(Id business, int startHour, int endHour, int role);
     CommandResult promote(Id employee, int rank);

@@ -1014,6 +1014,22 @@ void testHiringAndPeople() {
     low.wage = std::max(w.data.economy.minWage, other.expectedWage * 0.8);
     r = w.makeOffer(id, applicants[1], low);
     CHECK(r.ok && other.employer == kNoId);
+    // Nobody takes a dollar an hour, whatever the perks.
+    {
+        JobTerms silly = w.suggestedOffer(other, id);
+        silly.wage = w.data.economy.minWage;
+        silly.paidDaysOff = 30;
+        silly.healthInsurance = true;
+        if (other.floorWage > silly.wage && other.employer == kNoId && other.candidateFor == id) {
+            w.player.minutesLeft = 960;
+            w.makeOffer(id, applicants[1], silly);
+            CHECK(other.employer == kNoId);
+        }
+        CHECK(other.candidateUntil > w.day);
+    }
+    w.player.minutesLeft = 960;
+    CHECK(w.askWhatTheyWant(applicants[2]).ok);
+    CHECK(!w.askWhatTheyWant(applicants[2]).ok);
     JobTerms good = w.suggestedOffer(e, id);
     good.wage = e.expectedWage * 1.12;
     good.healthInsurance = true;

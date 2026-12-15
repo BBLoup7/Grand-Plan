@@ -952,7 +952,7 @@ private:
             if (!b.playerOwned) continue;
             for (Id pid : b.candidates) {
                 Employee& e = world.people[static_cast<size_t>(pid)];
-                if (e.employer == kNoId && e.candidateFor == b.id && rng.chance(0.25)) e.candidateFor = kNoId; // found other work
+                if (e.employer == kNoId && e.candidateFor == b.id && e.candidateUntil >= 0 && today > e.candidateUntil) e.candidateFor = kNoId; // took another job
             }
             b.candidates.erase(std::remove_if(b.candidates.begin(), b.candidates.end(),
                                               [&](Id pid) { return world.people[static_cast<size_t>(pid)].candidateFor != b.id; }),
@@ -965,16 +965,14 @@ private:
             for (Employee& e : world.people) {
                 if (found >= d.economy.candidatesPerPosting / 2) break;
                 if (e.active && e.employer == kNoId && e.candidateFor == kNoId && e.role == post.role && rng.chance(0.3)) {
-                    e.candidateFor = b->id;
-                    e.patience = 2 + static_cast<int>(std::round(e.trait[TraitFlexibility] * 2.0));
-                    e.lastAnswer.clear();
+                    world.openCandidacy(e, b->id, rng);
                     b->candidates.push_back(e.id);
                     ++found;
                 }
             }
             while (found < d.economy.candidatesPerPosting) {
                 const Id pid = world.generatePerson(rng, post.role, 0.0);
-                world.people[static_cast<size_t>(pid)].candidateFor = b->id;
+                world.openCandidacy(world.people[static_cast<size_t>(pid)], b->id, rng);
                 b->candidates.push_back(pid);
                 ++found;
             }

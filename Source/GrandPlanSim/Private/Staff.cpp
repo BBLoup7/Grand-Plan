@@ -248,6 +248,66 @@ CommandResult World::hireTemp(Id business, int role, int days, bool seasonal, bo
     return r;
 }
 
+CommandResult World::requestTemps(Id business, int role, bool seasonal, bool viaAssistant) {
+    Business* b = findBusiness(business);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (role < 0) role = data.roleIndex(data.types[static_cast<size_t>(b->type)].staffRole);
+    if (role < 0 || role >= static_cast<int>(data.roles.size())) return CommandResult::fail("Unknown role.");
+    CommandResult r;
+    if (!spendTime("hire_temp", viaAssistant, r)) return r;
+    for (const Id old : b->tempOffers) {
+        Employee& o = people[static_cast<size_t>(old)];
+        if (o.employer == kNoId) o.active = false;   // back to the agency
+    }
+    b->tempOffers.clear();
+    Rng rng(mixSeed(seed, static_cast<std::uint64_t>(day), 0x7E3100u + people.size()));
+    for (int i = 0; i < 3; ++i) {
+        const Id pid = generatePerson(rng, role, seasonal ? -0.05 : -0.1);
+        Employee& e = people[static_cast<size_t>(pid)];
+        e.temp = true;
+        e.seasonal = seasonal;
+        e.candidateFor = kNoId;
+        e.terms = minimumTerms(business);
+        e.terms.wage = std::max(e.terms.wage, std::round(e.expectedWage * (1.0 + (seasonal ? data.economy.seasonalMarkup : data.economy.tempMarkup)) * 4.0) / 4.0);
+        e.terms.maxHoursWeek = 20 + 5 * rng.rangeInt(0, 4);
+        if (!seasonal) {
+            // The agency screens and rates its people: the skill range you see is narrower, not exact.
+            e.backgroundChecked = true;
+            e.redFlag = false;
+            e.shownLo = clampValue(e.skill - rng.range(0.08, 0.18), 0.0, 1.0);
+            e.shownHi = clampValue(e.skill + rng.range(0.08, 0.18), 0.0, 1.0);
+            const double rel = e.trait[TraitReliability] + rng.range(-0.1, 0.1);
+            e.notes.push_back(rel > 0.7 ? "Agency: \"always on time\"" : (rel > 0.5 ? "Agency: \"solid\"" : "Agency: \"a few late starts\""));
+        } else {
+            e.notes.push_back("Seasonal pool: no screening, take them as they come.");
+        }
+        b->tempOffers.push_back(pid);
+    }
+    b->tempOffersDay = day;
+    r.message = std::string(seasonal ? "Three seasonal profiles" : "Three agency profiles") + " to choose from, today only.";
+    return r;
+}
+
+CommandResult World::hireTempProfile(Id business, Id person, int days) {
+    Business* b = findBusiness(business);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (b->tempOffersDay != day || std::find(b->tempOffers.begin(), b->tempOffers.end(), person) == b->tempOffers.end())
+        return CommandResult::fail("That profile is gone. Ask the agency again.");
+    Employee& e = people[static_cast<size_t>(person)];
+    if (e.seasonal && (days < 30 || days > 120)) return CommandResult::fail("Seasonal contracts run 30 to 120 days.");
+    if (!e.seasonal && (days < 1 || days > 30)) return CommandResult::fail("Agency temps are booked for 1 to 30 days.");
+    e.tempUntil = day + days;
+    const JobTerms terms = e.terms;
+    employ(*b, e, terms);
+    e.loyalty = 0.05;
+    b->tempOffers.erase(std::remove(b->tempOffers.begin(), b->tempOffers.end(), person), b->tempOffers.end());
+    CommandResult r;
+    r.ok = true;
+    r.message = e.name + " starts tomorrow, through " + isoDay(e.tempUntil) + ", at " + dollarsPerHour(e.wage) + ", up to " +
+                std::to_string(terms.maxHoursWeek) + " h a week.";
+    return r;
+}
+
 CommandResult World::keepTemp(Id employee) {
     Employee* e = findEmployee(employee);
     if (!e || !e->temp) return CommandResult::fail("Not a temp.");

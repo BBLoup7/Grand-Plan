@@ -1928,12 +1928,14 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 	// Team
 	TSharedRef<SGridPanel> Team = SNew(SGridPanel);
 	const TCHAR* Headers[] = {TEXT("Name"), TEXT("Role"), TEXT("Skill"), TEXT("Wage $/h"), TEXT(""), TEXT("Morale"), TEXT("Fatigue"), TEXT("Loyalty"),
-		TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun"), TEXT(""), TEXT("")};
+		TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun"), TEXT("Hours/wk"), TEXT(""), TEXT("")};
 	for (int32 C = 0; C < static_cast<int32>(UE_ARRAY_COUNT(Headers)); ++C)
 	{
 		HeaderCell(Team, C, Headers[C]);
 	}
 	int32 Row = 0;
+	double TeamHours = 0.0;
+	double TeamWeekly = 0.0;
 	for (const gp::Id Pid : B->staff)
 	{
 		const gp::Employee& E = W->people[static_cast<size_t>(Pid)];
@@ -1966,9 +1968,16 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 				Cell(Team, 8 + Wd, Row, Input(Key, ShiftText(E.shifts[static_cast<size_t>(Wd)]), 56.f));
 			}
 		}
+		{
+			const double Hours = E.role == AssistantRole ? 40.0 : W->weeklyHours(E);
+			const int32 MaxH = E.terms.maxHoursWeek;
+			Cell(Team, 15, Row, Text(FString::Printf(TEXT("%.0f h / %d"), Hours, MaxH), 10, Hours > MaxH, Hours > MaxH ? ColBad : (Hours > 40.0 ? ColWarn : ColText)));
+			TeamHours += Hours;
+			TeamWeekly += Hours * E.wage + FMath::Max(0.0, Hours - 40.0) * E.wage * (E.terms.overtimeMult - 1.0);
+		}
 		if (E.role != AssistantRole)
 		{
-			Cell(Team, 15, Row, Button(TEXT("Save"), [this, Pid, ShiftKeys]()
+			Cell(Team, 16, Row, Button(TEXT("Save"), [this, Pid, ShiftKeys]()
 			{
 				gp::World* Wn = Sim();
 				const gp::Employee* Person = Wn->findEmployee(Pid);
@@ -2002,14 +2011,15 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 				}
 			}));
 		}
-		Cell(Team, 16, Row, Button(TEXT("Let go ") + TimeCost("fire"), [this, Pid]() { Run(Sim()->fire(Pid)); }));
+		Cell(Team, 17, Row, Button(TEXT("Let go ") + TimeCost("fire"), [this, Pid]() { Run(Sim()->fire(Pid)); }));
 	}
 	if (Row == 0)
 	{
 		Cell(Team, 0, 1, Text(TEXT("Nobody yet."), 11, false, ColDim));
 	}
 	// The row is wide (seven shift days plus actions): scroll sideways rather than clip "Let go".
-	Add(Box, Panel(SNew(SScrollBox).Orientation(Orient_Horizontal) + SScrollBox::Slot()[Team], TEXT("Team"), TEXT("type shifts as 9-17, or - for a day off")), 10.f);
+	Add(Box, Panel(SNew(SScrollBox).Orientation(Orient_Horizontal) + SScrollBox::Slot()[Team], TEXT("Team"),
+		FString::Printf(TEXT("%.0f hours a week scheduled, about %s in wages; hours past each contract's max show red"), TeamHours, *MS(gp::toCents(TeamWeekly)))), 10.f);
 	Add(Box, BuildStaffManagePanel(*B), 10.f);
 	Add(Box, BuildStaffDevelopPanel(*B), 10.f);
 

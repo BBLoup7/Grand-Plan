@@ -189,9 +189,14 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 		}
 		Add(Know, TextLabel(TEXT("Ambition: ") + (E->ambitionKnown ? AmbitionText(E->ambition) : FString(TEXT("unknown"))), 10, false,
 			E->ambitionKnown ? GPStyle::Text : GPStyle::Faint), 10.f);
-		Add(Know, TextLabel(bCandidate ? (E->wageKnown ? FString::Printf(TEXT("Needs at least $%.2f/h"), E->expectedWage)
-													 : FString::Printf(TEXT("Asks about $%.2f/h"), E->expectedWage))
-										 : FString::Printf(TEXT("Paid $%.2f/h; the market would pay them about $%.2f/h"), E->wage, E->expectedWage), 10), 4.f);
+		Add(Know, TextLabel(bCandidate ? (E->wantsAsked ? FString(TEXT("Pay: see what they told you (notes)")) : FString(TEXT("Pay: ask them, or find out by offering")))
+										 : FString::Printf(TEXT("Paid $%.2f/h; the market would pay them about $%.2f/h"), E->wage, E->expectedWage), 10, false, bCandidate ? GPStyle::Faint : GPStyle::Text), 4.f);
+		if (bCandidate && bAvailable)
+		{
+			const int32 Left = E->candidateUntil - W->today();
+			Add(Know, TextLabel(Left <= 2 ? FString(TEXT("They have other interviews: they could take another job any day."))
+										  : FString(TEXT("Still looking, for now.")), 10, false, Left <= 2 ? GPStyle::Warn : GPStyle::Muted), 4.f);
+		}
 		FString Wants;
 		for (int32 Wt = 1; Wt < gp::kWantCount; ++Wt)
 		{
@@ -238,6 +243,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 		AddRow(ChecksRow, Btn(TEXT("Background check $60 ") + TimeCost("background_check"), [this, Pid]() { Run(Sim()->backgroundCheck(Pid)); },
 			GPStyle::EButton::Secondary, !E->backgroundChecked && E->backgroundReady < 0));
 		Add(Ask, ChecksRow, 0.f);
+		Add(Ask, Btn(TEXT("Ask what they're after (10 min)"), [this, Pid]() { Run(Sim()->askWhatTheyWant(Pid)); }, GPStyle::EButton::Secondary, !E->wantsAsked), 6.f);
+		const int32 MinutesLeft = E->interviewDay == W->today() || E->interviewDay < 0 ? E->interviewLeft : FMath::Max(15, E->interviewLeft - 10);
+		Add(Ask, TextLabel(FString::Printf(TEXT("They can give you about %d more minutes today."), MinutesLeft), 10, false, MinutesLeft < 15 ? GPStyle::Warn : GPStyle::Muted), 6.f);
 		FString LastTopic;
 		for (int32 Q = 0; Q < static_cast<int32>(D.interviewQuestions.size()) && Q < 64; ++Q)
 		{
@@ -258,13 +266,20 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 			];
 			Add(Ask, Row, 3.f);
 		}
-		AddFill(Cols, Card(Ask, TEXT("Interview"), TEXT("each question costs minutes of your day")), 16.f);
+		AddFill(Cols, Card(Ask, TEXT("Interview"), TEXT("pick your questions: there is not time for all of them")), 16.f);
 	}
 
 	// Right: the offer or the contract.
 	{
 		const FString Prefix = FString::Printf(TEXT("terms_%d_"), Pid);
-		gp::JobTerms Defaults = bCandidate ? W->suggestedOffer(*E, BizId) : E->terms;
+		gp::JobTerms Defaults = E->terms;
+		if (bCandidate)
+		{
+			// Everything starts at zero: you build the offer yourself.
+			Defaults = gp::JobTerms();
+			Defaults.wage = 0.0;
+			Defaults.maxHoursWeek = 0;
+		}
 		if (!bCandidate)
 		{
 			Defaults.wage = E->wage;
@@ -284,16 +299,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 			}
 			if (bAvailable)
 			{
-				Add(Offer, HintPara(FString::Printf(TEXT("Patience: %d more round%s before they walk away."), E->patience, E->patience == 1 ? TEXT("") : TEXT("s"))), 4.f);
-			}
-			// A read of their face as you lay out the terms: coarse, never the exact number.
-			if (bAvailable)
-			{
-				const double Score = W->offerScore(*E, ReadTerms(Prefix, Defaults));
-				const FString Read = Score >= 0.05 ? TEXT("They look pleased: likely a yes.")
-					: (Score >= -0.02 ? TEXT("They are thinking it over: close.")
-						: (Score >= -0.35 ? TEXT("They frown slightly: not there yet.") : TEXT("They look disappointed: far apart.")));
-				Add(Offer, Para(Read + TEXT(" (click Preview after editing)"), Score >= -0.02 ? GPStyle::Good : GPStyle::Warn, 10), 4.f);
+				const FString Mood = E->goodwill > 0.6 ? TEXT("Relaxed: happy to talk terms.") : (E->goodwill > 0.3 ? TEXT("Getting tired of the back and forth.") : TEXT("Glancing at the door."));
+				Add(Offer, Para(Mood, E->goodwill > 0.3 ? GPStyle::Muted : GPStyle::Bad, 10), 4.f);
+				Add(Offer, HintPara(TEXT("Some people are stuck on their number; others trade pay for perks. Nobody takes a wage they cannot live on.")), 4.f);
 			}
 			TSharedRef<SHorizontalBox> Buttons = HBox();
 			AddRow(Buttons, Btn(TEXT("Make the offer ") + TimeCost("negotiate"), [this, BizId, Pid, Prefix, Defaults]()
@@ -306,7 +314,6 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 					PersonFile = gp::kNoId; // hired: close the file
 				}
 			}, GPStyle::EButton::Primary, bAvailable));
-			AddRow(Buttons, Btn(TEXT("Preview"), [this]() { bNeedsRebuild = true; }, GPStyle::EButton::Ghost));
 			AddRow(Buttons, Btn(TEXT("Reset"), [this, Prefix]()
 			{
 				TArray<FString> Keys;
@@ -333,11 +340,12 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 			for (int32 Rk = 0; Rk <= 2; ++Rk)
 			{
 				if (Rk == E->rank) continue;
-				AddRow(Ranks, Btn((Rk > E->rank ? TEXT("Promote to ") : TEXT("Move back to ")) + S(gp::rankName(Rk)), [this, Pid, Rk]() { Run(Sim()->promote(Pid, Rk)); },
+				AddRow(Ranks, Btn((Rk > E->rank ? TEXT("Offer ") : TEXT("Move back to ")) + S(gp::rankName(Rk)) + (Rk > E->rank ? TEXT(" with the terms above") : TEXT("")),
+					[this, Pid, Rk, Prefix, Defaults]() { Run(Rk > Sim()->findEmployee(Pid)->rank ? Sim()->offerPromotion(Pid, Rk, ReadTerms(Prefix, Defaults)) : Sim()->promote(Pid, Rk)); },
 					Rk > E->rank ? GPStyle::EButton::Secondary : GPStyle::EButton::Ghost));
 			}
 			Add(Offer, Ranks, 6.f);
-			Add(Offer, HintPara(TEXT("Shift leads speed up everyone on their shift (+10% pay). A manager rebuilds the schedule every week (+20% pay). Ambitious people want to move up; holding them back costs morale.")), 4.f);
+			Add(Offer, HintPara(TEXT("A promotion is a new contract: set the terms above, then offer the position. They expect more for more responsibility. Ambitious people want to move up; holding them back costs morale.")), 4.f);
 			AddFill(Cols, Card(Offer, TEXT("Contract"), TEXT("their current terms")), 0.f);
 		}
 	}

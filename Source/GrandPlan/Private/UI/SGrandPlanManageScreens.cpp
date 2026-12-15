@@ -332,17 +332,42 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaffDevelopPanel(const gp::Business& B
 	TSharedRef<SVerticalBox> Extra = Column();
 	const int32 Core = D.roleIndex(D.types[static_cast<size_t>(B.type)].staffRole);
 	Add(Extra, Caption(TEXT("Short-term help")), 0.f);
-	struct FTemp { int32 Days; bool bSeasonal; const TCHAR* Name; };
-	const FTemp Temps[] = {{1, false, TEXT("Temp, 1 day")}, {7, false, TEXT("Temp, 1 week")}, {30, false, TEXT("Temp, 30 days")}, {60, true, TEXT("Seasonal, 60 days")}, {90, true, TEXT("Seasonal, 90 days")}};
-	TSharedRef<SWrapBox> TempRow = SNew(SWrapBox).UseAllottedSize(true);
-	for (const FTemp& T : Temps)
 	{
-		const int32 Days = T.Days;
-		const bool bSeas = T.bSeasonal;
-		TempRow->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(T.Name, [this, BizId, Core, Days, bSeas]() { Run(Sim()->hireTemp(BizId, Core, Days, bSeas, bUseAssistant)); })];
+		TSharedRef<SHorizontalBox> Ask = HBox();
+		AddRow(Ask, Btn(TEXT("Ask the agency for profiles"), [this, BizId, Core]() { Run(Sim()->requestTemps(BizId, Core, false, bUseAssistant)); }, GPStyle::EButton::Secondary), 6.f);
+		AddRow(Ask, Btn(TEXT("Ask the seasonal pool"), [this, BizId, Core]() { Run(Sim()->requestTemps(BizId, Core, true, bUseAssistant)); }, GPStyle::EButton::Secondary), 0.f);
+		Add(Extra, Ask, 6.f);
+		if (B.tempOffersDay == W->today())
+		{
+			for (const gp::Id Tp : B.tempOffers)
+			{
+				const gp::Employee& T = W->people[static_cast<size_t>(Tp)];
+				TSharedRef<SVerticalBox> CardBox = Column();
+				TSharedRef<SHorizontalBox> Top = HBox();
+				AddFill(Top, Text(S(T.name), 12, true, FLinearColor::White));
+				AddRow(Top, Text(FString::Printf(TEXT("$%.2f/h"), T.terms.wage), 12, true, MText), 0.f);
+				Add(CardBox, Top, 0.f);
+				Add(CardBox, Text(FString::Printf(TEXT("Skill %.0f-%.0f, up to %d h a week, %s"), T.shownLo * 100.0, T.shownHi * 100.0, T.terms.maxHoursWeek,
+					T.seasonal ? TEXT("seasonal: unscreened") : TEXT("agency: screened")), 10, false, MDim), 2.f);
+				if (!T.notes.empty())
+				{
+					Add(CardBox, Text(S(T.notes.back()), 10, false, MText), 2.f);
+				}
+				TSharedRef<SHorizontalBox> Book = HBox();
+				const int32 AgencyDays[] = {1, 7, 30};
+				const int32 SeasonDays[] = {30, 60, 90};
+				for (int32 Di = 0; Di < 3; ++Di)
+				{
+					const int32 Dd = T.seasonal ? SeasonDays[Di] : AgencyDays[Di];
+					AddRow(Book, Btn(FString::Printf(TEXT("%d day%s"), Dd, Dd == 1 ? TEXT("") : TEXT("s")), [this, BizId, Tp, Dd]() { Run(Sim()->hireTempProfile(BizId, Tp, Dd)); },
+						GPStyle::EButton::Chip), 4.f);
+				}
+				Add(CardBox, Book, 4.f);
+				Add(Extra, Panel(CardBox), 4.f);
+			}
+		}
 	}
-	Add(Extra, TempRow, 6.f);
-	Add(Extra, Text(FString::Printf(TEXT("Agency temps cost about %.0f%% more an hour and are screened; seasonal hires cost %.0f%% more and are not."),
+	Add(Extra, Text(FString::Printf(TEXT("Agency temps cost about %.0f%% more an hour and are screened; seasonal hires cost %.0f%% more and are not. Profiles are good for today only."),
 		D.economy.tempMarkup * 100.0, D.economy.seasonalMarkup * 100.0), 10, false, MDim), 2.f);
 	Add(Extra, Caption(TEXT("Office jobs for a bigger team")), 16.f);
 	const char* Support[] = {"bookkeeper", "hr", "manager"};
