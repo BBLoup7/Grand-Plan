@@ -3191,8 +3191,24 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 			FitSpaces.Add(static_cast<int32>(Sid));
 		}
 	}
-	const int32 Zoom = Inputs.Contains(TEXT("city_zoom")) ? FCString::Atoi(*Inputs.FindRef(TEXT("city_zoom"))) : 2;
-	const float CellPx = Zoom <= 1 ? 12.f : (Zoom == 2 ? 18.f : 28.f);
+	// Drill down: whole city, then one district, then a lot, then a unit.
+	const int32 NumDistricts = static_cast<int32>(D.districts.size());
+	const int32 SelDistrict = Inputs.Contains(TEXT("city_district")) ? FMath::Clamp(FCString::Atoi(*Inputs.FindRef(TEXT("city_district"))), -1, NumDistricts - 1) : -1;
+	const int32 SelUnit = Inputs.Contains(TEXT("city_unit")) ? FCString::Atoi(*Inputs.FindRef(TEXT("city_unit"))) : -1;
+	const float CellPx = SelDistrict < 0 ? 16.f : 56.f;
+	int32 MinGX = 1 << 20;
+	int32 MinGY = 1 << 20;
+	if (SelDistrict >= 0)
+	{
+		for (const gp::Lot& L : W->lots)
+		{
+			if (L.district == SelDistrict)
+			{
+				MinGX = FMath::Min(MinGX, static_cast<int32>(L.gx));
+				MinGY = FMath::Min(MinGY, static_cast<int32>(L.gy));
+			}
+		}
+	}
 
 	double MaxHomes = 1.0;
 	for (const gp::Lot& L : W->lots)
@@ -3202,10 +3218,14 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 	TArray<FGrandPlanLot> MapLots;
 	for (const gp::Lot& L : W->lots)
 	{
+		if (SelDistrict >= 0 && L.district != SelDistrict)
+		{
+			continue;
+		}
 		FGrandPlanLot Ml;
 		Ml.Id = L.id;
-		Ml.GX = L.gx;
-		Ml.GY = L.gy;
+		Ml.GX = SelDistrict >= 0 ? L.gx - MinGX : L.gx;
+		Ml.GY = SelDistrict >= 0 ? L.gy - MinGY : L.gy;
 		Ml.Zone = static_cast<int32>(L.zone);
 		Ml.Density = static_cast<float>(L.households / MaxHomes);
 		Ml.bMine = L.owner == gp::kPlayerLandlord;
@@ -3234,8 +3254,13 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 		MapLots.Add(Ml);
 	}
 	TArray<FGrandPlanMapDistrict> Names;
-	for (const gp::DistrictDef& Dist : D.districts)
+	for (int32 Di = 0; Di < NumDistricts; ++Di)
 	{
+		const gp::DistrictDef& Dist = D.districts[static_cast<size_t>(Di)];
+		if (SelDistrict >= 0)
+		{
+			continue; // zoomed in: the breadcrumb names the district
+		}
 		FGrandPlanMapDistrict Md;
 		Md.X = static_cast<float>(Dist.x);
 		Md.Y = static_cast<float>(Dist.y);
@@ -3297,21 +3322,44 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 		}
 		Add(Box, Panel(Cards, TEXT("Best places to open"), TEXT("Ranked by expected sales after rent. Every figure is an estimate: walk the block or buy a market study to narrow it, and expect surprises anyway.")), 8.f);
 	}
+	// Breadcrumb: Calder > district > lot > unit.
 	TSharedRef<SHorizontalBox> ZoomRow = HBox();
-	AddRow(ZoomRow, Text(TEXT("Zoom"), 10, false, ColDim), 6.f);
-	for (int32 Z = 1; Z <= 3; ++Z)
+	AddRow(ZoomRow, Btn(TEXT("Calder"), [this]() { Inputs.Remove(TEXT("city_district")); Inputs.Remove(TEXT("city_lot")); Inputs.Remove(TEXT("city_unit")); bNeedsRebuild = true; },
+		SelDistrict < 0 ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost), 4.f);
+	if (SelDistrict >= 0)
 	{
-		AddRow(ZoomRow, Btn(Z == 1 ? TEXT("Whole city") : (Z == 2 ? TEXT("Normal") : TEXT("Close")), [this, Z]() { Inputs.Add(TEXT("city_zoom"), FString::FromInt(Z)); bNeedsRebuild = true; },
-			Z == Zoom ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost), 4.f);
+		AddRow(ZoomRow, Text(TEXT(">"), 11, false, ColDim), 4.f);
+		AddRow(ZoomRow, Btn(S(D.districts[static_cast<size_t>(SelDistrict)].name), [this]() { Inputs.Remove(TEXT("city_lot")); Inputs.Remove(TEXT("city_unit")); bNeedsRebuild = true; },
+			SelLot < 0 ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost), 4.f);
 	}
+	if (SelLot >= 0 && SelLot < static_cast<int32>(W->lots.size()))
+	{
+		AddRow(ZoomRow, Text(TEXT(">"), 11, false, ColDim), 4.f);
+		AddRow(ZoomRow, Text(FString::Printf(TEXT("%s lot"), ANSI_TO_TCHAR(gp::zoneName(W->lots[static_cast<size_t>(SelLot)].zone))), 11, true, FLinearColor::White), 4.f);
+	}
+	AddRow(ZoomRow, Text(SelDistrict < 0 ? FString(TEXT("Click anywhere to zoom into that district.")) : FString(TEXT("Click a lot to see its units.")), 10, false, ColDim), 0.f);
 
 	TSharedRef<SVerticalBox> MapBox = Column();
 	Add(MapBox, ZoomRow, 6.f);
 	Add(MapBox, SNew(SScrollBox).Orientation(Orient_Horizontal)
 		+ SScrollBox::Slot()
 		[
-			SNew(SGrandPlanLotMap).Lots(MapLots).Districts(Names).Cell(CellPx).Columns(W->mapWidth()).Rows(W->mapHeight()).BlockSide(gp::kLotsPerSide)
-			.OnPick([this](int32 LotId) { Inputs.Add(TEXT("city_lot"), FString::FromInt(LotId)); bNeedsRebuild = true; })
+			SNew(SGrandPlanLotMap).Lots(MapLots).Districts(Names).Cell(CellPx)
+			.Columns(SelDistrict >= 0 ? gp::kLotsPerSide : W->mapWidth()).Rows(SelDistrict >= 0 ? gp::kLotsPerSide : W->mapHeight()).BlockSide(gp::kLotsPerSide)
+			.OnPick([this, SelDistrict](int32 LotId)
+			{
+				const gp::World* Wp = Sim();
+				if (SelDistrict < 0 && Wp && LotId >= 0 && LotId < static_cast<int32>(Wp->lots.size()))
+				{
+					Inputs.Add(TEXT("city_district"), FString::FromInt(Wp->lots[static_cast<size_t>(LotId)].district));
+				}
+				else
+				{
+					Inputs.Add(TEXT("city_lot"), FString::FromInt(LotId));
+				}
+				Inputs.Remove(TEXT("city_unit"));
+				bNeedsRebuild = true;
+			})
 		], 8.f);
 	Add(MapBox, Legend, 4.f);
 
@@ -3319,7 +3367,22 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 	TSharedRef<SVerticalBox> Info = Column();
 	if (SelLot < 0 || SelLot >= static_cast<int32>(W->lots.size()))
 	{
-		Add(Info, HintPara(TEXT("Click a lot on the map to see what is there, who owns it, and what you can do with it.")));
+		Add(Info, HintPara(SelDistrict < 0 ? TEXT("Click the map to zoom into a district.") : TEXT("Click a lot to see what is there, who owns it, and what you can do with it.")));
+		if (SelDistrict >= 0)
+		{
+			const gp::DistrictDef& Dz = D.districts[static_cast<size_t>(SelDistrict)];
+			int32 Biz = 0;
+			int32 Vacant = 0;
+			for (const gp::Space& Sp : W->spaces)
+			{
+				if (Sp.district != SelDistrict) continue;
+				Biz += Sp.tenant != gp::kNoId ? 1 : 0;
+				Vacant += Sp.tenant == gp::kNoId && Sp.readyDay <= W->today() ? 1 : 0;
+			}
+			Add(Info, Text(S(Dz.name), 14, true, FLinearColor::White), 8.f);
+			Add(Info, Text(FString::Printf(TEXT("%s residents, %s jobs, rent level x%.1f"), *Num(Dz.residents), *Num(Dz.jobs), Dz.rentMult), 10, false, ColDim), 2.f);
+			Add(Info, Text(FString::Printf(TEXT("%d businesses, %d empty units"), Biz, Vacant), 10, false, ColText), 2.f);
+		}
 	}
 	else
 	{
@@ -3376,13 +3439,20 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCity()
 				Add(Info, BuildRow, 4.f);
 				Add(Info, HintPara(TEXT("Construction takes about 75 days. Buildings may cover 60% of the lot. Property tax is about 1.2% of the value a year.")), 6.f);
 			}
-			// Units
+			// Units: pick one to see everything about it.
 			for (const gp::Id Sid : L.units)
 			{
 				const gp::Space& Sp = W->spaces[static_cast<size_t>(Sid)];
 				TSharedRef<SVerticalBox> Unit = Column();
 				FString Head = FString::Printf(TEXT("%s unit, %s sq ft, $%.2f/sq ft a year"), *S(Sp.kind), *Num(Sp.sqft), Sp.rentPerSqftYear);
-				Add(Unit, Text(Head, 10, true), 2.f);
+				if (static_cast<int32>(Sid) != SelUnit)
+				{
+					const FString Who = Sp.tenant != gp::kNoId ? S(W->businesses[static_cast<size_t>(Sp.tenant)].name) : (Sp.readyDay > W->today() ? FString(TEXT("being built")) : FString(TEXT("vacant")));
+					Add(Info, Btn(Head + TEXT("  -  ") + Who, [this, Sid]() { Inputs.Add(TEXT("city_unit"), FString::FromInt(static_cast<int32>(Sid))); bNeedsRebuild = true; },
+						Sp.tenant == gp::kNoId && Sp.readyDay <= W->today() ? GPStyle::EButton::Secondary : GPStyle::EButton::Ghost), 4.f);
+					continue;
+				}
+				Add(Unit, Text(Head, 11, true, FLinearColor::White), 2.f);
 				if (Sp.readyDay > W->today())
 				{
 					Add(Unit, Text(TEXT("Under construction until ") + S(gp::isoDay(Sp.readyDay)), 10, false, GPStyle::Warn), 2.f);
