@@ -55,6 +55,13 @@ Id firstVacant(const World& w, int type) {
     return free.empty() ? kNoId : free.front();
 }
 
+// Applies for every permit a launched business still needs.
+void applyPermits(World& w, Id business) {
+    const int before = w.player.minutesLeft;
+    for (int slot = 0; slot < static_cast<int>(w.businesses[static_cast<size_t>(business)].permits.size()); ++slot) w.renewPermit(business, slot, false);
+    w.player.minutesLeft = before;
+}
+
 // Gives a planned player business enough cash to launch without going through a bank.
 void fund(World& w, Id business, Money amount) {
     Business& b = w.businesses[static_cast<size_t>(business)];
@@ -221,6 +228,7 @@ void testLaunchStaffAndTrade() {
     const LaunchCost cost = w.launchCost(cafe, w.businesses[static_cast<size_t>(id)].space, 2);
     fund(w, id, cost.total() + toCents(40000));
     r = w.launchBusiness(id);
+    applyPermits(w, id);
     CHECK(r.ok);
     CHECK(w.businesses[static_cast<size_t>(id)].state == BizState::Setup);
 
@@ -855,6 +863,8 @@ void testFastStart() {
     std::printf("    %s\n", r.message.c_str());
     if (w.businesses[static_cast<size_t>(id)].ledger.cash() > before) {
         CHECK(w.launchBusiness(id).ok);
+    applyPermits(w, id);
+        applyPermits(w, id);
         int days = 0;
         while (w.businesses[static_cast<size_t>(id)].state != BizState::Open && days < 10) {
             w.runMidnight();
@@ -960,6 +970,7 @@ void testHiringAndPeople() {
     const Id id = r.createdId;
     fund(w, id, w.launchCost(cafe, w.businesses[static_cast<size_t>(id)].space, 2).total() + toCents(60000));
     CHECK(w.launchBusiness(id).ok);
+    applyPermits(w, id);
     for (int i = 0; i < 30 && w.businesses[static_cast<size_t>(id)].state != BizState::Open; ++i) w.runMidnight();
     CHECK(w.postJob(id).ok);
     w.runMidnight();
@@ -1074,6 +1085,7 @@ void testStaffingTruth() {
     const Id id = r.createdId;
     fund(w, id, w.launchCost(cafe, w.businesses[static_cast<size_t>(id)].space, 2).total() + toCents(40000));
     CHECK(w.launchBusiness(id).ok);
+    applyPermits(w, id);
     for (int i = 0; i < 30 && w.businesses[static_cast<size_t>(id)].state != BizState::Open; ++i) w.runMidnight();
     w.runMidnight();
     const Business& b = w.businesses[static_cast<size_t>(id)];

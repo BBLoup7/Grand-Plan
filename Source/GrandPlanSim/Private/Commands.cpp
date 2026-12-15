@@ -654,15 +654,12 @@ CommandResult World::launchBusiness(Id id) {
         sp.fittedTier = 0;
     }
     b->ledger.post(day, "Insurance (first month)", {{Account::Insurance, cost.insurance}, {Account::Cash, -cost.insurance}});
+    // Permits are listed, not bought: the owner applies for each one (Business overview).
     for (const std::string& pid : t.permits) {
-        const int pi = data.permitIndex(pid);
-        const PermitDef& pd = data.permits[static_cast<size_t>(pi)];
         PermitState ps;
-        ps.permit = pi;
-        ps.pending = true;
-        ps.readyDay = day + pd.waitDays;
+        ps.permit = data.permitIndex(pid);
+        ps.expires = 0;
         b->permits.push_back(ps);
-        b->ledger.post(day, "Permit: " + pd.name, {{Account::Permits, toCents(pd.cost)}, {Account::Cash, -toCents(pd.cost)}});
     }
     for (size_t p = 0; p < b->products.size(); ++p) {
         if (t.products[p].stocked) placeOrder(*b, static_cast<int>(p), b->products[p].orderUpTo);
@@ -671,8 +668,8 @@ CommandResult World::launchBusiness(Id id) {
     b->readyDay = day + fitoutDays(b->type, b->space);
     Day openDay = b->readyDay;
     for (const PermitState& ps : b->permits) openDay = std::max(openDay, ps.readyDay);
-    r.message = "Lease signed and kit ordered. " + b->name + " can open on " + formatDay(openDay) +
-                " if someone is on shift. Hire staff or plan to work shifts yourself.";
+    r.message = "Lease signed and kit ordered; it is ready on " + formatDay(openDay) +
+                ". Apply for the " + std::to_string(b->permits.size()) + " required permits on the overview: it cannot open without them.";
     return r;
 }
 
@@ -1445,11 +1442,16 @@ CommandResult World::renewPermit(Id id, int slot, bool viaAssistant) {
     PermitState& ps = b->permits[static_cast<size_t>(slot)];
     if (ps.pending) return CommandResult::fail("That permit application is already in progress.");
     const PermitDef& pd = data.permits[static_cast<size_t>(ps.permit)];
-    if (ps.expires - day > 60) return CommandResult::fail("Renewals open 60 days before expiry.");
+    const bool first = ps.expires == 0;
+    if (!first && ps.expires - day > 60) return CommandResult::fail("Renewals open 60 days before expiry.");
     CommandResult r;
     if (!spendTime("renew_permit", viaAssistant, r)) return r;
-    payFromBusiness(*b, toCents(pd.cost), Account::Permits, "Permit renewal: " + pd.name);
-    if (ps.expires > day) {
+    payFromBusiness(*b, toCents(pd.cost), Account::Permits, (first ? "Permit: " : "Permit renewal: ") + pd.name);
+    if (first) {
+        ps.pending = true;
+        ps.readyDay = day + std::max(1, pd.waitDays);
+        r.message = "Applied for the " + pd.name + ". The city takes " + std::to_string(std::max(1, pd.waitDays)) + " days; it is valid from " + formatDay(ps.readyDay) + ".";
+    } else if (ps.expires > day) {
         ps.expires += pd.validDays;
         r.message = pd.name + " renewed until " + formatDay(ps.expires) + ".";
     } else {
