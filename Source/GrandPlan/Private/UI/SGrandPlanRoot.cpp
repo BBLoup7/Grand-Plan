@@ -992,16 +992,16 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 		[
 			SNew(SBox).WidthOverride(10.f).HeightOverride(10.f)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(GPStyle::TypeColor(T))]
 		];
-		NameRow->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(S(Def.name), 11, true, FLinearColor::White)];
+		NameRow->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(S(Def.name))).Font(GPStyle::Font(11, true)).ColorAndOpacity(FLinearColor::White).AutoWrapText(true)]; // wraps: the wider game font cut long names
 		NameRow->AddSlot().AutoWidth().VAlign(VAlign_Center)[Pill(FString::Printf(TEXT("%c"), Def.riskTier), /* just the letter: "Risk B" clipped long names */
 			Def.riskTier <= 'B' ? GPStyle::Good : (Def.riskTier == 'C' ? GPStyle::Warn : GPStyle::Bad))];
 		Add(Inner, NameRow, 0.f);
-		Add(Inner, TextLabel(FString::Printf(TEXT("Typical sales %s a year"), *MS(gp::toCents(Def.typicalRevenue))), 10, false, GPStyle::Muted), 6.f);
+		Add(Inner, TextLabel(FString::Printf(TEXT("Typical sales %s/yr"), *MS(gp::toCents(Def.typicalRevenue))), 10, false, GPStyle::Muted), 6.f);
 		Add(Inner, TextLabel(FString::Printf(TEXT("Startup about %s"), *MS(gp::toCents(Def.startupCost))), 10, false, GPStyle::Muted), 2.f);
 		Add(Inner, TextLabel(FString::Printf(TEXT("%d rivals, %s a day each"), Stats.open, *MS(gp::toCents(Stats.avgDailyRevenue))), 10, false, GPStyle::Faint), 2.f);
 		Types->AddSlot().Padding(FMargin(0.f, 0.f, 10.f, 10.f))
 		[
-			SNew(SBox).WidthOverride(230.f)
+			SNew(SBox).WidthOverride(240.f)
 			[
 				SNew(SButton)
 				.ButtonStyle(&GPStyle::Button(bSel ? GPStyle::EButton::ChipActive : GPStyle::EButton::Secondary))
