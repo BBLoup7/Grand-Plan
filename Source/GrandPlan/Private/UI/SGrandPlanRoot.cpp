@@ -747,7 +747,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMainMenu()
 			Cash += W->businesses[static_cast<size_t>(Bid)].ledger.cash();
 		}
 		const int32 Owned = static_cast<int32>(W->playerBusinesses().size());
-		Add(Col, Panel(Column()
+		Add(Col, Panel(SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[TextLabel(FString::Printf(TEXT("Your city: %s"), *S(gp::formatDay(W->today()))), 12, true, FLinearColor::White)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))[TextLabel(Owned == 0 ? FString(TEXT("No business yet."))
 				: FString::Printf(TEXT("%d business%s, %s in cash"), Owned, Owned == 1 ? TEXT("") : TEXT("es"), *MS(Cash)), 11, false, GPStyle::Muted)]), 24.f);
