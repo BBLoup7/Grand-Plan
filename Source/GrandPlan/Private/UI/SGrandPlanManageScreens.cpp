@@ -557,6 +557,24 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDeals()
 	Tiles.Add(Tile(TEXT("Yearly sales"), MS(V.revenue), FString()));
 	Tiles.Add(Tile(TEXT("Debt"), MS(V.debt), TEXT("loans, wages and taxes owed")));
 	Add(Box, TileRow(Tiles), 4.f);
+	{
+		// How the number is built, line by line, and how keen buyers would really be.
+		TSharedRef<SVerticalBox> Bd = Column();
+		for (const gp::Valuation::Line& L : V.lines)
+		{
+			TSharedRef<SHorizontalBox> Row = HBox();
+			Fixed(Row, 240.f, Text(S(L.label), 11, false, MText));
+			Fixed(Row, 120.f, Text(MS(L.amount), 11, true, L.amount < 0 ? GPStyle::Bad : FLinearColor::White));
+			AddFill(Row, Text(S(L.note), 10, false, GPStyle::Muted));
+			Add(Bd, Row, 2.f);
+		}
+		TSharedRef<SHorizontalBox> Tot = HBox();
+		Fixed(Tot, 240.f, Text(TEXT("Middle estimate"), 11, true, MText));
+		Fixed(Tot, 120.f, Text(MS(V.mid), 12, true, FLinearColor::White));
+		Add(Bd, Tot, 6.f);
+		Add(Bd, Text(S(V.appetite), 11, false, V.buyerOdds >= 0.35 ? MGood : GPStyle::Muted), 8.f);
+		Add(Box, Panel(Bd, TEXT("How the price is built")), 6.f);
+	}
 
 	TSharedRef<SHorizontalBox> Cols = HBox();
 	// Investors

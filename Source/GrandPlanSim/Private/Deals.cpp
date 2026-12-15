@@ -42,18 +42,42 @@ Valuation World::valuation(const Business& b) const {
         if (before.revenue > 0) growth = clampValue(static_cast<double>(now.revenue - before.revenue) / static_cast<double>(before.revenue), -0.3, 0.3);
     }
     v.multiple = std::max(1.0, tier + 1.5 * (rep - 0.55) + 2.0 * growth + (b.franchising ? 0.6 : 0.0) + 0.15 * static_cast<double>(franchisees(b.id).size()));
-    const Money cashFree = l.balance(Account::Cash) + l.balance(Account::CashOnHand) - v.debt;
+    const Money cash = l.balance(Account::Cash) + l.balance(Account::CashOnHand);
+    const Money cashFree = cash - v.debt;
     const Money onEarnings = v.earnings > 0 ? toCents(toDollars(v.earnings) * v.multiple) + cashFree : 0;
-    const Money onAssets = toCents(toDollars(v.assets - v.debt) * 0.8);
+    // Break-up value: what a buyer could get if they sold the pieces. Used kit fetches far less than it cost.
+    const Money equipBook = l.balance(Account::Equipment) - l.balance(Account::AccumulatedDepreciation);
+    const Money equipResale = toCents(toDollars(equipBook) * 0.4);
+    const Money stockResale = toCents(toDollars(l.balance(Account::Inventory)) * 0.6);
+    const Money other = l.balance(Account::Receivables) + l.balance(Account::Deposits);
+    const Money onAssets = cash + equipResale + stockResale + other - v.debt;
+    char buf[160];
     if (onEarnings >= onAssets) {
         v.mid = onEarnings;
-        char buf[96];
         std::snprintf(buf, sizeof buf, "about %.1fx yearly earnings, plus cash, less debt", v.multiple);
         v.basis = buf;
+        std::snprintf(buf, sizeof buf, "%.1fx: risk tier %c, reputation, recent growth", v.multiple, t.riskTier);
+        v.lines.push_back({"Earnings x multiple", toCents(toDollars(v.earnings) * v.multiple), buf});
+        v.lines.push_back({"Cash in bank and till", cash, ""});
+        v.lines.push_back({"Less debt owed", -v.debt, "loans, wages, taxes"});
     } else {
         v.mid = onAssets;
-        v.basis = "what the equipment, stock and cash would fetch, less debt (earnings are too thin to price it on)";
+        v.basis = "what the pieces would fetch, less debt (earnings are too thin to price it on)";
+        std::snprintf(buf, sizeof buf, "40%% of %s book value", formatMoneyShort(equipBook).c_str());
+        v.lines.push_back({"Used equipment, resold", equipResale, buf});
+        v.lines.push_back({"Stock, sold off", stockResale, "60% of cost"});
+        v.lines.push_back({"Cash in bank and till", cash, ""});
+        if (other != 0) v.lines.push_back({"Deposits and money owed to you", other, ""});
+        v.lines.push_back({"Less debt owed", -v.debt, "loans, wages, taxes"});
     }
+    // How keen buyers are: proven profit sells, a fresh or loss-making shop mostly does not.
+    double odds = 0.05;
+    if (v.earnings > 0) odds = clampValue(0.15 + 0.6 * std::min(1.0, static_cast<double>(age) / 365.0) + 0.5 * (rep - 0.5), 0.1, 0.85);
+    v.buyerOdds = odds;
+    v.appetite = v.earnings <= 0 ? (age < 120 ? "Too new to sell: no track record, so buyers would only pay for the pieces, and few would bother."
+                                             : "Losing money: buyers would only pay for the pieces.")
+               : (odds < 0.35 ? "Some interest, but buyers will haggle hard until the profits have a longer history."
+                              : "A proven earner: real buyers would look at this.");
     v.mid = std::max<Money>(0, v.mid);
     // Young businesses are hard to price; buyers disagree more.
     const double spread = age < 180 ? 0.3 : (age < 365 ? 0.2 : 0.14);
@@ -322,7 +346,7 @@ void World::stepDeals(Rng& rng) {
             businesses[i].saleOffer = 0;
             const Valuation v = valuation(businesses[i]);
             const double appetite = v.mid > 0 ? std::min(1.5, static_cast<double>(v.mid) / static_cast<double>(businesses[i].askingPrice)) : 0.0;
-            if (appetite > 0.5 && rng.chance(0.07 * appetite)) {
+            if (appetite > 0.5 && rng.chance(0.14 * appetite * v.buyerOdds)) {
                 Business& b = businesses[i];
                 const Money offer = std::min(b.askingPrice, roundTo(toCents(toDollars(v.mid) * rng.range(0.78, 1.08)), 1000.0));
                 static const char* kBuyers[] = {"a local investor group", "a first-time owner", "a regional chain", "a rival owner", "a family office"};

@@ -203,6 +203,10 @@ struct Valuation {
     Money debt = 0;
     Money revenue = 0;           // annualised
     std::string basis;           // how the number was reached
+    struct Line { std::string label; Money amount = 0; std::string note; };
+    std::vector<Line> lines;     // breakdown that adds up to mid (before rounding)
+    std::string appetite;        // how keen real buyers would be
+    double buyerOdds = 0;        // 0..1, rough chance a buyer bites near mid in a month
 };
 
 // Who buys from a business, against who lives in the city and who its ads reach.
