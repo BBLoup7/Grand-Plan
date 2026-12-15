@@ -1423,7 +1423,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 				{
 					const int32 Tier = K.tier;
 					const double Price = G.station ? G.share * K.cost / FMath::Max(1, K.points) : G.share * K.cost;
-					AddRow(Row, Btn(FString::Printf(TEXT("%s %s%s"), *S(K.name), *MS(gp::toCents(Price)), G.station ? TEXT(" each") : TEXT("")),
+					static const TCHAR* Grades[] = {TEXT("Basic"), TEXT("Pro"), TEXT("Premium")};
+					const TCHAR* Grade = Grades[FMath::Clamp(Tier - 1, 0, 2)];
+					AddRow(Row, Btn(FString::Printf(TEXT("%s %s%s"), Grade, *MS(gp::toCents(Price)), G.station ? TEXT(" each") : TEXT("")),
 						[this, Id, I, Tier]() { Run(Sim()->setGear(Id, I, Tier)); }, Cur == Tier ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip), 4.f);
 				}
 				if (G.station)
@@ -1435,7 +1437,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 				}
 				Add(Gear, Row, 6.f);
 			}
-			Add(Gear, HintPara(FString::Printf(TEXT("Equipment total %s. Each station needs someone on it to serve; skipped items drag the whole place down."), *MS(Cost.kit))), 8.f);
+			Add(Gear, HintPara(FString::Printf(TEXT("Equipment total %s. Each station needs someone on it to serve (use - and + for how many); skipped items drag the whole place down. Extra vehicles are bought on their own, under Equipment and vehicles."), *MS(Cost.kit))), 8.f);
 			Add(Box, Panel(Gear, TEXT("Equipment, item by item"), TEXT("set before you sign; quality shows above")), 8.f);
 		}
 		return Box;
@@ -1567,7 +1569,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 
 		// Open hours with no one scheduled.
 		const std::vector<gp::ShiftGap> Gaps = W->shiftGaps(*B);
-		if (!Gaps.empty() && !D.types[static_cast<size_t>(B->type)].selfServe)
+		if (!Gaps.empty() && !D.types[static_cast<size_t>(B->type)].selfServe && B->state == gp::BizState::Open)
 		{
 			FString GapText;
 			for (const gp::ShiftGap& G : Gaps)
@@ -1580,7 +1582,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	}
 
 	// Owner's shift
-	if (B->state == gp::BizState::Open || B->state == gp::BizState::Setup)
+	if (B->state == gp::BizState::Open)
 	{
 		Add(RightCol, Panel(BuildShiftPlanner(*B), TEXT("Work a shift yourself"), TEXT("pick what you do and when; costs those hours of your day")), 0.f);
 	}
@@ -1607,8 +1609,15 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 		}
 		else
 		{
-			Add(Books, Para(B->booksDone ? FString(TEXT("Done for this week.")) : FString(TEXT("Not done yet this week. Late books mean a fee and unhappy staff.")),
-				B->booksDone ? ColGood : ColWarn));
+			if (B->state != gp::BizState::Open)
+			{
+				Add(Books, Para(TEXT("Weekly books start the week you open."), ColDim));
+			}
+			else
+			{
+				Add(Books, Para(B->booksDone ? FString(TEXT("Done for this week.")) : FString(TEXT("Not done yet this week. Late books mean a fee and unhappy staff.")),
+					B->booksDone ? ColGood : ColWarn));
+			}
 			if (B->booksByHand)
 			{
 				Add(Books, HintPara(TEXT("You sort each bank line into your own groups, as fine as you like. Nothing checks you: sloppy sorting just makes your reports misleading.")), 4.f);
@@ -3002,7 +3011,18 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBanking()
 
 	TSharedRef<SHorizontalBox> AmountRow = HBox();
 	AddRow(AmountRow, Text(TEXT("$"), 11, false, ColDim), 4.f);
-	AddRow(AmountRow, Input(TEXT("amount"), TEXT("90000"), 110.f), 16.f);
+	// Suggest what the borrower actually needs: a plan's gap to launch plus a month of cushion.
+	FString SuggestAmount = TEXT("10000");
+	if (const gp::Business* Need = Borrower == gp::kNoId ? nullptr : W->findBusiness(Borrower))
+	{
+		if (Need->state == gp::BizState::Planning)
+		{
+			const gp::LaunchCost Lc = W->launchCost(Need->type, Need->space, Need->kitTier, Need);
+			const double Gap = gp::toDollars(Lc.total() - Need->ledger.cash()) * 1.15;
+			SuggestAmount = FString::FromInt(FMath::Max(1000, static_cast<int32>(FMath::RoundToDouble(Gap / 1000.0) * 1000.0)));
+		}
+	}
+	AddRow(AmountRow, Input(TEXT("amount"), SuggestAmount, 110.f), 16.f);
 	if (!bLine)
 	{
 		AddRow(AmountRow, Text(TEXT("over"), 11, false, ColDim), 6.f);

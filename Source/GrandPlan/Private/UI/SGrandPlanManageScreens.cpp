@@ -242,7 +242,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaffManagePanel(const gp::Business& B)
 			St.leaveRisk > 0.3 ? MBad : (St.leaveRisk > 0.12 ? MWarn : MText)), 0.f);
 		Add(Risk, Text(S(St.leaveWhy), 10, false, MDim), 0.f);
 		Fixed(Row, 150.f, Risk);
-		Fixed(Row, 110.f, Text(M(St.valueAdded), 11, true, St.valueAdded >= 0 ? MGood : MBad));
+		const bool bNewHire = W->today() - E.hiredDay < 14 || B.state != gp::BizState::Open;
+		Fixed(Row, 110.f, bNewHire ? Text(TEXT("too early"), 10, false, MDim) : Text(M(St.valueAdded), 11, true, St.valueAdded >= 0 ? MGood : MBad));
 		FString Certs;
 		for (const int32 C : E.certs)
 		{
@@ -257,7 +258,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaffManagePanel(const gp::Business& B)
 		}
 		else
 		{
-			const FString Due = St.reviewDue ? FString::Printf(TEXT("due (%d days)"), St.daysSinceReview) : FString::Printf(TEXT("%d days ago"), St.daysSinceReview);
+			const bool bNeverReviewed = E.lastReview < 0;
+			const FString Due = St.reviewDue ? FString::Printf(TEXT("due (%d days)"), St.daysSinceReview)
+				: (bNeverReviewed ? FString::Printf(TEXT("first in %d days"), FMath::Max(1, 30 - St.daysSinceReview)) : FString::Printf(TEXT("%d days ago"), St.daysSinceReview));
 			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 8.f, 0.f))[Text(Due, 10, false, St.reviewDue ? MWarn : MDim)];
 			struct FOut { int32 Outcome; const TCHAR* Name; };
 			const FOut Outs[] = {{gp::ReviewPraise, TEXT("Praise")}, {gp::ReviewRaise, TEXT("Raise 5%")}, {gp::ReviewBonus, TEXT("Bonus")}, {gp::ReviewWarning, TEXT("Warning")}};
@@ -496,8 +499,13 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildGrowth()
 
 	const gp::Money Cap = W->stockCapacity(*B);
 	const gp::Money Held = W->stockValue(*B);
+	bool bHasStock = false;
+	for (const gp::ProductDef& Pd : D.types[static_cast<size_t>(B->type)].products)
+	{
+		bHasStock = bHasStock || Pd.stocked;
+	}
 	TArray<TSharedRef<SWidget>> Tiles;
-	Tiles.Add(Tile(TEXT("Stock room used"), FString::Printf(TEXT("%.0f%%"), Cap > 0 ? static_cast<double>(Held) / static_cast<double>(Cap) * 100.0 : 0.0),
+	if (bHasStock) Tiles.Add(Tile(TEXT("Stock room used"), FString::Printf(TEXT("%.0f%%"), Cap > 0 ? static_cast<double>(Held) / static_cast<double>(Cap) * 100.0 : 0.0),
 		FString::Printf(TEXT("%s of %s at cost"), *MS(Held), *MS(Cap)), Held > Cap * 9 / 10 ? GPStyle::Warn : GPStyle::Muted));
 	gp::Money Monthly = 0;
 	for (const gp::UpgradeState& U : B->upgrades)
@@ -590,7 +598,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDeals()
 	Tiles.Add(Tile(TEXT("Worth, roughly"), MS(V.low) + TEXT(" - ") + MS(V.high), S(V.basis)));
 	Tiles.Add(Tile(TEXT("Yearly earnings"), MS(V.earnings), TEXT("before depreciation and interest"), GPStyle::Muted, V.earnings >= 0 ? FLinearColor::White : GPStyle::Bad));
 	Tiles.Add(Tile(TEXT("Yearly sales"), MS(V.revenue), FString()));
-	Tiles.Add(Tile(TEXT("Debt"), MS(V.debt), TEXT("loans, wages and taxes owed")));
+	Tiles.Add(Tile(TEXT("Debt"), MS(V.debt), TEXT("this business's loans, wages and taxes; your personal line is not counted")));
 	Add(Box, TileRow(Tiles), 4.f);
 	{
 		// How the number is built, line by line, and how keen buyers would really be.
@@ -609,6 +617,14 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildDeals()
 		Add(Bd, Tot, 6.f);
 		Add(Bd, Text(S(V.appetite), 11, false, V.buyerOdds >= 0.35 ? MGood : GPStyle::Muted), 8.f);
 		Add(Box, Panel(Bd, TEXT("How the price is built")), 6.f);
+	}
+
+	if (B->state != gp::BizState::Open)
+	{
+		// Nobody invests in, buys or franchises a place that has not traded yet.
+		Add(Box, Panel(Para(TEXT("Investors, buyers and franchisees want to see a business trading. These deals open up once it is open; for now the price is mostly what it owns."), GPStyle::Muted, 11),
+			TEXT("Not trading yet")), 10.f);
+		return Box;
 	}
 
 	TSharedRef<SHorizontalBox> Cols = HBox();

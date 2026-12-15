@@ -1015,7 +1015,7 @@ void testHiringAndPeople() {
     JobTerms low = w.suggestedOffer(other, id);
     low.wage = std::max(w.data.economy.minWage, other.expectedWage * 0.8);
     r = w.makeOffer(id, applicants[1], low);
-    CHECK(r.ok && other.employer == kNoId);
+    CHECK(!r.ok && !r.message.empty() && other.employer == kNoId);
     // Nobody takes a dollar an hour, whatever the perks.
     {
         JobTerms silly = w.suggestedOffer(other, id);

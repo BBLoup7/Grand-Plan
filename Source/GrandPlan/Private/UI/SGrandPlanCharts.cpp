@@ -62,7 +62,11 @@ namespace
 		{
 			return FString::Printf(TEXT("%s%.1fk"), *Prefix, Value / 1000.f);
 		}
-		return FString::Printf(TEXT("%s%.0f"), *Prefix, Value);
+		if (A >= 10.f)
+		{
+			return FString::Printf(TEXT("%s%.0f"), *Prefix, Value);
+		}
+		return FString::Printf(TEXT("%s%.1f"), *Prefix, Value);
 	}
 
 	void ChartText(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, float X, float Y, const FString& Text, const FSlateFontInfo& Font, const FLinearColor& Color)

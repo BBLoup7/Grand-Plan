@@ -329,7 +329,7 @@ std::vector<World::Attention> World::attentionFor(const Business& b) const {
     int crew = 0;
     for (Id pid : b.staff) crew += people[static_cast<size_t>(pid)].role == role ? 1 : 0;
     if (crew == 0 && !t.selfServe) out.push_back({2, "Nobody is hired to serve customers. Post a job or work shifts yourself."});
-    else if (!shiftGaps(b).empty() && !t.selfServe) out.push_back({1, "Open hours next week with nobody on shift: customers will find the door locked."});
+    else if (b.state == BizState::Open && !shiftGaps(b).empty() && !t.selfServe) out.push_back({1, "Open hours next week with nobody on shift: customers will find the door locked."});
     if (b.ledger.cash() < 0) out.push_back({2, "The account is overdrawn (" + formatMoneyShort(b.ledger.cash()) + "). After 30 days the bank calls in your guarantee."});
     if (!b.booksDone && !b.accountingService && b.state == BizState::Open) out.push_back({1, "This week's books and payroll are due Sunday night."});
     if (!b.candidates.empty()) out.push_back({0, std::to_string(b.candidates.size()) + " people applied. Good ones take other jobs within days."});

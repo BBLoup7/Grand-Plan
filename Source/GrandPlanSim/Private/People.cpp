@@ -353,6 +353,7 @@ CommandResult World::makeOffer(Id id, Id candidate, const JobTerms& offerIn) {
         static const char* kNo[] = {"\"I can't live on that. Not with any perks.\"", "\"That's not a serious number.\"", "\"No. The pay has to come up first.\""};
         e->lastAnswer = kNo[rng.rangeInt(0, 2)];
         r.message = e->name + ": " + e->lastAnswer;
+        r.ok = false;
         return r;
     }
     // Stubborn people barely value perks: they want their number.
@@ -362,7 +363,8 @@ CommandResult World::makeOffer(Id id, Id candidate, const JobTerms& offerIn) {
     const double full = offerScore(*e, valued);
     const double score = plain + (full - plain) * perkWeight;
     // People who like to deal will close a little under their ask once you have moved toward them.
-    const double give = (1.0 - e->stubborn) * 0.25 * (e->lastScore > -9 && score > e->lastScore ? 1.0 : 0.4);
+    // Meeting their stated ask with real hours always closes; dealers also take a little less.
+    const double give = std::max(0.06, (1.0 - e->stubborn) * 0.25 * (e->lastScore > -9 && score > e->lastScore ? 1.0 : 0.4));
     if (score >= -give) {
         employ(*b, *e, o);
         e->lastAnswer = "Accepted.";
@@ -385,9 +387,11 @@ CommandResult World::makeOffer(Id id, Id candidate, const JobTerms& offerIn) {
     if (score > -0.3) say = better ? "\"We're close. A little more and we have a deal.\"" : "\"Close, but not there yet.\"";
     else if (score > -0.8) say = e->stubborn > 0.6 ? "\"I told you what I need. The pay isn't there.\"" : "\"Some way to go. Pay, or something I care about.\"";
     else say = "\"We're far apart.\"";
+    if (o.maxHoursWeek < 30 && e->wants[WantPay] > 0.3) say += " \"And I need real hours, not a few a week.\"";
     if (e->goodwill < 0.25) say += " They look at the door.";
     e->lastAnswer = say;
     r.message = e->name + ": " + say;
+    r.ok = false;   // still talking: not a done deal
     return r;
 }
 
