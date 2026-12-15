@@ -838,7 +838,9 @@ void testLoansAndCatchUp() {
     const int ran = w.catchUpTo(before + 35);
     CHECK(ran == 35);
     CHECK(w.today() == before + 35);
-    CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) < toCents(90000));
+    // Still a plan, so the bank takes interest only: the principal is untouched.
+    CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::LoansPayable) == toCents(90000));
+    CHECK(w.businesses[static_cast<size_t>(id)].ledger.balance(Account::Interest) > 0);
     CHECK(w.catchUpTo(before) == 0);
     // Spend the personal cash: the next line minimum is missed and notices start.
     w.player.ledger.post(w.today(), "test spend", {{Account::OtherExpense, w.player.ledger.cash()}, {Account::Cash, -w.player.ledger.cash()}});

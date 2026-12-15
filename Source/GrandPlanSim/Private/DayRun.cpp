@@ -819,8 +819,14 @@ private:
             }
             if (today < l.nextDue) continue;
             const Money interest = toCents(toDollars(l.balance) * l.rate / 12.0);
-            const Money principal = std::min(l.balance, std::max<Money>(0, l.payment - interest));
+            // Banks lend interest-only while the place is being built: principal starts once it opens.
+            const bool building = owner && (owner->state == BizState::Planning || owner->state == BizState::Setup);
+            const Money principal = building ? 0 : std::min(l.balance, std::max<Money>(0, l.payment - interest));
             const Money due = interest + principal;
+            if (owner && ledger.cash() < due) {
+                const Money till = ledger.raw(Account::CashOnHand);
+                if (till > 0) ledger.post(today, "Deposit for loan payment", {{Account::Cash, till}, {Account::CashOnHand, -till}});
+            }
             if (ledger.cash() < due) {
                 if (owner) world.drawCredit(*owner, due - ledger.cash());
                 else world.drawPersonalCredit(due - ledger.cash());
