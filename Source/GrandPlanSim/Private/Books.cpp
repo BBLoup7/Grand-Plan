@@ -305,4 +305,38 @@ std::vector<Money> World::bookTotals(const Business& b, Day from, Day to) const 
     return totals;
 }
 
+std::vector<World::Attention> World::attentionFor(const Business& b) const {
+    std::vector<Attention> out;
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    if (b.state == BizState::Planning) {
+        const LaunchCost c = launchCost(b.type, b.space, b.kitTier, &b);
+        out.push_back({2, b.ledger.cash() < c.total() ? "A plan only: it needs " + formatMoneyShort(c.total()) + " before you can sign the lease."
+                                                      : "Funded: sign the lease to start the fit-out."});
+        return out;
+    }
+    if (b.state == BizState::Bankrupt || b.state == BizState::Closed) {
+        out.push_back({2, b.state == BizState::Bankrupt ? "Bankrupt: closed for good." : "Closed."});
+        return out;
+    }
+    if (b.state == BizState::Setup) out.push_back({1, "Being fitted out: opens " + formatDay(std::max(b.readyDay, day + 1)) + ". Nobody can work or sell until then."});
+    for (const PermitState& p : b.permits) {
+        const PermitDef& pd = data.permits[static_cast<size_t>(p.permit)];
+        if (p.expires == 0 && !p.pending) out.push_back({2, pd.name + ": required and not applied for. It cannot open without it."});
+        else if (p.pending) out.push_back({1, pd.name + ": being processed, ready " + formatDay(p.readyDay) + "."});
+        else if (p.expires - day <= 14) out.push_back({2, pd.name + " runs out " + formatDay(p.expires) + ". Renew it or the doors close."});
+    }
+    const int role = data.roleIndex(t.staffRole);
+    int crew = 0;
+    for (Id pid : b.staff) crew += people[static_cast<size_t>(pid)].role == role ? 1 : 0;
+    if (crew == 0 && !t.selfServe) out.push_back({2, "Nobody is hired to serve customers. Post a job or work shifts yourself."});
+    else if (!shiftGaps(b).empty() && !t.selfServe) out.push_back({1, "Open hours next week with nobody on shift: customers will find the door locked."});
+    if (b.ledger.cash() < 0) out.push_back({2, "The account is overdrawn (" + formatMoneyShort(b.ledger.cash()) + "). After 30 days the bank calls in your guarantee."});
+    if (!b.booksDone && !b.accountingService && b.state == BizState::Open) out.push_back({1, "This week's books and payroll are due Sunday night."});
+    if (!b.candidates.empty()) out.push_back({0, std::to_string(b.candidates.size()) + " people applied. Good ones take other jobs within days."});
+    if (b.kitCondition < 0.5) out.push_back({1, "The equipment is worn: quality is slipping. Repair or renovate."});
+    std::sort(out.begin(), out.end(), [](const Attention& x, const Attention& y) { return x.level > y.level; });
+    return out;
+}
+
 } // namespace gp
+

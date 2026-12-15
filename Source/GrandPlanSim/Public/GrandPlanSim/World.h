@@ -1084,7 +1084,10 @@ public:
     bool permitValid(const Business& b, Day onDay) const;
     int actionMinutes(const std::string& actionId, bool viaAssistant) const;
     int unreadInbox() const;
-    int shiftsNeeded(const Business& b) const; // staff shifts per week to cover expected demand
+    int shiftsNeeded(const Business& b) const;
+    // What needs the owner's attention, most urgent first: state, permits, staff, money, books.
+    struct Attention { int level = 0; std::string text; };  // level 2 blocks trading, 1 costs money soon, 0 a tip
+    std::vector<Attention> attentionFor(const Business& b) const; // staff shifts per week to cover expected demand
     int fitoutDays(int type, Id space) const;  // days from signing the lease to the kit being installed
     bool quickDecision(int bank, Money amount, bool creditLine) const; // decided on the spot?
     Day bankCooldownUntil(int bank, Id borrowerBusiness) const;        // -1 when free to apply

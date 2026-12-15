@@ -697,6 +697,23 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMenu()
 				]
 			];
 			Content->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(S(B.name), 10, bSel, bSel ? FLinearColor::White : GPStyle::Muted)];
+			{
+				// A small state tag and a count of red items, so trouble shows from any screen.
+				int32 Red = 0;
+				for (const gp::World::Attention& A : W->attentionFor(B))
+				{
+					Red += A.level >= 2 ? 1 : 0;
+				}
+				const FString Tag = B.state == gp::BizState::Open ? (Red > 0 ? FString::Printf(TEXT("%d!"), Red) : FString())
+					: B.state == gp::BizState::Setup ? FString(TEXT("setup")) : B.state == gp::BizState::Planning ? FString(TEXT("plan")) : FString(TEXT("closed"));
+				if (!Tag.IsEmpty())
+				{
+					Content->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(4.f, 0.f, 0.f, 0.f))
+					[
+						Pill(Tag, Red > 0 || B.state == gp::BizState::Bankrupt ? GPStyle::Bad : GPStyle::Warn)
+					];
+				}
+			}
 			Box->AddSlot().AutoHeight().Padding(FMargin(10.f, 1.f))
 			[
 				SNew(SButton)
@@ -1314,6 +1331,23 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	AddRow(Header, Button(TEXT("+ Plan another business"), [this]() { SelectedBusiness = -2; bNeedsRebuild = true; }), 0.f);
 	Add(Box, Header, 0.f);
 
+	{
+		// What needs you, most urgent first.
+		const std::vector<gp::World::Attention> Todo = W->attentionFor(*B);
+		if (!Todo.empty())
+		{
+			TSharedRef<SVerticalBox> Need = Column();
+			for (const gp::World::Attention& A : Todo)
+			{
+				const FLinearColor Col = A.level >= 2 ? ColBad : (A.level == 1 ? ColWarn : ColDim);
+				TSharedRef<SHorizontalBox> Row = HBox();
+				AddRow(Row, SNew(SBox).WidthOverride(8.f).HeightOverride(8.f)[SNew(SBorder).BorderImage(GPStyle::Brush(GPStyle::EBrush::Pill)).BorderBackgroundColor(Col)], 8.f);
+				AddFill(Row, Text(S(A.text), 11, A.level >= 2, A.level >= 2 ? FLinearColor::White : ColText));
+				Add(Need, Row, 3.f);
+			}
+			Add(Box, Panel(Need, TEXT("Needs you"), TEXT("red stops trading, amber costs you soon")), 8.f);
+		}
+	}
 	if (B->state == gp::BizState::Setup)
 	{
 		// Make the state impossible to miss: nothing runs until the doors open.
