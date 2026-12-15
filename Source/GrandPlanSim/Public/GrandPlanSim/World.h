@@ -143,6 +143,8 @@ struct FixtureState {
     double condition = 1.0;  // 0..1; effects scale with it
     Day built = 0;
 };
+struct Business;
+GP_API double fixtureLuck(const Business& b, const FixtureState& f);
 
 // A vehicle or big piece of equipment a business owns or leases.
 struct AssetState {

@@ -2921,11 +2921,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMarketing()
 				{
 					continue;
 				}
-				FString Effect = FD.demand > 0 ? FString::Printf(TEXT("+%.1f%% customers"), FD.demand * 100.0) : FString();
-				if (FD.awareness > 0)
-				{
-					Effect += (Effect.IsEmpty() ? TEXT("") : TEXT(", ")) + FString::Printf(TEXT("+%.1f awareness/wk"), FD.awareness * 700.0);
-				}
+				const FString Effect = FD.demand > 0 && FD.awareness > 0 ? FString(TEXT("helps people notice and choose you"))
+					: (FD.demand > 0 ? FString(TEXT("helps some customers")) : FString(TEXT("helps people notice you")));
 				Tiers->AddSlot().Padding(FMargin(0.f, 2.f, 4.f, 2.f))
 				[
 					Btn(FString::Printf(TEXT("Tier %d %s: %s"), FD.tier, *MS(gp::toCents(FD.cost)), *Effect), [this, Id, F]() { Run(Sim()->buildFixture(Id, F, bUseAssistant)); },

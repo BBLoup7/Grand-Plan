@@ -1353,9 +1353,16 @@ CommandResult World::startAdCampaign(Id id, int channel, double perDay, int days
     return r;
 }
 
+// Hidden per-install factor: the same sign works better in one spot than another,
+// and the player is never told by how much (0.4x .. 1.4x).
+double fixtureLuck(const Business& b, const FixtureState& f) {
+    const std::uint64_t h = mixSeed(static_cast<std::uint64_t>(b.id), static_cast<std::uint64_t>(f.fixture) + 977, static_cast<std::uint64_t>(f.built));
+    return 0.4 + static_cast<double>(h % 1001) / 1000.0;
+}
+
 double World::fixtureDemandBoost(const Business& b) const {
     double boost = 0;
-    for (const FixtureState& f : b.fixtures) boost += data.fixtures[static_cast<size_t>(f.fixture)].demand * f.condition;
+    for (const FixtureState& f : b.fixtures) boost += data.fixtures[static_cast<size_t>(f.fixture)].demand * f.condition * fixtureLuck(b, f);
     return boost;
 }
 

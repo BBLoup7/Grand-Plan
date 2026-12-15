@@ -624,7 +624,7 @@ private:
             f.condition = std::max(0.0, f.condition - fd.wear / 365.0);
             if (fd.awareness > 0) {
                 for (size_t s = 0; s < d.segments.size(); ++s) {
-                    b.awareness[s] = std::min(0.95, b.awareness[s] + fd.awareness * f.condition * (1.0 - b.awareness[s]));
+                    b.awareness[s] = std::min(0.95, b.awareness[s] + fd.awareness * f.condition * fixtureLuck(b, f) * (1.0 - b.awareness[s]));
                 }
             }
         }
