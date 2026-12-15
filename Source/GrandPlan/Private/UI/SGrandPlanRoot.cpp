@@ -152,7 +152,7 @@ void SGrandPlanRoot::Construct(const FArguments& InArgs)
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SAssignNew(MenuArea, SBox).WidthOverride(232.f)
+				SAssignNew(MenuArea, SBox).WidthOverride(248.f) // room for the scrollbar once a business is listed below
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f)
 			[
@@ -802,7 +802,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMainMenu()
 		}, GPStyle::EButton::Ghost), 8.f);
 	}
 	Add(Col, Btn(TEXT("Quit"), []() { FPlatformMisc::RequestExit(false); }, GPStyle::EButton::Ghost), 8.f);
-	Add(Col, TextLabel(TEXT("The city keeps living while you are away: every midnight the whole economy moves on."), 10, false, GPStyle::Faint), 28.f);
+	Add(Col, Para(TEXT("The city keeps living while you are away: every midnight the whole economy moves on."), GPStyle::Faint, 10), 28.f); // wraps: one line ran past the menu column
 	return SNew(SBorder)
 		.BorderImage(GPStyle::Brush(GPStyle::EBrush::White))
 		.BorderBackgroundColor(GPStyle::Bg)
@@ -1353,7 +1353,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 		// Make the state impossible to miss: nothing runs until the doors open.
 		const bool bPermits = W->permitValid(*B, B->readyDay);
 		Add(Box, Panel(SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[Text(FString::Printf(TEXT("SETTING UP: opens %s"), *S(gp::isoDay(FMath::Max(B->readyDay, W->today() + 1)))), 16, true, ColWarn)]
+			+ SVerticalBox::Slot().AutoHeight()[Text(FString::Printf(TEXT("SETTING UP: opens %s"), *S(gp::formatDay(FMath::Max(B->readyDay, W->today() + 1)))), 16, true, ColWarn)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))[Text(bPermits
 				? FString(TEXT("The kit is being installed. You can hire and plan shifts now; nobody works, sells or gets paid until opening day."))
 				: FString(TEXT("Waiting on permits: it cannot open until every required permit is in.")), 11, false, ColText)]), 10.f);
@@ -1479,8 +1479,8 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 			{
 				MemberVisits += B->history[static_cast<size_t>(Q)].served;
 			}
-			Add(Box, Panel(Para(FString::Printf(TEXT("About %.0f active members (%.0f visits in 30 days). Dues of %s are earned so far this month and arrive on the 1st."),
-				MemberVisits / gp::kVisitsPerMember, MemberVisits, *M(B->ledger.balance(gp::Account::Receivables)))), TEXT("Members")), 8.f);
+			Add(Box, Panel(Para(FString::Printf(TEXT("About %.0f customers on monthly plans (%.0f visits in 30 days). Plan fees of %s are earned so far this month and arrive on the 1st."),
+				MemberVisits / gp::kVisitsPerMember, MemberVisits, *M(B->ledger.balance(gp::Account::Receivables)))), TEXT("Monthly plans")), 8.f);
 		}
 		if (!B->deals.empty())
 		{
@@ -1635,9 +1635,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 			const int32 DaysLeft = P.expires - W->today();
 			Cell(Grid, 0, Slot + 1, Text(S(Def.name), 10));
 			const bool bNever = P.expires == 0 && !P.pending;
-			Cell(Grid, 1, Slot + 1, bNever ? Pill(FString::Printf(TEXT("Required, not applied (%d days to process)"), Def.waitDays), GPStyle::Bad)
-				: P.pending ? Pill(TEXT("Ready ") + S(gp::isoDay(P.readyDay)), GPStyle::Warn)
-				: Pill(TEXT("Until ") + S(gp::isoDay(P.expires)), DaysLeft <= 14 ? GPStyle::Bad : GPStyle::Good));
+			Cell(Grid, 1, Slot + 1, bNever ? Pill(FString::Printf(TEXT("Required, not applied (%d %s to process)"), Def.waitDays, Def.waitDays == 1 ? TEXT("day") : TEXT("days")), GPStyle::Bad)
+				: P.pending ? Pill(TEXT("Ready ") + S(gp::formatDay(P.readyDay)), GPStyle::Warn)
+				: Pill(TEXT("Until ") + S(gp::formatDay(P.expires)), DaysLeft <= 14 ? GPStyle::Bad : GPStyle::Good));
 			Cell(Grid, 2, Slot + 1, Btn((bNever ? FString(TEXT("Apply ")) : FString(TEXT("Renew "))) + MS(gp::toCents(Def.cost)),
 				[this, Id, Slot]() { Run(Sim()->renewPermit(Id, Slot, bUseAssistant)); }, GPStyle::EButton::Ghost, !P.pending && DaysLeft <= 60));
 		}

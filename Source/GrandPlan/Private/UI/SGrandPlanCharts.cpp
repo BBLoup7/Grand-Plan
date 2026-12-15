@@ -28,10 +28,17 @@ namespace
 		return &Brush;
 	}
 
-	const FSlateBrush* ChartRound()
+	/** A brush whose corners are exactly half the box: Slate draws nothing when the radius is far bigger than the box. */
+	const FSlateBrush* ChartOval(float W, float H)
 	{
-		static const FSlateRoundedBoxBrush Brush(FLinearColor::White, 1000.f);
-		return &Brush;
+		static TMap<int32, TUniquePtr<FSlateRoundedBoxBrush>> Cache;
+		const int32 Key = FMath::Max(1, FMath::RoundToInt(FMath::Min(W, H) * 0.5f));
+		TUniquePtr<FSlateRoundedBoxBrush>& Brush = Cache.FindOrAdd(Key);
+		if (!Brush.IsValid())
+		{
+			Brush = MakeUnique<FSlateRoundedBoxBrush>(FLinearColor::White, static_cast<float>(Key));
+		}
+		return Brush.Get();
 	}
 
 	const FSlateBrush* ChartPanel()
@@ -720,7 +727,7 @@ int32 SGrandPlanFace::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 	const FLinearColor Ink(0.12f, 0.1f, 0.1f, 1.f);
 	auto Oval = [&](float X, float Y, float W, float H, const FLinearColor& C, int32 L)
 	{
-		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + L, ChartRect(AllottedGeometry, X, Y, W, H), ChartRound(), ESlateDrawEffect::None, C);
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + L, ChartRect(AllottedGeometry, X, Y, W, H), ChartOval(W, H), ESlateDrawEffect::None, C);
 	};
 	auto Lines = [&](const TArray<FVector2D>& Pts, const FLinearColor& C, float Thick, int32 L)
 	{

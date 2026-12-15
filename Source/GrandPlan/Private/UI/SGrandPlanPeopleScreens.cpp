@@ -241,12 +241,11 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 	if (bCandidate && bAvailable)
 	{
 		TSharedRef<SVerticalBox> Ask = Column();
-		TSharedRef<SHorizontalBox> ChecksRow = HBox();
-		AddRow(ChecksRow, Btn(TEXT("Call references ") + TimeCost("check_references"), [this, Pid]() { Run(Sim()->checkReferences(Pid)); },
-			GPStyle::EButton::Secondary, !E->referencesChecked));
-		AddRow(ChecksRow, Btn(TEXT("Background check $60 ") + TimeCost("background_check"), [this, Pid]() { Run(Sim()->backgroundCheck(Pid)); },
-			GPStyle::EButton::Secondary, !E->backgroundChecked && E->backgroundReady < 0));
-		Add(Ask, ChecksRow, 0.f);
+		// Stacked, not side by side: in one row the second button ran into the Offer column.
+		Add(Ask, Btn(TEXT("Call references ") + TimeCost("check_references"), [this, Pid]() { Run(Sim()->checkReferences(Pid)); },
+			GPStyle::EButton::Secondary, !E->referencesChecked), 0.f);
+		Add(Ask, Btn(TEXT("Background check $60 ") + TimeCost("background_check"), [this, Pid]() { Run(Sim()->backgroundCheck(Pid)); },
+			GPStyle::EButton::Secondary, !E->backgroundChecked && E->backgroundReady < 0), 6.f);
 		Add(Ask, Btn(TEXT("Ask what they're after (10 min)"), [this, Pid]() { Run(Sim()->askWhatTheyWant(Pid)); }, GPStyle::EButton::Secondary, !E->wantsAsked), 6.f);
 		const int32 MinutesLeft = E->interviewDay == W->today() || E->interviewDay < 0 ? E->interviewLeft : FMath::Max(15, E->interviewLeft - 10);
 		Add(Ask, TextLabel(FString::Printf(TEXT("They can give you about %d more minutes today."), MinutesLeft), 10, false, MinutesLeft < 15 ? GPStyle::Warn : GPStyle::Muted), 6.f);

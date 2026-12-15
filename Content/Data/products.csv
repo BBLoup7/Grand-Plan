@@ -112,10 +112,10 @@ bookstore,magazine,Magazine,3.50,7.99,1,1,30,0.3,0.30,1.2,
 bookstore,gifts,Cards and gifts,5.00,14.00,1,1,1825,0.5,0.40,1.1,
 cleaning,home_clean,Home cleaning,14.00,165.00,0,1,0,180,0.55,1.0,
 cleaning,deep_clean,Deep clean,28.00,340.00,0,1,0,360,0.20,0.9,
-cleaning,office_contract,Office cleaning contract (monthly),140.00,950.00,0,1,0,60,0.15,0.9,membership
+cleaning,office_contract,Office cleaning contract,140.00,950.00,0,1,0,60,0.15,0.9,membership
 cleaning,move_out,Move-out clean,22.00,290.00,0,1,0,300,0.10,1.0,
 landscaping,mowing,Lawn mowing visit,8.00,55.00,0,1,0,45,0.60,1.1,
-landscaping,lawn_plan,Seasonal lawn plan (monthly),25.00,160.00,0,1,0,40,0.20,0.9,membership
+landscaping,lawn_plan,Seasonal lawn plan,25.00,160.00,0,1,0,40,0.20,0.9,membership
 landscaping,garden_install,Garden bed install,400.00,1800.00,0,1,0,600,0.04,0.8,
 landscaping,cleanup,Yard clean-up,30.00,260.00,0,1,0,180,0.15,1.0,
 landscaping,mulch,Mulch (per yard),28.00,65.00,1,1,365,5,0.30,1.0,
@@ -144,8 +144,8 @@ icecream,sundae,Sundae,2.10,9.50,0,1,0,3,0.20,1.0,
 icecream,shake,Milkshake,1.40,7.50,0,1,0,3,0.20,1.1,
 icecream,pint,Pint to go,2.80,9.99,1,1,120,0.5,0.15,1.1,
 icecream,cake,Ice cream cake,11.00,42.00,1,1,30,1,0.02,0.9,
-daycare,fulltime,Full-time place (monthly),90.00,1250.00,0,0,0,20,0.60,0.7,membership
-daycare,parttime,Three-day place (monthly),60.00,780.00,0,0,0,15,0.30,0.8,membership
+daycare,fulltime,Full-time place,90.00,1250.00,0,0,0,20,0.60,0.7,membership
+daycare,parttime,Three-day place,60.00,780.00,0,0,0,15,0.30,0.8,membership
 daycare,dropin,Drop-in day,6.00,75.00,0,0,0,30,0.05,1.0,
 daycare,camp,Summer camp week,40.00,320.00,0,0,0,60,0.02,0.9,
 vet,exam,Exam,8.00,75.00,0,0,0,20,0.60,0.6,

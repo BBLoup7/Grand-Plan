@@ -1385,7 +1385,7 @@ private:
             }
             const DayStats& st = stats[static_cast<size_t>(b.id)];
             out.push_back(b.name + ": " + formatMoney(st.revenue) + " in sales from " + std::to_string(static_cast<int>(std::lround(st.served))) +
-                          " customers. Profit " + formatMoney(st.profit) + ". Cash " + formatMoney(b.ledger.cash()) + ".");
+                          (std::lround(st.served) == 1 ? " customer. Profit " : " customers. Profit ") + formatMoney(st.profit) + ". Cash " + formatMoney(b.ledger.cash()) + ".");
             if (st.lostCapacity >= 1.0) {
                 out.push_back("  " + std::to_string(static_cast<int>(std::lround(st.lostCapacity))) +
                               " customers left because of queues. More staff or stations would serve them.");

@@ -1469,7 +1469,7 @@ CommandResult World::renewPermit(Id id, int slot, bool viaAssistant) {
     if (first) {
         ps.pending = true;
         ps.readyDay = day + std::max(1, pd.waitDays);
-        r.message = "Applied for the " + pd.name + ". The city takes " + std::to_string(std::max(1, pd.waitDays)) + " days; it is valid from " + formatDay(ps.readyDay) + ".";
+        r.message = "Applied for the " + pd.name + ". The city takes " + std::to_string(std::max(1, pd.waitDays)) + (std::max(1, pd.waitDays) == 1 ? " day" : " days") + "; it is valid from " + formatDay(ps.readyDay) + ".";
     } else if (ps.expires > day) {
         ps.expires += pd.validDays;
         r.message = pd.name + " renewed until " + formatDay(ps.expires) + ".";
