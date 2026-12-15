@@ -31,6 +31,14 @@ struct ProductDef {
 constexpr int kVisitsPerMember = 10;   // member visits per month
 constexpr double kDealSuccess = 0.7;  // share of deals that close
 
+// One item behind a kit (equipment.csv): chosen by grade, the station item also by count.
+struct GearItemDef {
+    std::string name;
+    std::string note;    // what it is for
+    double share = 0;    // part of the kit price
+    bool station = false;
+};
+
 struct KitTierDef {
     int tier = 1;
     std::string name;
@@ -76,6 +84,7 @@ struct BusinessTypeDef {
     int minStaff = 1;            // people on shift whenever the business is open
     std::vector<ProductDef> products;
     std::vector<KitTierDef> kits;
+    std::vector<GearItemDef> gear;
     double cyclicality = 1.0;    // how strongly sales follow the economic cycle
     bool selfServe = false;      // customers can use it with nobody on shift (gym floor)
     int billingDays = 1;         // 1 = paid at the till; 7 = weekly invoices; 30 = monthly dues on the 1st

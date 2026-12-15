@@ -1137,7 +1137,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPlanFirstBusiness()
 			Run(R);
 		}));
 		Add(Kit, NameRow, 12.f);
-		Add(Box, Panel(Kit, TEXT("4. Equipment and cost"), TEXT("better kits raise quality and capacity; premium prices need them")), 10.f);
+		Add(Box, Panel(Kit, TEXT("4. Equipment and cost"), TEXT("the quick way; after planning you can choose every item yourself")), 10.f);
 	}
 	return Box;
 }
@@ -1198,7 +1198,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 
 	if (B->state == gp::BizState::Planning)
 	{
-		const gp::LaunchCost Cost = W->launchCost(B->type, B->space, B->kitTier);
+		const gp::LaunchCost Cost = W->launchCost(B->type, B->space, B->kitTier, B);
 		const bool bFunded = B->ledger.cash() >= Cost.total();
 		TSharedRef<SVerticalBox> Plan = Column();
 		Add(Plan, Para(FString::Printf(TEXT("Launching needs %s in the business account; it has %s. Banks decide small loans on the spot and larger ones at midnight. You can also invest your own money."),
@@ -1211,6 +1211,48 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 								: Button(TEXT("Sign the lease and order the kit ") + TimeCost("launch_business"), [this, Id]() { Run(Sim()->launchBusiness(Id)); }, false));
 		Add(Plan, Actions, 10.f);
 		Add(Box, Panel(Plan, bFunded ? TEXT("Next step: sign the lease") : TEXT("Next step: financing")), 8.f);
+		if (!Type.gear.empty())
+		{
+			// Every item is a choice; the quick kits set them all at once.
+			TSharedRef<SVerticalBox> Gear = Column();
+			TSharedRef<SHorizontalBox> Quick = HBox();
+			AddRow(Quick, Text(TEXT("Quick:"), 11, true, ColDim), 8.f);
+			for (const gp::KitTierDef& K : Type.kits)
+			{
+				const int32 Tier = K.tier;
+				AddRow(Quick, Btn(FString::Printf(TEXT("All %s  %s"), *S(K.name), *MS(gp::toCents(K.cost))), [this, Id, Tier]() { Run(Sim()->setKitTier(Id, Tier)); }, GPStyle::EButton::Chip), 6.f);
+			}
+			Add(Gear, Quick, 0.f);
+			for (int32 I = 0; I < static_cast<int32>(Type.gear.size()); ++I)
+			{
+				const gp::GearItemDef& G = Type.gear[static_cast<size_t>(I)];
+				const int32 Cur = B->gear.empty() ? B->kitTier : B->gear[static_cast<size_t>(I)];
+				TSharedRef<SHorizontalBox> Row = HBox();
+				AddRow(Row, SNew(SBox).WidthOverride(170.f)[Text(S(G.name), 11, true, FLinearColor::White)], 6.f);
+				AddRow(Row, SNew(SBox).WidthOverride(260.f)[Text(S(G.note), 10, false, ColDim)], 6.f);
+				if (!G.station)
+				{
+					AddRow(Row, Btn(TEXT("Skip"), [this, Id, I]() { Run(Sim()->setGear(Id, I, 0)); }, Cur == 0 ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip), 4.f);
+				}
+				for (const gp::KitTierDef& K : Type.kits)
+				{
+					const int32 Tier = K.tier;
+					const double Price = G.station ? G.share * K.cost / FMath::Max(1, K.points) : G.share * K.cost;
+					AddRow(Row, Btn(FString::Printf(TEXT("%s %s%s"), *S(K.name), *MS(gp::toCents(Price)), G.station ? TEXT(" each") : TEXT("")),
+						[this, Id, I, Tier]() { Run(Sim()->setGear(Id, I, Tier)); }, Cur == Tier ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip), 4.f);
+				}
+				if (G.station)
+				{
+					const int32 Count = W->kitPoints(*B);
+					AddRow(Row, Btn(TEXT("-"), [this, Id, Count]() { Run(Sim()->setStations(Id, Count - 1)); }, GPStyle::EButton::Ghost), 2.f);
+					AddRow(Row, Text(FString::Printf(TEXT("%d"), Count), 12, true, FLinearColor::White), 2.f);
+					AddRow(Row, Btn(TEXT("+"), [this, Id, Count]() { Run(Sim()->setStations(Id, Count + 1)); }, GPStyle::EButton::Ghost), 0.f);
+				}
+				Add(Gear, Row, 6.f);
+			}
+			Add(Gear, HintPara(FString::Printf(TEXT("Equipment total %s. Each station needs someone on it to serve; skipped items drag the whole place down."), *MS(Cost.kit))), 8.f);
+			Add(Box, Panel(Gear, TEXT("Equipment, item by item"), TEXT("set before you sign; quality shows above")), 8.f);
+		}
 		return Box;
 	}
 	if (B->state == gp::BizState::Setup)
@@ -2439,16 +2481,33 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildAssetsPanel(const gp::Business& B)
 		const int32 Pick = Inputs.Contains(TEXT("asset_pick")) ? FCString::Atoi(*Inputs.FindRef(TEXT("asset_pick"))) : Options.front();
 		const int32 Chosen = std::find(Options.begin(), Options.end(), Pick) != Options.end() ? Pick : Options.front();
 		const bool bUsed = Inputs.FindRef(TEXT("asset_used")) == TEXT("1");
-		TSharedRef<SWrapBox> Chips = SNew(SWrapBox).UseAllottedSize(true);
-		for (const int Opt : Options)
-		{
-			const gp::AssetDef& Od = D.assets[static_cast<size_t>(Opt)];
-			const int32 OptIdx = Opt;
-			Chips->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(S(Od.name), [this, OptIdx]() { Inputs.Add(TEXT("asset_pick"), FString::FromInt(OptIdx)); bNeedsRebuild = true; },
-				OptIdx == Chosen ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)];
-		}
+		// Equipment first (it is what most shops need), vehicles on their own line.
 		Add(Box, Text(TEXT("Shop for more"), 12, true, FLinearColor::White), 10.f);
-		Add(Box, Chips, 4.f);
+		for (int32 Pass = 0; Pass < 2; ++Pass)
+		{
+			const char* Kind = Pass == 0 ? "equipment" : "vehicle";
+			TSharedRef<SWrapBox> Chips = SNew(SWrapBox).UseAllottedSize(true);
+			int32 Count = 0;
+			for (const int Opt : Options)
+			{
+				const gp::AssetDef& Od = D.assets[static_cast<size_t>(Opt)];
+				if (Od.kind != Kind)
+				{
+					continue;
+				}
+				++Count;
+				const int32 OptIdx = Opt;
+				Chips->AddSlot().Padding(FMargin(0.f, 0.f, 6.f, 6.f))[Btn(S(Od.name), [this, OptIdx]() { Inputs.Add(TEXT("asset_pick"), FString::FromInt(OptIdx)); bNeedsRebuild = true; },
+					OptIdx == Chosen ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip)];
+			}
+			if (Count > 0)
+			{
+				TSharedRef<SHorizontalBox> KindRow = HBox();
+				AddRow(KindRow, SNew(SBox).WidthOverride(90.f)[Text(Pass == 0 ? TEXT("Equipment") : TEXT("Vehicles"), 10, true, ColDim)], 6.f);
+				AddFill(KindRow, Chips);
+				Add(Box, KindRow, 4.f);
+			}
+		}
 		const gp::AssetDef& Def = D.assets[static_cast<size_t>(Chosen)];
 		FString Does;
 		if (Def.addsCapacityFor(Std(TypeId)))
@@ -2501,7 +2560,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildAssetsPanel(const gp::Business& B)
 		Add(Box, HintPara(FString::Printf(TEXT("Running costs about %s a month (fuel or power, insurance, upkeep). "), *MS(gp::toCents(Run1.runningMonthly))) +
 			(bUsed ? TEXT("Used units cost less but arrive worn, wear faster and break down more often.") : TEXT("New units break down rarely at first; wear raises the odds over the years."))), 4.f);
 	}
-	return Panel(Box, TEXT("Vehicles and big equipment"));
+	return Panel(Box, TEXT("Equipment and vehicles"));
 }
 
 TSharedRef<SWidget> SGrandPlanRoot::BuildSpotReport(int32 Type, gp::Id Space, bool bCompact)

@@ -135,8 +135,8 @@ double World::distanceKm(int districtA, int districtB) const {
 
 double World::storeQuality(const Business& b) const {
     const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
-    double kit = 0.5;
-    for (const KitTierDef& k : t.kits) if (k.tier == b.kitTier) kit = k.quality;
+    const double kit = kitQuality(b);
+    (void)t;
     const SupplierDef& s = data.suppliers[static_cast<size_t>(b.supplier)];
     const int role = data.roleIndex(t.staffRole);
     double skillSum = 0;
@@ -439,7 +439,7 @@ void World::unlock(const std::string& achievementId) {
     }
 }
 
-LaunchCost World::launchCost(int type, Id spaceId, int kitTier) const {
+LaunchCost World::launchCost(int type, Id spaceId, int kitTier, const Business* plan) const {
     LaunchCost c;
     if (type < 0 || type >= static_cast<int>(data.types.size())) return c;
     const BusinessTypeDef& t = data.types[static_cast<size_t>(type)];
@@ -448,6 +448,7 @@ LaunchCost World::launchCost(int type, Id spaceId, int kitTier) const {
         c.deposit = toCents((s.rentPerSqftYear + data.economy.camPerSqftYear) * s.sqft / 12.0) * 2;
     }
     for (const KitTierDef& k : t.kits) if (k.tier == kitTier) c.kit = toCents(k.cost);
+    if (plan && !plan->gear.empty()) c.kit = gearCost(type, plan->gear, plan->stations);
     // Equipment left in the space by the last tenant: take it over, or sell it off.
     if (spaceId >= 0 && spaceId < static_cast<Id>(spaces.size())) {
         const Space& s = spaces[static_cast<size_t>(spaceId)];
@@ -629,7 +630,7 @@ CommandResult World::launchBusiness(Id id) {
     Business* b = findBusiness(id);
     if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
     if (b->state != BizState::Planning) return CommandResult::fail("This business is already launched.");
-    const LaunchCost cost = launchCost(b->type, b->space, b->kitTier);
+    const LaunchCost cost = launchCost(b->type, b->space, b->kitTier, b);
     if (b->ledger.cash() < cost.total()) {
         return CommandResult::fail("The business needs " + formatMoneyShort(cost.total()) + " in cash to launch and has " +
                                    formatMoneyShort(b->ledger.cash()) + ". Get a loan or invest personal money first.");
@@ -1843,6 +1844,112 @@ void World::applyInboxChoice(InboxItem& item) {
             b->exclusive = true;
         }
     }
+}
+
+} // namespace gp
+
+namespace gp {
+
+namespace {
+const KitTierDef* kitAt(const BusinessTypeDef& t, int tier) {
+    for (const KitTierDef& k : t.kits) if (k.tier == tier) return &k;
+    return nullptr;
+}
+} // namespace
+
+double World::kitQuality(const Business& b) const {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    if (b.gear.empty() || t.gear.size() != b.gear.size()) {
+        const KitTierDef* k = kitAt(t, b.kitTier);
+        return k ? k->quality : 0.5;
+    }
+    double q = 0;
+    for (size_t i = 0; i < t.gear.size(); ++i) {
+        const KitTierDef* k = kitAt(t, b.gear[i]);
+        q += t.gear[i].share * (k ? k->quality : 0.1); // a missing item drags the whole place down
+    }
+    return q;
+}
+
+int World::kitPoints(const Business& b) const {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b.type)];
+    if (b.stations > 0 && !b.gear.empty()) return b.stations;
+    const KitTierDef* k = kitAt(t, b.kitTier);
+    return k ? k->points : 1;
+}
+
+Money World::gearCost(int type, const std::vector<int>& gear, int stations) const {
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(type)];
+    double total = 0;
+    for (size_t i = 0; i < t.gear.size() && i < gear.size(); ++i) {
+        const KitTierDef* k = kitAt(t, gear[i]);
+        if (!k) continue;
+        if (t.gear[i].station) total += t.gear[i].share * k->cost / std::max(1, k->points) * std::max(1, stations);
+        else total += t.gear[i].share * k->cost;
+    }
+    return toCents(std::round(total / 100.0) * 100.0);
+}
+
+namespace {
+void ensureGear(const World& w, Business& b) {
+    const BusinessTypeDef& t = w.data.types[static_cast<size_t>(b.type)];
+    if (b.gear.size() != t.gear.size()) b.gear.assign(t.gear.size(), b.kitTier);
+    if (b.stations <= 0) {
+        for (const KitTierDef& k : t.kits) if (k.tier == b.kitTier) b.stations = k.points;
+    }
+}
+} // namespace
+
+CommandResult World::setKitTier(Id id, int tier) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (b->state != BizState::Planning) return CommandResult::fail("The equipment is already ordered. Upgrades are on the Growth screen.");
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b->type)];
+    const KitTierDef* k = kitAt(t, tier);
+    if (!k) return CommandResult::fail("Unknown grade.");
+    b->kitTier = tier;
+    b->gear.assign(t.gear.size(), tier);
+    b->stations = k->points;
+    CommandResult r;
+    r.ok = true;
+    r.message = "Every item set to " + k->name + ".";
+    return r;
+}
+
+CommandResult World::setGear(Id id, int item, int grade) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (b->state != BizState::Planning) return CommandResult::fail("The equipment is already ordered.");
+    const BusinessTypeDef& t = data.types[static_cast<size_t>(b->type)];
+    if (item < 0 || item >= static_cast<int>(t.gear.size())) return CommandResult::fail("Unknown item.");
+    if (grade < 0 || grade > 3 || (grade > 0 && !kitAt(t, grade))) return CommandResult::fail("Unknown grade.");
+    if (grade == 0 && t.gear[static_cast<size_t>(item)].station) return CommandResult::fail("You need at least the basic version of this one.");
+    ensureGear(*this, *b);
+    b->gear[static_cast<size_t>(item)] = grade;
+    // The look follows the average grade.
+    double sum = 0;
+    for (const int g : b->gear) sum += g;
+    b->kitTier = std::max(1, static_cast<int>(std::lround(sum / static_cast<double>(b->gear.size()))));
+    CommandResult r;
+    r.ok = true;
+    r.message = t.gear[static_cast<size_t>(item)].name + (grade == 0 ? ": skipped." : ": " + kitAt(t, grade)->name + ".");
+    return r;
+}
+
+CommandResult World::setStations(Id id, int count) {
+    Business* b = findBusiness(id);
+    if (!b || !b->playerOwned) return CommandResult::fail("Not your business.");
+    if (b->state != BizState::Planning) return CommandResult::fail("The equipment is already ordered.");
+    const Space& s = spaces[static_cast<size_t>(b->space)];
+    const int maxFit = std::max(2, static_cast<int>(s.sqft / 150.0));
+    if (count < 1) return CommandResult::fail("You need at least one.");
+    if (count > maxFit) return CommandResult::fail("This space fits about " + std::to_string(maxFit) + " at most.");
+    ensureGear(*this, *b);
+    b->stations = count;
+    CommandResult r;
+    r.ok = true;
+    r.message = std::to_string(count) + " stations.";
+    return r;
 }
 
 } // namespace gp

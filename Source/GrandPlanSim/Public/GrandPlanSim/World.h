@@ -698,6 +698,8 @@ struct Business {
     Id space = kNoId;
     int district = 0;
     int kitTier = 2;
+    std::vector<int> gear;       // player-chosen grade per equipment item (0 none .. 3); empty = all at kitTier
+    int stations = 0;            // how many station items; 0 = the kit's default
     int supplier = 0;            // index into GameData::suppliers
     bool exclusive = false;
     std::array<std::int8_t, kDaysPerWeek> openHour{};
@@ -1028,7 +1030,14 @@ public:
     std::vector<Id> playerBusinesses() const;
     std::vector<Id> vacantSpaces(const std::string& kind) const;
     std::vector<Id> businessesForSale() const;
-    LaunchCost launchCost(int type, Id space, int kitTier) const;
+    LaunchCost launchCost(int type, Id space, int kitTier, const Business* plan = nullptr) const;
+    // Equipment chosen item by item. Quick kits set every item to one grade.
+    double kitQuality(const Business& b) const;
+    int kitPoints(const Business& b) const;
+    Money gearCost(int type, const std::vector<int>& gear, int stations) const;
+    CommandResult setGear(Id id, int item, int grade);
+    CommandResult setStations(Id id, int count);
+    CommandResult setKitTier(Id id, int tier);   // the quick way: every item at one grade
     LoanQuote quoteLoan(int bank, Id borrowerBusiness, Money amount, int termMonths, bool creditLine, int riskType) const;
     double distanceKm(int districtA, int districtB) const;
     double storeQuality(const Business& b) const;  // 0..1

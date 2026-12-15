@@ -72,10 +72,8 @@ double segmentRate(const World& world, int segment, int type) {
 
 double stationCapacity(const World& world, const Business& b) {
     const BusinessTypeDef& t = world.data.types[static_cast<size_t>(b.type)];
-    int points = 1;
-    for (const KitTierDef& k : t.kits) {
-        if (k.tier == b.kitTier) points = k.points;
-    }
+    (void)t;
+    int points = world.kitPoints(b);
     points += world.assetCapacity(b); // extra crews, bays, ovens bought as big purchases
     if (b.playerOwned) points += static_cast<int>(world.upgradeEffect(b, "capacity")); // chairs, bays, the unit next door
     return points * 60.0 / minutesPerVisit(world, b);

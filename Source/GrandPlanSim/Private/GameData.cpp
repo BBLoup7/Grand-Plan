@@ -217,6 +217,22 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         types[static_cast<size_t>(ti)].kits.push_back(k);
     }
 
+    if (!loadTable(directory, "equipment.csv", t, error)) return false;
+    for (const auto& row : t.rows) {
+        RowView r{t, row};
+        const int ti = typeIndex(r.text("type"));
+        if (ti < 0) {
+            error = "equipment.csv: unknown type " + r.text("type");
+            return false;
+        }
+        GearItemDef g;
+        g.name = r.text("name");
+        g.note = r.text("note");
+        g.share = r.number("share");
+        g.station = r.text("role") == "station";
+        types[static_cast<size_t>(ti)].gear.push_back(g);
+    }
+
     if (!loadTable(directory, "segments.csv", t, error)) return false;
     for (const auto& row : t.rows) {
         RowView r{t, row};

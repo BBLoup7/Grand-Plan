@@ -1110,9 +1110,31 @@ void testStaffingTruth() {
     CHECK(allBooksBalance(w));
 }
 
+void testItemisedEquipment() {
+    World w = newWorld(31);
+    const int salon = w.data.typeIndex("salon");
+    CHECK(!w.data.types[static_cast<size_t>(salon)].gear.empty());
+    CommandResult r = w.startBusiness(salon, firstVacant(w, salon), 2, "Gear Salon");
+    CHECK(r.ok);
+    const Id id = r.createdId;
+    Business& b = w.businesses[static_cast<size_t>(id)];
+    const Money quick = w.launchCost(salon, b.space, 2, &b).kit;
+    const double q2 = w.kitQuality(b);
+    CHECK(w.setKitTier(id, 2).ok);
+    CHECK(w.launchCost(salon, b.space, 2, &b).kit == quick);   // itemised quick kit costs the same
+    CHECK(std::fabs(w.kitQuality(b) - q2) < 1e-6);
+    CHECK(w.setGear(id, 5, 0).ok);                              // skip the decor
+    CHECK(w.launchCost(salon, b.space, 2, &b).kit < quick);
+    CHECK(w.kitQuality(b) < q2);
+    CHECK(!w.setGear(id, 0, 0).ok);                             // stations can't be skipped
+    CHECK(w.setStations(id, 3).ok);
+    CHECK(w.kitPoints(b) == 3);
+}
+
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"calendar and money", testCalendar},
+        {"itemised equipment", testItemisedEquipment},
         {"ledger", testLedger},
         {"world creation", testWorldCreation},
         {"calibration", testCalibrationGivesTypicalRevenue},

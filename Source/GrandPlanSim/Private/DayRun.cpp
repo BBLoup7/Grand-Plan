@@ -1364,7 +1364,7 @@ private:
         for (const Business& b : world.businesses) {
             if (!b.playerOwned || b.state == BizState::Bankrupt) continue;
             if (b.state == BizState::Planning) {
-                const LaunchCost c = world.launchCost(b.type, b.space, b.kitTier);
+                const LaunchCost c = world.launchCost(b.type, b.space, b.kitTier, &b);
                 out.push_back(b.name + " is still a plan. It needs " + formatMoneyShort(c.total()) + " to launch and has " +
                               formatMoneyShort(b.ledger.cash()) + ".");
                 continue;
