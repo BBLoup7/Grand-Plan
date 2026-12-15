@@ -243,6 +243,15 @@ void SGrandPlanRoot::Run(const gp::CommandResult& Result)
 	if (UGrandPlanSimSubsystem* Sub = SimSubsystem.Get())
 	{
 		Sub->ReportCommand(Result);
+		// A sound for what just happened: hiring, buying, selling, opening, or a refusal.
+		const FString Msg = S(Result.message);
+		FString Sound = TEXT("click");
+		if (!Result.ok) Sound = TEXT("error");
+		else if (Msg.Contains(TEXT(" joins ")) || Msg.Contains(TEXT("starts tomorrow")) || Msg.Contains(TEXT("signs the new contract"))) Sound = TEXT("hire");
+		else if (Msg.Contains(TEXT("Sold")) || Msg.Contains(TEXT(" sold ")) || Msg.Contains(TEXT("Investors bought"))) Sound = TEXT("sale");
+		else if (Msg.Contains(TEXT("lease")) || Msg.Contains(TEXT("is planned"))) Sound = TEXT("open");
+		else if (Msg.Contains(TEXT("Bought")) || Msg.Contains(TEXT("bought")) || Msg.Contains(TEXT("Ordered")) || Msg.Contains(TEXT("order")) || Msg.Contains(TEXT("for $"))) Sound = TEXT("cash");
+		Sub->PlaySfx(Sound);
 	}
 	if (!Result.message.empty())
 	{
@@ -764,6 +773,14 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildMainMenu()
 		Add(Col, Btn(Sub->IsMusicOn() ? TEXT("Music: on") : TEXT("Music: off"), [this]()
 		{
 			if (UGrandPlanSimSubsystem* S2 = SimSubsystem.Get()) S2->SetMusicOn(!S2->IsMusicOn());
+			bNeedsRebuild = true;
+		}, GPStyle::EButton::Ghost), 8.f);
+	}
+	if (Sub)
+	{
+		Add(Col, Btn(Sub->IsSfxOn() ? TEXT("Sounds: on") : TEXT("Sounds: off"), [this]()
+		{
+			if (UGrandPlanSimSubsystem* S2 = SimSubsystem.Get()) S2->SetSfxOn(!S2->IsSfxOn());
 			bNeedsRebuild = true;
 		}, GPStyle::EButton::Ghost), 8.f);
 	}

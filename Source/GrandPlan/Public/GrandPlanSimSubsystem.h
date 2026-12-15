@@ -51,6 +51,11 @@ public:
 	void NextTrack();
 	FString CurrentTrackName() const;
 
+	/** Short original sound effects from Content/Sfx: click, cash, hire, sale, open, error, bankrupt. */
+	void PlaySfx(const FString& Name);
+	void SetSfxOn(bool bOn);
+	bool IsSfxOn() const { return bSfxOn; }
+
 	/** Development builds only: run the midnight simulation now, N times in a row. */
 	void DevRunMidnights(int32 Count);
 	bool DevControlsEnabled() const;
@@ -82,4 +87,8 @@ private:
 	int32 MusicRate = 22050;
 	int32 MusicChannels = 1;
 	bool bMusicOn = true;
+	bool bSfxOn = true;
+	TMap<FString, TArray<uint8>> Sfx;
+	TWeakObjectPtr<UObject> SoundContext;
+	int32 PlayerBankruptSeen = -1;
 };

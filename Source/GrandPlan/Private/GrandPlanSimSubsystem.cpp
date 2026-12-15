@@ -128,6 +128,7 @@ void UGrandPlanSimSubsystem::StartNewWorld()
 		return;
 	}
 	SimWorld = Fresh;
+	PlayerBankruptSeen = -1;
 	LastMessage = TEXT("A new city is ready. Plan your first business to begin.");
 	bLastFailed = false;
 	SaveNow();
@@ -146,6 +147,19 @@ void UGrandPlanSimSubsystem::DevRunMidnights(int32 Count)
 	}
 	LastMessage = FString::Printf(TEXT("Dev: ran %d midnight%s. The world is now ahead of the real calendar and waits for it."), Count, Count == 1 ? TEXT("") : TEXT("s"));
 	bLastFailed = false;
+	{
+		// A sad trombone when one of your businesses goes under overnight.
+		int32 Broke = 0;
+		for (const gp::Business& B : SimWorld->businesses)
+		{
+			Broke += (B.playerOwned && B.state == gp::BizState::Bankrupt) ? 1 : 0;
+		}
+		if (PlayerBankruptSeen >= 0 && Broke > PlayerBankruptSeen)
+		{
+			PlaySfx(TEXT("bankrupt"));
+		}
+		PlayerBankruptSeen = Broke;
+	}
 	SaveNow();
 	OnWorldChanged.Broadcast();
 }
@@ -167,11 +181,32 @@ bool UGrandPlanSimSubsystem::TickClock(float DeltaSeconds)
 	}
 	SecondsSinceSave += DeltaSeconds;
 	FeedMusic();
+	if (PlayerBankruptSeen < 0)
+	{
+		PlayerBankruptSeen = 0;
+		for (const gp::Business& B : SimWorld->businesses)
+		{
+			PlayerBankruptSeen += (B.playerOwned && B.state == gp::BizState::Bankrupt) ? 1 : 0;
+		}
+	}
 	const int32 Ran = SimWorld->catchUpTo(RealToday());
 	if (Ran > 0)
 	{
 		LastMessage = TEXT("Midnight: the day has been simulated. Read your results in the morning briefing.");
 		bLastFailed = false;
+		{
+			// A sad trombone when one of your businesses goes under overnight.
+			int32 Broke = 0;
+			for (const gp::Business& B : SimWorld->businesses)
+			{
+				Broke += (B.playerOwned && B.state == gp::BizState::Bankrupt) ? 1 : 0;
+			}
+			if (PlayerBankruptSeen >= 0 && Broke > PlayerBankruptSeen)
+			{
+				PlaySfx(TEXT("bankrupt"));
+			}
+			PlayerBankruptSeen = Broke;
+		}
 		SaveNow();
 		OnWorldChanged.Broadcast();
 	}
@@ -242,6 +277,25 @@ void UGrandPlanSimSubsystem::StartMusic(UObject* WorldContext)
 	{
 		return;
 	}
+	SoundContext = WorldContext;
+	{
+		// Sound effects share the music's reader; each plays on its own short-lived stream.
+		TArray<FString> SfxFiles;
+		const FString SfxDir = FPaths::ProjectContentDir() / TEXT("Sfx");
+		IFileManager::Get().FindFiles(SfxFiles, *(SfxDir / TEXT("*.wav")), true, false);
+		for (const FString& File : SfxFiles)
+		{
+			TArray<uint8> Bytes;
+			TArray<uint8> Pcm;
+			int32 Rate = 0;
+			int32 Channels = 0;
+			if (FFileHelper::LoadFileToArray(Bytes, *(SfxDir / File)) && ReadWav(Bytes, Pcm, Rate, Channels) && Rate == 22050 && Channels == 1)
+			{
+				Sfx.Add(FPaths::GetBaseFilename(File), MoveTemp(Pcm));
+			}
+		}
+		GConfig->GetBool(TEXT("GrandPlan"), TEXT("Sfx"), bSfxOn, GGameUserSettingsIni);
+	}
 	TArray<FString> Files;
 	const FString Dir = FPaths::ProjectContentDir() / TEXT("Music");
 	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.wav")), true, false);
@@ -311,6 +365,31 @@ void UGrandPlanSimSubsystem::FeedMusic()
 		++MusicIndex;
 		QueueTrack(MusicIndex);
 	}
+}
+
+void UGrandPlanSimSubsystem::PlaySfx(const FString& Name)
+{
+	const TArray<uint8>* Pcm = Sfx.Find(Name);
+	UObject* Ctx = SoundContext.Get();
+	if (!bSfxOn || !Pcm || !Ctx)
+	{
+		return;
+	}
+	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
+	Wave->SetSampleRate(22050);
+	Wave->NumChannels = 1;
+	Wave->Duration = static_cast<float>(Pcm->Num()) / (22050.f * 2.f);
+	Wave->SoundGroup = SOUNDGROUP_Effects;
+	Wave->bLooping = false;
+	Wave->QueueAudio(Pcm->GetData(), Pcm->Num());
+	UGameplayStatics::PlaySound2D(Ctx, Wave, 0.55f);
+}
+
+void UGrandPlanSimSubsystem::SetSfxOn(bool bOn)
+{
+	bSfxOn = bOn;
+	GConfig->SetBool(TEXT("GrandPlan"), TEXT("Sfx"), bSfxOn, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 void UGrandPlanSimSubsystem::SetMusicOn(bool bOn)
