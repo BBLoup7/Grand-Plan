@@ -69,7 +69,6 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCashPanel(const gp::Business& B)
 		Till > gp::toCents(1500.0) ? GPStyle::Warn : GPStyle::Muted));
 	Tiles.Add(Tile(TEXT("Last deposit"), B.lastDeposit > 0 ? S(gp::isoDay(B.lastDeposit)) : FString(TEXT("never")),
 		B.lastDeposit > 0 ? FString::Printf(TEXT("%d days ago"), W->today() - B.lastDeposit) : FString()));
-	Tiles.Add(Tile(TEXT("Lost to theft or errors"), M(B.tillLostTotal), TEXT("all time"), GPStyle::Muted, B.tillLostTotal > 0 ? GPStyle::Bad : FLinearColor::White));
 	Add(Box, TileRow(Tiles), 0.f);
 
 	// Cards
@@ -91,7 +90,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCashPanel(const gp::Business& B)
 	struct FMode { int32 Mode; const TCHAR* Name; FString Note; };
 	const FMode Modes[] = {
 		{gp::CashByOwner, TEXT("You"), TimeCost("bank_run") + TEXT(" per trip; cash waits until you go")},
-		{gp::CashByStaff, TEXT("Staff, nightly"), TEXT("free; now and then an envelope goes missing")},
+		{gp::CashByStaff, TEXT("Staff, nightly"), TEXT("each night at closing, on staff time")},
 		{gp::CashByGuards, TEXT("Armored pickup"), FString::Printf(TEXT("%s a month, Mon and Thu, insured"), *M(gp::toCents(E.armoredMonthly)))},
 	};
 	TSharedRef<SHorizontalBox> ModeRow = HBox();
@@ -110,7 +109,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCashPanel(const gp::Business& B)
 		Add(Box, Btn(FString::Printf(TEXT("Take %s to the bank %s"), *M(Till), *TimeCost("bank_run")), [this, BizId]() { Run(Sim()->bankRun(BizId)); },
 			GPStyle::EButton::Secondary, Till > 0), 10.f);
 	}
-	Add(Box, HintPara(TEXT("Cash left in the shop overnight can be stolen, more often in rough districts and when the till is full. Card sales land in the bank the same day.")), 8.f);
+	Add(Box, HintPara(TEXT("Cash in the till is not in the bank: it cannot pay bills or loans until someone deposits it. Card sales land in the bank the same day.")), 8.f);
 	return Panel(Box, TEXT("Payments and cash"));
 }
 

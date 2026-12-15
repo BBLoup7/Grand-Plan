@@ -367,35 +367,7 @@ private:
         if (b.cashMode == CashByGuards && (weekday == 0 || weekday == 3)) {
             deposit("Armored pickup to the bank");
         } else if (b.cashMode == CashByStaff && b.state == BizState::Open && !b.staff.empty()) {
-            const Money till = b.ledger.raw(Account::CashOnHand);
-            bool shady = false;
-            for (Id pid : b.staff) shady = shady || world.people[static_cast<size_t>(pid)].redFlag;
-            // Most nights the deposit arrives. Sometimes an envelope does not.
-            const double careful = (world.upgradeEffect(b, "pos") > 0 ? 0.5 : 1.0) * (world.hasSupport(b, "bookkeeper") ? 0.5 : 1.0);
-            if (till > 0 && rng.chance((shady ? 0.02 : 0.003) * careful)) {
-                const Money lost = toCents(toDollars(till) * rng.range(0.3, 1.0));
-                b.ledger.post(today, "Deposit went missing", {{Account::OtherExpense, lost}, {Account::CashOnHand, -lost}});
-                b.tillLostTotal += lost;
-                world.addInbox("note", b.name + ": a deposit went missing",
-                               formatMoney(lost) + " never reached the bank. Staff deposits are convenient, but someone always has the envelope." +
-                                   (shady ? " One of your staff has a past a background check would have shown." : ""),
-                               {}, 0, today);
-            }
             deposit("Staff deposit");
-        }
-        // A full till invites trouble, more so in rough, cheap districts.
-        const Money till = b.ledger.raw(Account::CashOnHand);
-        if (till > toCents(300.0)) {
-            const double rough = 2.0 - std::min(1.5, d.districts[static_cast<size_t>(b.district)].rentMult);
-            if (rng.chance(0.0008 * std::sqrt(toDollars(till) / 300.0) * rough)) {
-                const Money lost = toCents(toDollars(till) * rng.range(0.4, 1.0));
-                b.ledger.post(today, "Break-in: cash stolen", {{Account::OtherExpense, lost}, {Account::CashOnHand, -lost}});
-                b.tillLostTotal += lost;
-                world.addInbox("note", b.name + ": break-in overnight",
-                               "Someone broke in and took " + formatMoney(lost) + " from the till. Cash that sits in the shop is at risk; deposits or an armored pickup keep it small.",
-                               {}, 0, today);
-                world.addNews("City", "Police are investigating an overnight break-in at " + b.name + " in " + d.districts[static_cast<size_t>(b.district)].name + ".");
-            }
         }
     }
 
