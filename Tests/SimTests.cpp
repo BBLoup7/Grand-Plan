@@ -386,21 +386,28 @@ void testBooksByHand() {
     Business& b = w.businesses[static_cast<size_t>(id)];
     CHECK(b.books.open);
     CHECK(!b.books.items.empty());
-    for (size_t i = 0; i < b.books.items.size(); ++i) CHECK(w.sortBookItem(id, static_cast<int>(i), b.books.items[i].answer).ok);
+    // The owner's own groups: a sub-group under Service.
+    const CommandResult g = w.addBookGroup(id, "Espresso drinks", 1);
+    CHECK(g.ok);
+    for (size_t i = 0; i < b.books.items.size(); ++i) CHECK(w.sortBookItem(id, static_cast<int>(i), static_cast<int>(g.createdId)).ok);
     const double trust = w.player.bankTrust[0];
-    CHECK(w.fileBooks(id, b.books.salesTax, b.books.cashEnd).ok);
+    const Money fees = b.ledger.balance(Account::Fees);
+    CHECK(w.fileBooks(id).ok);
     CHECK(b.booksDone);
-    CHECK(b.books.lastErrors == 0);
     CHECK(w.player.bankTrust[0] > trust);
-    // Next week, a sloppy filing costs money.
+    CHECK(b.ledger.balance(Account::Fees) == fees);       // sorting "wrong" costs nothing, it just reads wrong
+    const std::vector<Money> tot = w.bookTotals(b, 0, w.day);
+    CHECK(tot[static_cast<size_t>(g.createdId)] != 0);
+    CHECK(tot[0] == tot[static_cast<size_t>(g.createdId)]); // rolls up into Revenue
+    // Next week, a firm sorts in detail and bills per line plus a share of sales.
+    CHECK(w.setBooksByHand(id, false).ok);
+    w.player.minutesLeft = 960;
+    CHECK(w.setAccountingService(id, true).ok);
+    const size_t groupsBefore = b.bookGroups.size();
+    CHECK(w.accountingFirmFee(b) > 0);
     for (int i = 0; i < 7; ++i) w.runMidnight();
     Business& b2 = w.businesses[static_cast<size_t>(id)];
-    CHECK(!b2.booksDone);
-    CHECK(w.openBooks(id).ok);
-    const Money before = b2.ledger.balance(Account::Fees);
-    CHECK(w.fileBooks(id, 0, 0).ok);
-    CHECK(b2.books.lastErrors > 0);
-    CHECK(b2.ledger.balance(Account::Fees) > before);
+    CHECK(b2.bookGroups.size() > groupsBefore);
 }
 
 void testMarketingAndWear() {

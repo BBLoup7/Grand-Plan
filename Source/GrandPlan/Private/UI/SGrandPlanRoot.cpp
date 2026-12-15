@@ -1412,12 +1412,13 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 		}, bQuick ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost, !bQuick));
 		AddRow(Modes, Btn(TEXT("By hand"), [this, Id]() { Run(Sim()->setBooksByHand(Id, true)); },
 			B->booksByHand ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost, !B->booksByHand));
-		AddRow(Modes, Btn(FString::Printf(TEXT("Accounting firm %s/wk"), *MS(gp::toCents(D.economy.accountingServiceWeekly))), [this, Id]() { Run(Sim()->setAccountingService(Id, true)); },
+		AddRow(Modes, Btn(FString::Printf(TEXT("Accounting firm ~%s/wk"), *MS(W->accountingFirmFee(*B))), [this, Id]() { Run(Sim()->setAccountingService(Id, true)); },
 			B->accountingService ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost, !B->accountingService));
 		Add(Books, Modes, 8.f);
 		if (B->accountingService)
 		{
-			Add(Books, Para(FString::Printf(TEXT("An accounting firm does them for %s a week."), *MS(gp::toCents(D.economy.accountingServiceWeekly)))));
+			Add(Books, Para(FString::Printf(TEXT("An accounting firm sorts every line in detail: $%.2f a bank line plus %.1f%% of sales. This week about %s."),
+				D.economy.accountingPerLine, D.economy.accountingRevenueShare * 100.0, *MS(W->accountingFirmFee(*B)))));
 		}
 		else
 		{
@@ -1425,17 +1426,13 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 				B->booksDone ? ColGood : ColWarn));
 			if (B->booksByHand)
 			{
-				Add(Books, HintPara(TEXT("You sort each bank line, report the sales tax and reconcile the cash. Clean books build bank trust; mistakes cost correction fees and tax penalties.")), 4.f);
-				if (B->books.lastErrors >= 0)
-				{
-					Add(Books, Para(B->books.lastErrors == 0 ? FString::Printf(TEXT("Last filing: clean. %d clean weeks in a row."), B->cleanBooksWeeks)
-						: FString::Printf(TEXT("Last filing: %d errors."), B->books.lastErrors), B->books.lastErrors == 0 ? ColGood : ColBad, 10), 4.f);
-				}
+				Add(Books, HintPara(TEXT("You sort each bank line into your own groups, as fine as you like. Nothing checks you: sloppy sorting just makes your reports misleading.")), 4.f);
 				Add(Books, Button(B->books.open ? FString(TEXT("Worksheet open below")) : TEXT("Open this week's worksheet ") + TimeCost("do_books_hand"),
 					[this, Id]() { Run(Sim()->openBooks(Id)); }, !B->booksDone && !B->books.open), 8.f);
 			}
 			else
 			{
+				Add(Books, HintPara(TEXT("Quick books sort into broad groups only (service, product, rent...).")), 4.f);
 				Add(Books, Button(TEXT("Do them ") + TimeCost("do_books", bUseAssistant), [this, Id]() { Run(Sim()->doBooks(Id, bUseAssistant)); }, !B->booksDone), 8.f);
 			}
 		}
@@ -1472,51 +1469,86 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildBusiness()
 	Add(Box, BuildNichePanel(*B), 10.f);
 	Add(Box, BuildCashPanel(*B), 10.f);
 
-	// The books worksheet, when open.
-	if (B->books.open)
+	// Your books: the owner's groups with 30-day totals, and the worksheet when open.
+	if (!B->bookGroups.empty())
 	{
-		const gp::BookWorksheet& WS = B->books;
-		static const TCHAR* Short[] = {TEXT("Sales"), TEXT("Stock"), TEXT("Wages"), TEXT("Rent"), TEXT("Utilities"), TEXT("Marketing"), TEXT("Insurance"), TEXT("Fees/tax"), TEXT("Loans"), TEXT("Owner"), TEXT("Equipment")};
-		static_assert(UE_ARRAY_COUNT(Short) == gp::kBookCategoryCount, "One short name per books category");
-		TSharedRef<SVerticalBox> Sheet = Column();
-		Add(Sheet, HintPara(FString::Printf(TEXT("Bank lines from %s to %s. Sort each one, then fill in the two boxes and file. Categories: %s."),
-			*S(gp::isoDay(WS.from)), *S(gp::isoDay(WS.to)),
-			TEXT("Sales, Stock and supplies, Wages and payroll, Rent, Utilities, Marketing, Insurance, Fees permits and taxes, Loans and interest, Owner money in or out, Equipment and fit-out"))), 6.f);
-		TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
-		HeaderRow(Grid, {TEXT("Date"), TEXT("Bank line"), TEXT("Amount"), TEXT("Category")});
-		int32 Sorted = 0;
-		for (int32 It = 0; It < static_cast<int32>(WS.items.size()); ++It)
+		const FString PickKey = FString::Printf(TEXT("books_grp_%d"), Id);
+		const int32 Pick = Inputs.Contains(PickKey) ? FCString::Atoi(*Inputs.FindRef(PickKey)) : -1;
+		const std::vector<gp::Money> Totals = W->bookTotals(*B, W->today() - 29, W->today());
+		TSharedRef<SVerticalBox> Tree = Column();
+		// Depth-first walk so children sit under their parent.
+		TFunction<void(int32, int32)> Walk = [&](int32 Parent, int32 Depth)
 		{
-			const gp::BookItem& Line = WS.items[static_cast<size_t>(It)];
-			Sorted += Line.chosen >= 0 ? 1 : 0;
-			const int32 R = It + 1;
-			Cell(Grid, 0, R, Text(S(gp::isoDay(Line.day)), 10, false, ColDim));
-			Cell(Grid, 1, R, Text(S(Line.memo), 10));
-			Cell(Grid, 2, R, Text(M(Line.amount), 10, false, Line.amount >= 0 ? ColGood : ColText));
-			TSharedRef<SHorizontalBox> Chips = HBox();
-			for (int32 Cat = 0; Cat < gp::kBookCategoryCount; ++Cat)
+			for (int32 G = 0; G < static_cast<int32>(B->bookGroups.size()); ++G)
 			{
-				AddRow(Chips, Btn(Short[Cat], [this, Id, It, Cat]() { Run(Sim()->sortBookItem(Id, It, Cat)); },
-					Line.chosen == Cat ? GPStyle::EButton::Primary : GPStyle::EButton::Ghost), 2.f);
+				const gp::BookGroup& Grp = B->bookGroups[static_cast<size_t>(G)];
+				if (Grp.parent != Parent)
+				{
+					continue;
+				}
+				TSharedRef<SHorizontalBox> Row = HBox();
+				AddRow(Row, SNew(SBox).WidthOverride(16.f * static_cast<float>(Depth))[SNullWidget::NullWidget], 0.f);
+				AddRow(Row, Btn(S(Grp.name), [this, PickKey, G]() { Inputs.Add(PickKey, FString::FromInt(G)); bNeedsRebuild = true; },
+					Pick == G ? GPStyle::EButton::ChipActive : GPStyle::EButton::Chip), 8.f);
+				AddRow(Row, Text(M(Totals[static_cast<size_t>(G)]), Depth == 0 ? 11 : 10, Depth == 0, Totals[static_cast<size_t>(G)] >= 0 ? ColText : ColDim), 0.f);
+				Add(Tree, Row, 2.f);
+				if (Depth < 6)
+				{
+					Walk(G, Depth + 1);
+				}
 			}
-			Cell(Grid, 3, R, Chips);
-		}
-		Add(Sheet, Grid, 10.f);
-		const FString TaxKey = FString::Printf(TEXT("books_tax_%d"), Id);
-		const FString CashKey = FString::Printf(TEXT("books_cash_%d"), Id);
-		TSharedRef<SHorizontalBox> Recon = HBox();
-		AddRow(Recon, Text(FString::Printf(TEXT("Taxable sales %s at %.1f%%. Sales tax collected  $"), *M(WS.taxableSales), D.economy.salesTax * 100.0), 10, false, ColDim), 4.f);
-		AddRow(Recon, Input(TaxKey, TEXT("0"), 80.f), 16.f);
-		AddRow(Recon, Text(FString::Printf(TEXT("Cash at the start %s. Cash at the end  $"), *M(WS.cashStart)), 10, false, ColDim), 4.f);
-		AddRow(Recon, Input(CashKey, TEXT("0"), 90.f), 16.f);
-		AddRow(Recon, PrimaryButton(FString::Printf(TEXT("File the books (%d of %d sorted)"), Sorted, static_cast<int32>(WS.items.size())), [this, Id, TaxKey, CashKey]()
+		};
+		Walk(-1, 0);
+		if (Totals.back() != 0)
 		{
-			Run(Sim()->fileBooks(Id, gp::toCents(InputNumber(TaxKey)), gp::toCents(InputNumber(CashKey))));
-			Inputs.Remove(TaxKey);
-			Inputs.Remove(CashKey);
-		}));
-		Add(Sheet, Recon, 4.f);
-		Add(Box, Panel(Sheet, TEXT("Books worksheet"), TEXT("unsorted lines count as errors")), 10.f);
+			Add(Tree, Text(FString::Printf(TEXT("Unsorted  %s"), *M(Totals.back())), 10, false, ColWarn), 4.f);
+		}
+		const FString NewKey = FString::Printf(TEXT("books_new_%d"), Id);
+		TSharedRef<SHorizontalBox> AddRowBox = HBox();
+		AddRow(AddRowBox, Input(NewKey, TEXT("New group name"), 200.f), 6.f);
+		AddRow(AddRowBox, Button(Pick >= 0 ? TEXT("Add inside selected") : TEXT("Add at top level"), [this, Id, NewKey, Pick]()
+		{
+			Run(Sim()->addBookGroup(Id, Std(InputValue(NewKey)), Pick));
+			Inputs.Remove(NewKey);
+		}), 0.f);
+		Add(Tree, AddRowBox, 8.f);
+		Add(Tree, HintPara(TEXT("Select a group, then click lines in the worksheet to put them there. Add sub-groups such as Revenue > Service > Men's cut.")), 4.f);
+
+		TSharedRef<SHorizontalBox> BooksRow = HBox();
+		AddFill(BooksRow, Panel(Tree, TEXT("Your books"), TEXT("last 30 days, by your groups")));
+		if (B->books.open)
+		{
+			const gp::BookWorksheet& WS = B->books;
+			auto GroupName = [B](int32 G) -> FString
+			{
+				FString Name;
+				for (int32 Guard = 0; G >= 0 && G < static_cast<int32>(B->bookGroups.size()) && Guard < 8; ++Guard)
+				{
+					Name = S(B->bookGroups[static_cast<size_t>(G)].name) + (Name.IsEmpty() ? FString() : TEXT(" > ") + Name);
+					G = B->bookGroups[static_cast<size_t>(G)].parent;
+				}
+				return Name.IsEmpty() ? FString(TEXT("unsorted")) : Name;
+			};
+			TSharedRef<SVerticalBox> Sheet = Column();
+			TSharedRef<SGridPanel> Grid = SNew(SGridPanel);
+			HeaderRow(Grid, {TEXT("Date"), TEXT("Bank line"), TEXT("Amount"), TEXT("Group")});
+			int32 Sorted = 0;
+			for (int32 It = 0; It < static_cast<int32>(WS.items.size()); ++It)
+			{
+				const gp::BookItem& Line = WS.items[static_cast<size_t>(It)];
+				Sorted += Line.chosen >= 0 ? 1 : 0;
+				const int32 R = It + 1;
+				Cell(Grid, 0, R, Text(S(gp::isoDay(Line.day)), 10, false, ColDim));
+				Cell(Grid, 1, R, Text(S(Line.memo), 10));
+				Cell(Grid, 2, R, Text(M(Line.amount), 10, false, Line.amount >= 0 ? ColGood : ColText));
+				Cell(Grid, 3, R, Btn(GroupName(Line.chosen), [this, Id, It, Pick]() { Run(Sim()->sortBookItem(Id, It, Pick)); },
+					Line.chosen >= 0 ? GPStyle::EButton::Secondary : GPStyle::EButton::Ghost));
+			}
+			Add(Sheet, Grid, 6.f);
+			Add(Sheet, PrimaryButton(FString::Printf(TEXT("File the books (%d of %d sorted)"), Sorted, static_cast<int32>(WS.items.size())), [this, Id]() { Run(Sim()->fileBooks(Id)); }), 8.f);
+			AddFill(BooksRow, Panel(Sheet, TEXT("This week's bank lines"), S(gp::isoDay(WS.from)) + TEXT(" to ") + S(gp::isoDay(WS.to))), 0.f);
+		}
+		Add(Box, BooksRow, 10.f);
 	}
 
 	// Supplier

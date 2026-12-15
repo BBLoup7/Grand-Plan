@@ -328,7 +328,9 @@ struct Economy {
     double stockPerSqft = 20;         // stock (at cost) a store can hold per square foot
     double franchiseSetup = 35000;    // disclosure document, legal and the operations manual
     double franchiseFee = 30000;      // paid by each new franchisee
-    double accountingServiceWeekly = 125;
+    double accountingServiceWeekly = 125;   // rough guide only; the firm bills per line plus a share of sales
+    double accountingPerLine = 2.25;
+    double accountingRevenueShare = 0.006;
     double lateBooksFee = 75;
     int candidatesPerPosting = 4;
     double dailyNoise = 0.10;

@@ -60,19 +60,27 @@ struct GP_API ProductState {
     double expiringWithin(Day today, int days) const; // units whose shelf life ends within `days`
 };
 
-// The weekly books, done by hand: sort each bank line, then reconcile cash and sales tax.
+// Open books: the owner builds their own groups (Revenue > Service > Men's cut ...) and sorts
+// each week's bank lines into them. There is no "right" answer; badly sorted books just give
+// misleading reports. Quick books sort into broad groups; an accounting firm sorts in detail.
 enum BookCategory : int {
     BookSales = 0, BookSupplies, BookWages, BookRent, BookUtilities, BookMarketing, BookInsurance, BookFees, BookLoan, BookOwner, BookEquipment,
     kBookCategoryCount
 };
 GP_API const char* bookCategoryName(int category);
 
+struct BookGroup {
+    std::string name;
+    int parent = -1;       // -1 = top level
+    bool income = false;
+};
+
 struct BookItem {
     Day day = 0;
     std::string memo;
     Money amount = 0;  // cash in (+) or out (-)
-    int answer = 0;    // the right category
-    int chosen = -1;   // what the player picked
+    int answer = 0;    // what kind of money move it really is (BookCategory), used by quick books and the firm
+    int chosen = -1;   // the group it was sorted into (-1 unsorted)
 };
 
 struct BookWorksheet {
@@ -81,10 +89,10 @@ struct BookWorksheet {
     Day to = 0;                // last day covered
     std::vector<BookItem> items;
     Money cashStart = 0;
-    Money cashEnd = 0;         // the right answer for the reconciliation
+    Money cashEnd = 0;
     Money taxableSales = 0;
-    Money salesTax = 0;        // the right answer for the sales tax line
-    int lastErrors = -1;       // errors in the last filing (-1 = none filed yet)
+    Money salesTax = 0;
+    int lastErrors = -1;       // unused (kept for layout)
 };
 
 struct DayStats {
@@ -747,6 +755,8 @@ struct Business {
     bool accountingService = false;
     bool booksByHand = false;    // the owner sorts and reconciles the books on a worksheet
     BookWorksheet books;
+    std::vector<BookGroup> bookGroups;   // the owner's chart of groups
+    std::vector<BookItem> booked;        // sorted lines, newest last (last ~600 kept)
     int cleanBooksWeeks = 0;     // filings in a row with no errors
     std::array<Money, kBudgetCount> budget{};          // monthly caps by BudgetCategory; 0 = no cap
     std::array<Money, kBudgetCount> budgetSpent{};     // spent so far this month
@@ -1011,7 +1021,13 @@ public:
 
     CommandResult openBooks(Id business);                       // prepares this week's worksheet
     CommandResult sortBookItem(Id business, int item, int category);
-    CommandResult fileBooks(Id business, Money salesTax, Money cashEnd);
+    CommandResult fileBooks(Id business);
+    CommandResult addBookGroup(Id business, const std::string& name, int parent);
+    CommandResult renameBookGroup(Id business, int group, const std::string& name);
+    std::vector<Money> bookTotals(const Business& b, Day from, Day to) const; // per group, children rolled up
+    Money accountingFirmFee(const Business& b) const;  // this week's fee: per bank line plus a share of sales
+    void autoBook(Business& b, bool detailed);          // quick (broad groups) or firm (detailed groups)
+    std::vector<BookItem> bankLines(const Business& b, Day from, Day to) const;
     CommandResult buyBusiness(Id business);
     CommandResult answerInbox(Id item, int option);
     CommandResult scoutBusiness(Id business, bool viaAssistant = false);

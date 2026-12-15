@@ -136,6 +136,8 @@ bool GameData::loadFromDirectory(const std::string& directory, std::string& erro
         else if (k == "cam_per_sqft_year") e.camPerSqftYear = v;
         else if (k == "accounting_service_weekly") e.accountingServiceWeekly = v;
         else if (k == "late_books_fee") e.lateBooksFee = v;
+        else if (k == "accounting_per_line") e.accountingPerLine = v;
+        else if (k == "accounting_revenue_share") e.accountingRevenueShare = v;
         else if (k == "candidates_per_posting") e.candidatesPerPosting = static_cast<int>(v);
         else if (k == "daily_noise") e.dailyNoise = v;
     }

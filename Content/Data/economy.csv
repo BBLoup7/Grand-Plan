@@ -24,6 +24,8 @@ reputation_speed,0.03
 cam_per_sqft_year,4.0
 accounting_service_weekly,125
 late_books_fee,75
+accounting_per_line,2.25
+accounting_revenue_share,0.006
 candidates_per_posting,4
 daily_noise,0.10
 card_terminal_setup,399

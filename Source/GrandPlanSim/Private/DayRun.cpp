@@ -537,8 +537,9 @@ private:
             bool software = false;
             for (const UpgradeState& u : b.upgrades) software = software || (d.upgrades[static_cast<size_t>(u.def)].effect == "books" && u.readyDay <= today);
             if (b.accountingService) {
-                const Money fee = toCents(d.economy.accountingServiceWeekly);
-                world.payFromBusiness(b, fee, Account::Fees, "Accounting service");
+                const Money fee = world.accountingFirmFee(b);
+                world.autoBook(b, true);
+                world.payFromBusiness(b, fee, Account::Fees, "Accounting firm");
                 // If you own a bookkeeping practice, it does the work and keeps the fee.
                 for (Business& firm : world.businesses) {
                     if (firm.playerOwned && firm.state == BizState::Open && d.types[static_cast<size_t>(firm.type)].id == "accounting" && firm.id != b.id) {
@@ -547,10 +548,11 @@ private:
                     }
                 }
             } else if (inHouse) {
-                // The bookkeeper files them.
+                // The bookkeeper files them, in detail.
+                world.autoBook(b, true);
             } else if (software && !b.booksDone) {
-                // Bank feeds sort most of it; now and then a miscoded item costs a small penalty.
-                if (rng.chance(0.08)) world.payFromBusiness(b, toCents(d.economy.lateBooksFee * 0.5), Account::Fees, "Books: a miscoded item corrected");
+                // Bank feeds sort it into broad groups.
+                world.autoBook(b, false);
             } else if (!b.booksDone) {
                 world.payFromBusiness(b, toCents(d.economy.lateBooksFee), Account::Fees, "Late filing and payroll penalties");
                 for (Id pid : b.staff) {
