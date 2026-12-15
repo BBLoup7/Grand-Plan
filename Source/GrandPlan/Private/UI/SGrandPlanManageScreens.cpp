@@ -166,7 +166,16 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildCostsCard(const gp::Statement& St)
 		Row->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[TextLabel(Note, 10, false, GPStyle::Faint)];
 		Add(Box, Row, 6.f);
 	};
-	Add(Box, Caption(TEXT("By function")), 0.f);
+	{
+		// The same split as a pie, so the biggest cost jumps out.
+		const TArray<float> Vals = {static_cast<float>(gp::toDollars(St.costOfSales)), static_cast<float>(gp::toDollars(St.people)), static_cast<float>(gp::toDollars(St.selling)),
+			static_cast<float>(gp::toDollars(St.admin)), static_cast<float>(gp::toDollars(St.depreciation + St.interest))};
+		const TArray<FString> Names = {TEXT("Cost of sales"), TEXT("People"), TEXT("Selling"), TEXT("General and admin"), TEXT("Depreciation and interest")};
+		const TArray<FString> Texts = {M(St.costOfSales), M(St.people), M(St.selling), M(St.admin), M(St.depreciation + St.interest)};
+		const TArray<FLinearColor> Cols = {GPStyle::Accent, GPStyle::Good, GPStyle::Warn, FLinearColor::FromSRGBColor(FColor(170, 130, 255)), FLinearColor::FromSRGBColor(FColor(90, 200, 230))};
+		Add(Box, GPPieWithLegend(Names, Vals, Texts, Cols, TEXT("costs"), 110.f), 0.f);
+	}
+	Add(Box, Caption(TEXT("By function")), 14.f);
 	Line(TEXT("Cost of sales"), St.costOfSales, GPStyle::Accent, TEXT("goods sold and spoiled"));
 	Line(TEXT("People"), St.people, GPStyle::Accent, TEXT("wages, payroll tax, benefits"));
 	Line(TEXT("Selling"), St.selling, GPStyle::Accent, TEXT("advertising, card fees"));
@@ -344,6 +353,7 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaffDevelopPanel(const gp::Business& B
 				const gp::Employee& T = W->people[static_cast<size_t>(Tp)];
 				TSharedRef<SVerticalBox> CardBox = Column();
 				TSharedRef<SHorizontalBox> Top = HBox();
+				AddRow(Top, SNew(SGrandPlanFace).Seed(static_cast<int32>(Tp)).Size(30.f).Mood(0.6f), 8.f);
 				AddFill(Top, Text(S(T.name), 12, true, FLinearColor::White));
 				AddRow(Top, Text(FString::Printf(TEXT("$%.2f/h"), T.terms.wage), 12, true, MText), 0.f);
 				Add(CardBox, Top, 0.f);

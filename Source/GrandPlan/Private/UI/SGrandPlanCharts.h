@@ -204,6 +204,48 @@ private:
 	float Height = 22.f;
 };
 
+/** A friendly cartoon portrait, the same for the same seed: skin, hair, eyes, glasses, beard, clothes. */
+class SGrandPlanFace : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanFace) : _Seed(0), _Size(48.f), _Mood(0.6f) {}
+		SLATE_ARGUMENT(int32, Seed)
+		SLATE_ARGUMENT(float, Size)
+		SLATE_ARGUMENT(float, Mood)   // 0 frown .. 1 big smile
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	int32 Seed = 0;
+	float Size = 48.f;
+	float Mood = 0.6f;
+};
+
+/** A small picture of a product or service, picked from its name (scissors, cup, loaf, wrench...). */
+class SGrandPlanProductIcon : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGrandPlanProductIcon) : _Size(28.f), _Color(FLinearColor::White) {}
+		SLATE_ARGUMENT(FString, Name)
+		SLATE_ARGUMENT(float, Size)
+		SLATE_ARGUMENT(FLinearColor, Color)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	FString Name;
+	float Size = 28.f;
+	FLinearColor Color;
+};
+
 /** A pie drawn as a thick ring of slices, with an optional label in the middle. */
 class SGrandPlanPie : public SLeafWidget
 {

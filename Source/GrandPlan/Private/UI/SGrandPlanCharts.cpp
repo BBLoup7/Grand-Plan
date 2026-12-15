@@ -28,6 +28,12 @@ namespace
 		return &Brush;
 	}
 
+	const FSlateBrush* ChartRound()
+	{
+		static const FSlateRoundedBoxBrush Brush(FLinearColor::White, 1000.f);
+		return &Brush;
+	}
+
 	const FSlateBrush* ChartPanel()
 	{
 		static const FSlateRoundedBoxBrush Brush(FLinearColor::White, 10.f);
@@ -672,6 +678,253 @@ int32 SGrandPlanPie::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		ChartText(OutDrawElements, LayerId + 2, AllottedGeometry, static_cast<float>(C.X) - TextW * 0.5f, static_cast<float>(C.Y) - Size / 14.f, Center, Font, GPStyle::Text);
 	}
 	return LayerId + 2;
+}
+
+// ---- Face -----------------------------------------------------------------------------------
+
+void SGrandPlanFace::Construct(const FArguments& InArgs)
+{
+	Seed = InArgs._Seed;
+	Size = InArgs._Size;
+	Mood = InArgs._Mood;
+}
+
+FVector2D SGrandPlanFace::ComputeDesiredSize(float) const
+{
+	return FVector2D(Size, Size);
+}
+
+int32 SGrandPlanFace::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	FRandomStream Rnd(Seed * 7919 + 17);
+	const float S = Size;
+	static const FLinearColor Skins[] = {FLinearColor::FromSRGBColor(FColor(255, 224, 196)), FLinearColor::FromSRGBColor(FColor(241, 194, 158)),
+		FLinearColor::FromSRGBColor(FColor(224, 172, 128)), FLinearColor::FromSRGBColor(FColor(198, 134, 94)), FLinearColor::FromSRGBColor(FColor(150, 98, 64)),
+		FLinearColor::FromSRGBColor(FColor(110, 70, 46))};
+	static const FLinearColor Hairs[] = {FLinearColor::FromSRGBColor(FColor(30, 24, 20)), FLinearColor::FromSRGBColor(FColor(70, 46, 30)),
+		FLinearColor::FromSRGBColor(FColor(120, 80, 45)), FLinearColor::FromSRGBColor(FColor(200, 160, 90)), FLinearColor::FromSRGBColor(FColor(160, 60, 35)),
+		FLinearColor::FromSRGBColor(FColor(175, 175, 180)), FLinearColor::FromSRGBColor(FColor(90, 60, 140))};
+	static const FLinearColor Shirts[] = {GPStyle::Accent, GPStyle::Good, GPStyle::Warn, FLinearColor::FromSRGBColor(FColor(170, 130, 255)),
+		FLinearColor::FromSRGBColor(FColor(90, 200, 230)), FLinearColor::FromSRGBColor(FColor(230, 110, 140)), FLinearColor::FromSRGBColor(FColor(80, 90, 110))};
+	const FLinearColor Skin = Skins[Rnd.RandRange(0, 5)];
+	const FLinearColor Hair = Hairs[Rnd.RandRange(0, 6)];
+	const FLinearColor Shirt = Shirts[Rnd.RandRange(0, 6)];
+	const int32 Style = Rnd.RandRange(0, 5);       // 0 short, 1 long, 2 bald, 3 bun, 4 curly, 5 side part
+	const bool bGlasses = Rnd.FRand() < 0.22f;
+	const bool bBeard = Rnd.FRand() < 0.18f;
+	const float HeadW = S * Rnd.FRandRange(0.44f, 0.52f);
+	const float HeadH = S * Rnd.FRandRange(0.52f, 0.6f);
+	const float Cx = S * 0.5f;
+	const float HeadTop = S * 0.16f;
+	const FLinearColor Ink(0.12f, 0.1f, 0.1f, 1.f);
+	auto Oval = [&](float X, float Y, float W, float H, const FLinearColor& C, int32 L)
+	{
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + L, ChartRect(AllottedGeometry, X, Y, W, H), ChartRound(), ESlateDrawEffect::None, C);
+	};
+	auto Lines = [&](const TArray<FVector2D>& Pts, const FLinearColor& C, float Thick, int32 L)
+	{
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + L, AllottedGeometry.ToPaintGeometry(), Pts, ESlateDrawEffect::None, C, true, Thick);
+	};
+	auto Arc = [&](float X, float Y, float Rx, float Ry, float From, float To, const FLinearColor& C, float Thick, int32 L)
+	{
+		TArray<FVector2D> Pts;
+		for (int32 I = 0; I <= 14; ++I)
+		{
+			const float A = (From + (To - From) * I / 14.f) * 2.f * PI;
+			Pts.Add(FVector2D(X + Rx * FMath::Cos(A), Y + Ry * FMath::Sin(A)));
+		}
+		Lines(Pts, C, Thick, L);
+	};
+	// Backdrop and shoulders.
+	Oval(0.f, 0.f, S, S, Shirt.CopyWithNewOpacity(0.18f), 0);
+	Oval(S * 0.14f, S * 0.78f, S * 0.72f, S * 0.5f, Shirt, 1);
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, ChartRect(AllottedGeometry, Cx - S * 0.07f, HeadTop + HeadH * 0.8f, S * 0.14f, S * 0.14f), ChartRounded(), ESlateDrawEffect::None, (Skin * 0.92f).CopyWithNewOpacity(1.f));
+	// Long hair sits behind the head.
+	if (Style == 1)
+	{
+		Oval(Cx - HeadW * 0.62f, HeadTop - S * 0.02f, HeadW * 1.24f, HeadH * 1.12f, Hair, 2);
+	}
+	// Ears, head.
+	Oval(Cx - HeadW * 0.56f, HeadTop + HeadH * 0.42f, HeadW * 0.18f, HeadH * 0.2f, (Skin * 0.95f).CopyWithNewOpacity(1.f), 2);
+	Oval(Cx + HeadW * 0.38f, HeadTop + HeadH * 0.42f, HeadW * 0.18f, HeadH * 0.2f, (Skin * 0.95f).CopyWithNewOpacity(1.f), 2);
+	Oval(Cx - HeadW * 0.5f, HeadTop, HeadW, HeadH, Skin, 3);
+	// Hair on top.
+	if (Style == 0 || Style == 1 || Style == 5)
+	{
+		Oval(Cx - HeadW * 0.52f, HeadTop - S * 0.03f, HeadW * 1.04f, HeadH * 0.42f, Hair, 4);
+		if (Style == 5)
+		{
+			Oval(Cx - HeadW * 0.55f, HeadTop + HeadH * 0.05f, HeadW * 0.45f, HeadH * 0.3f, Hair, 4);
+		}
+	}
+	else if (Style == 3)
+	{
+		Oval(Cx - HeadW * 0.52f, HeadTop - S * 0.02f, HeadW * 1.04f, HeadH * 0.36f, Hair, 4);
+		Oval(Cx - S * 0.08f, HeadTop - S * 0.12f, S * 0.16f, S * 0.14f, Hair, 4);
+	}
+	else if (Style == 4)
+	{
+		for (int32 K = 0; K < 7; ++K)
+		{
+			const float A = PI * (1.05f + 0.9f * K / 6.f);
+			Oval(Cx + FMath::Cos(A) * HeadW * 0.45f - S * 0.08f, HeadTop + HeadH * 0.28f + FMath::Sin(A) * HeadH * 0.38f - S * 0.08f, S * 0.16f, S * 0.16f, Hair, 4);
+		}
+	}
+	// Beard below the mouth line.
+	if (bBeard)
+	{
+		Oval(Cx - HeadW * 0.42f, HeadTop + HeadH * 0.58f, HeadW * 0.84f, HeadH * 0.44f, Hair, 4);
+		Oval(Cx - HeadW * 0.22f, HeadTop + HeadH * 0.66f, HeadW * 0.44f, HeadH * 0.16f, Skin, 5);
+	}
+	// Eyes, brows, nose, mouth.
+	const float EyeY = HeadTop + HeadH * 0.48f;
+	const float EyeDx = HeadW * 0.2f;
+	const float EyeR = FMath::Max(1.5f, S * 0.035f);
+	Oval(Cx - EyeDx - EyeR, EyeY - EyeR, EyeR * 2.f, EyeR * 2.f, Ink, 6);
+	Oval(Cx + EyeDx - EyeR, EyeY - EyeR, EyeR * 2.f, EyeR * 2.f, Ink, 6);
+	const float BrowY = EyeY - S * 0.075f;
+	const float Tilt = (0.5f - Mood) * S * 0.03f;
+	Lines({FVector2D(Cx - EyeDx - S * 0.05f, BrowY - Tilt), FVector2D(Cx - EyeDx + S * 0.05f, BrowY + Tilt)}, (Hair * 0.8f).CopyWithNewOpacity(1.f), FMath::Max(1.f, S / 30.f), 6);
+	Lines({FVector2D(Cx + EyeDx - S * 0.05f, BrowY + Tilt), FVector2D(Cx + EyeDx + S * 0.05f, BrowY - Tilt)}, (Hair * 0.8f).CopyWithNewOpacity(1.f), FMath::Max(1.f, S / 30.f), 6);
+	Lines({FVector2D(Cx, EyeY + S * 0.02f), FVector2D(Cx - S * 0.025f, EyeY + S * 0.08f), FVector2D(Cx + S * 0.01f, EyeY + S * 0.085f)}, (Skin * 0.7f).CopyWithNewOpacity(1.f), FMath::Max(1.f, S / 36.f), 6);
+	const float MouthY = HeadTop + HeadH * 0.76f;
+	const float Curve = (Mood - 0.4f) * S * 0.08f;
+	Lines({FVector2D(Cx - S * 0.08f, MouthY), FVector2D(Cx, MouthY + Curve), FVector2D(Cx + S * 0.08f, MouthY)}, FLinearColor(0.55f, 0.2f, 0.2f, 1.f), FMath::Max(1.2f, S / 26.f), 6);
+	if (bGlasses)
+	{
+		const float Gr = S * 0.075f;
+		Arc(Cx - EyeDx, EyeY, Gr, Gr * 0.85f, 0.f, 1.f, Ink, FMath::Max(1.f, S / 34.f), 7);
+		Arc(Cx + EyeDx, EyeY, Gr, Gr * 0.85f, 0.f, 1.f, Ink, FMath::Max(1.f, S / 34.f), 7);
+		Lines({FVector2D(Cx - EyeDx + Gr, EyeY), FVector2D(Cx + EyeDx - Gr, EyeY)}, Ink, FMath::Max(1.f, S / 34.f), 7);
+	}
+	return LayerId + 7;
+}
+
+// ---- Product icon ---------------------------------------------------------------------------
+
+void SGrandPlanProductIcon::Construct(const FArguments& InArgs)
+{
+	Name = InArgs._Name.ToLower();
+	Size = InArgs._Size;
+	Color = InArgs._Color;
+}
+
+FVector2D SGrandPlanProductIcon::ComputeDesiredSize(float) const
+{
+	return FVector2D(Size, Size);
+}
+
+int32 SGrandPlanProductIcon::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const float S = Size;
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, ChartRect(AllottedGeometry, 0.f, 0.f, S, S), ChartPanel(), ESlateDrawEffect::None, Color.CopyWithNewOpacity(0.16f));
+	const float Thick = FMath::Max(1.5f, S / 15.f);
+	auto P = [S](float X, float Y) { return FVector2D(S * (0.18f + 0.64f * X), S * (0.18f + 0.64f * Y)); };
+	auto Line = [&](std::initializer_list<FVector2D> Pts)
+	{
+		TArray<FVector2D> Points(Pts);
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Color, true, Thick);
+	};
+	auto Circle = [&](float X, float Y, float R, float From = 0.f, float To = 1.f)
+	{
+		TArray<FVector2D> Points;
+		for (int32 I = 0; I <= 20; ++I)
+		{
+			const float A = (From + (To - From) * I / 20.f) * 2.f * PI;
+			Points.Add(P(X + R * FMath::Cos(A), Y + R * FMath::Sin(A)));
+		}
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Color, true, Thick);
+	};
+	auto Has = [this](std::initializer_list<const TCHAR*> Words)
+	{
+		for (const TCHAR* W : Words)
+		{
+			if (Name.Contains(W)) return true;
+		}
+		return false;
+	};
+	if (Has({TEXT("cut"), TEXT("trim"), TEXT("shave"), TEXT("groom"), TEXT("style"), TEXT("blowout")}))
+	{
+		Circle(0.2f, 0.78f, 0.15f); Circle(0.55f, 0.78f, 0.15f);
+		Line({P(0.3f, 0.66f), P(0.85f, 0.05f)}); Line({P(0.45f, 0.66f), P(0.05f, 0.1f)});
+	}
+	else if (Has({TEXT("colour"), TEXT("color"), TEXT("dye"), TEXT("polish"), TEXT("ink"), TEXT("paint"), TEXT("tattoo")}))
+	{
+		Line({P(0.5f, 0.02f), P(0.22f, 0.55f)}); Line({P(0.5f, 0.02f), P(0.78f, 0.55f)}); Circle(0.5f, 0.62f, 0.3f, 0.f, 0.5f);
+	}
+	else if (Has({TEXT("coffee"), TEXT("espresso"), TEXT("latte"), TEXT("tea"), TEXT("drink"), TEXT("brew")}))
+	{
+		Line({P(0.12f, 0.3f), P(0.2f, 0.92f), P(0.72f, 0.92f), P(0.8f, 0.3f), P(0.12f, 0.3f)}); Circle(0.88f, 0.55f, 0.13f, -0.25f, 0.25f);
+		Line({P(0.35f, 0.18f), P(0.4f, 0.02f)}); Line({P(0.55f, 0.18f), P(0.6f, 0.02f)});
+	}
+	else if (Has({TEXT("beer"), TEXT("wine"), TEXT("spirit"), TEXT("liquor"), TEXT("pint"), TEXT("cocktail"), TEXT("bottle")}))
+	{
+		Line({P(0.4f, 0.02f), P(0.6f, 0.02f), P(0.6f, 0.3f), P(0.75f, 0.45f), P(0.75f, 0.98f), P(0.25f, 0.98f), P(0.25f, 0.45f), P(0.4f, 0.3f), P(0.4f, 0.02f)});
+	}
+	else if (Has({TEXT("bread"), TEXT("loaf"), TEXT("pastr"), TEXT("cake"), TEXT("bake"), TEXT("muffin"), TEXT("croissant"), TEXT("cookie"), TEXT("donut")}))
+	{
+		Circle(0.5f, 0.6f, 0.42f, 0.5f, 1.f); Line({P(0.08f, 0.6f), P(0.92f, 0.6f)}); Line({P(0.3f, 0.35f), P(0.4f, 0.48f)}); Line({P(0.55f, 0.3f), P(0.65f, 0.44f)});
+	}
+	else if (Has({TEXT("pizza"), TEXT("slice"), TEXT("meal"), TEXT("food"), TEXT("sandwich"), TEXT("lunch"), TEXT("dinner"), TEXT("catering"), TEXT("burger")}))
+	{
+		Line({P(0.05f, 0.1f), P(0.95f, 0.1f), P(0.5f, 0.95f), P(0.05f, 0.1f)}); Circle(0.4f, 0.3f, 0.07f); Circle(0.6f, 0.45f, 0.07f);
+	}
+	else if (Has({TEXT("ice"), TEXT("cone"), TEXT("scoop"), TEXT("gelato"), TEXT("sundae")}))
+	{
+		Circle(0.5f, 0.32f, 0.28f); Line({P(0.24f, 0.45f), P(0.5f, 0.98f), P(0.76f, 0.45f)});
+	}
+	else if (Has({TEXT("meat"), TEXT("steak"), TEXT("sausage"), TEXT("chicken"), TEXT("beef"), TEXT("pork")}))
+	{
+		Circle(0.45f, 0.5f, 0.35f); Circle(0.45f, 0.5f, 0.1f); Line({P(0.75f, 0.7f), P(0.95f, 0.95f)});
+	}
+	else if (Has({TEXT("flower"), TEXT("bouquet"), TEXT("plant"), TEXT("lawn"), TEXT("garden"), TEXT("landscap"), TEXT("mow")}))
+	{
+		Line({P(0.5f, 0.98f), P(0.5f, 0.45f)}); Circle(0.5f, 0.28f, 0.16f); Circle(0.3f, 0.3f, 0.1f); Circle(0.7f, 0.3f, 0.1f); Line({P(0.5f, 0.7f), P(0.75f, 0.58f)});
+	}
+	else if (Has({TEXT("pet"), TEXT("dog"), TEXT("cat"), TEXT("vet"), TEXT("vaccin"), TEXT("animal")}))
+	{
+		Circle(0.5f, 0.65f, 0.22f); Circle(0.2f, 0.35f, 0.1f); Circle(0.4f, 0.18f, 0.1f); Circle(0.62f, 0.18f, 0.1f); Circle(0.82f, 0.35f, 0.1f);
+	}
+	else if (Has({TEXT("repair"), TEXT("fix"), TEXT("oil"), TEXT("brake"), TEXT("tire"), TEXT("tune"), TEXT("service"), TEXT("install"), TEXT("tool"), TEXT("hardware")}))
+	{
+		Circle(0.25f, 0.25f, 0.18f, 0.1f, 0.9f); Line({P(0.38f, 0.38f), P(0.92f, 0.92f)});
+	}
+	else if (Has({TEXT("wash"), TEXT("clean"), TEXT("laundry"), TEXT("dry"), TEXT("press")}))
+	{
+		Line({P(0.1f, 0.1f), P(0.9f, 0.1f), P(0.9f, 0.95f), P(0.1f, 0.95f), P(0.1f, 0.1f)}); Circle(0.5f, 0.56f, 0.26f); Line({P(0.2f, 0.24f), P(0.35f, 0.24f)});
+	}
+	else if (Has({TEXT("book"), TEXT("novel"), TEXT("magazine"), TEXT("print"), TEXT("card"), TEXT("tax"), TEXT("account"), TEXT("filing"), TEXT("bookkeep")}))
+	{
+		Line({P(0.5f, 0.15f), P(0.05f, 0.05f), P(0.05f, 0.88f), P(0.5f, 0.98f), P(0.95f, 0.88f), P(0.95f, 0.05f), P(0.5f, 0.15f), P(0.5f, 0.98f)});
+	}
+	else if (Has({TEXT("member"), TEXT("class"), TEXT("session"), TEXT("pass"), TEXT("yoga"), TEXT("train"), TEXT("lesson")}))
+	{
+		Line({P(0.05f, 0.25f), P(0.95f, 0.25f), P(0.95f, 0.8f), P(0.05f, 0.8f), P(0.05f, 0.25f)}); Line({P(0.65f, 0.25f), P(0.65f, 0.8f)}); Circle(0.32f, 0.52f, 0.12f);
+	}
+	else if (Has({TEXT("car"), TEXT("move"), TEXT("truck"), TEXT("deliver"), TEXT("bike"), TEXT("tow")}))
+	{
+		Line({P(0.02f, 0.7f), P(0.02f, 0.4f), P(0.6f, 0.4f), P(0.6f, 0.2f), P(0.85f, 0.2f), P(0.98f, 0.45f), P(0.98f, 0.7f), P(0.02f, 0.7f)}); Circle(0.25f, 0.78f, 0.11f); Circle(0.75f, 0.78f, 0.11f);
+	}
+	else if (Has({TEXT("phone"), TEXT("screen"), TEXT("battery"), TEXT("device")}))
+	{
+		Line({P(0.25f, 0.02f), P(0.75f, 0.02f), P(0.75f, 0.98f), P(0.25f, 0.98f), P(0.25f, 0.02f)}); Line({P(0.45f, 0.88f), P(0.55f, 0.88f)});
+	}
+	else if (Has({TEXT("care"), TEXT("child"), TEXT("kid"), TEXT("day")}))
+	{
+		Circle(0.5f, 0.22f, 0.16f); Line({P(0.5f, 0.38f), P(0.5f, 0.7f)}); Line({P(0.2f, 0.5f), P(0.8f, 0.5f)}); Line({P(0.5f, 0.7f), P(0.3f, 0.98f)}); Line({P(0.5f, 0.7f), P(0.7f, 0.98f)});
+	}
+	else if (Has({TEXT("listing"), TEXT("sale"), TEXT("rent"), TEXT("home"), TEXT("house")}))
+	{
+		Line({P(0.05f, 0.5f), P(0.5f, 0.08f), P(0.95f, 0.5f)}); Line({P(0.18f, 0.4f), P(0.18f, 0.95f), P(0.82f, 0.95f), P(0.82f, 0.4f)}); Line({P(0.42f, 0.95f), P(0.42f, 0.68f), P(0.58f, 0.68f), P(0.58f, 0.95f)});
+	}
+	else
+	{
+		// A shopping bag for everything else.
+		Line({P(0.1f, 0.3f), P(0.9f, 0.3f), P(0.82f, 0.98f), P(0.18f, 0.98f), P(0.1f, 0.3f)}); Circle(0.5f, 0.3f, 0.2f, 0.5f, 1.f);
+	}
+	return LayerId + 1;
 }
 
 // ---- Type icon ------------------------------------------------------------------------------

@@ -158,6 +158,10 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildPersonFile()
 				(!bAvailable ? FString(TEXT(" - no longer available: took another job"))
 					: (bCandidate ? FString(TEXT(" - candidate for ")) : FString(TEXT(" - works at "))) + (B ? S(B->name) : FString())), 11, false, GPStyle::Muted)
 		];
+		Head->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 14.f, 0.f))
+		[
+			SNew(SGrandPlanFace).Seed(static_cast<int32>(Pid)).Size(72.f).Mood(static_cast<float>(bCandidate ? 0.55 : E->morale))
+		];
 		Head->AddSlot().FillWidth(1.f)[Title];
 		if (!bCandidate)
 		{

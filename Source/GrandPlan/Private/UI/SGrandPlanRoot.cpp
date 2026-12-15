@@ -1770,7 +1770,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 			const double Margin = State.price > 0 ? 1.0 - Cost / State.price : 0.0;
 			const int32 R = P + 1;
 			const FString PriceKey = FString::Printf(TEXT("price_%d_%d"), Id, P);
-			Cell(Grid, 0, R, Text(S(Def.name) + (Def.billing == 1 ? TEXT("  (per month, billed on the 1st)") : (Def.billing == 2 ? TEXT("  (paid at closing, if it closes)") : TEXT("")))));
+			Cell(Grid, 0, R, SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 6.f, 0.f))[SNew(SGrandPlanProductIcon).Name(S(Def.name)).Size(22.f).Color(GPStyle::TypeColor(B->type))]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Text(S(Def.name) + (Def.billing == 1 ? TEXT("  (per month, billed on the 1st)") : (Def.billing == 2 ? TEXT("  (paid at closing, if it closes)") : TEXT(""))))]);
 			Cell(Grid, 1, R, Text(TEXT("$") + Dollars(Cost), 11, false, ColDim));
 			Cell(Grid, 2, R, Input(PriceKey, Dollars(State.price), 70.f));
 			Cell(Grid, 3, R, Button(TEXT("Set"), [this, Id, P, PriceKey]() { Run(Sim()->setPrice(Id, P, InputNumber(PriceKey))); Inputs.Remove(PriceKey); }));
@@ -1815,7 +1817,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildProducts()
 			const double Expiring = State.expiringWithin(W->today(), 2);
 			const double DaysLeft = State.avgDaily > 0.01 ? State.stock() / State.avgDaily : 99.0;
 			const int32 Sup = W->supplierFor(*B, P);
-			Cell(Grid, 0, R, Text(S(Def.name)));
+			Cell(Grid, 0, R, SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 6.f, 0.f))[SNew(SGrandPlanProductIcon).Name(S(Def.name)).Size(22.f).Color(GPStyle::TypeColor(B->type))]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Text(S(Def.name))]);
 			Cell(Grid, 1, R, Text(Num(State.stock()) + (State.onOrder > 0 ? FString::Printf(TEXT("  +%s coming"), *Num(State.onOrder)) : FString())));
 			Cell(Grid, 2, R, Text(Expiring > 0 ? Num(Expiring) : FString(TEXT("-")), 10, false, Expiring > State.avgDaily * 2.0 && Expiring > 0 ? ColBad : ColDim));
 			Cell(Grid, 3, R, Text(State.spoiledToday > 0 ? Num(State.spoiledToday) + TEXT(" last night") : FString(TEXT("-")), 10, false, State.spoiledToday > 0 ? ColBad : ColDim));
@@ -2093,11 +2097,13 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		++Row;
 		const FString WageKey = FString::Printf(TEXT("wage_%d"), Pid);
 		// The name opens their file and contract (terms, benefits, notes).
-		Cell(Team, 0, Row, Button(S(E.name) + (E.specialist ? TEXT(" *") : TEXT("")) + (E.rank > 0 ? TEXT(" (") + S(gp::rankName(E.rank)) + TEXT(")") : FString()), [this, Pid]()
+		Cell(Team, 0, Row, SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 6.f, 0.f))[SNew(SGrandPlanFace).Seed(static_cast<int32>(Pid)).Size(26.f).Mood(static_cast<float>(E.morale))]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Button(S(E.name) + (E.specialist ? TEXT(" *") : TEXT("")) + (E.rank > 0 ? TEXT(" (") + S(gp::rankName(E.rank)) + TEXT(")") : FString()), [this, Pid]()
 		{
 			PersonFile = Pid;
 			bNeedsRebuild = true;
-		}));
+		})]);
 		Cell(Team, 1, Row, Text(S(D.roles[static_cast<size_t>(E.role)].name), 10, false, ColDim));
 		Cell(Team, 2, Row, Text(FString::Printf(TEXT("%.0f-%.0f"), E.shownLo * 100.0, E.shownHi * 100.0)));
 		Cell(Team, 3, Row, Input(WageKey, Dollars(E.wage), 60.f));
@@ -2188,7 +2194,9 @@ TSharedRef<SWidget> SGrandPlanRoot::BuildStaff()
 		const gp::Employee& E = W->people[static_cast<size_t>(Pid)];
 		++Row;
 		const FString OfferKey = FString::Printf(TEXT("offer_%d"), Pid);
-		Cell(Cands, 0, Row, Text(S(E.name) + (E.specialist ? TEXT(" (specialist)") : TEXT(""))));
+		Cell(Cands, 0, Row, SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 6.f, 0.f))[SNew(SGrandPlanFace).Seed(static_cast<int32>(E.id)).Size(26.f).Mood(0.55f)]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Text(S(E.name) + (E.specialist ? TEXT(" (specialist)") : TEXT("")))]);
 		Cell(Cands, 1, Row, Text(S(D.roles[static_cast<size_t>(E.role)].name), 10, false, ColDim));
 		Cell(Cands, 2, Row, Text(FString::Printf(TEXT("%.0f-%.0f"), E.shownLo * 100.0, E.shownHi * 100.0)));
 		Cell(Cands, 3, Row, Text(Dollars(E.expectedWage)));
